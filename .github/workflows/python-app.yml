@@ -17,7 +17,7 @@ env:
     imgui[core,glfw-binding,opengl3-binding]
     portaudio
     fftw3
-    ffmpeg[avcodec,avformat,swscale,swresample]
+    ffmpeg[avcodec,avformat,avdevice,swscale,swresample]
     nlohmann-json
     glad
     stb
@@ -373,6 +373,7 @@ jobs:
             libx11-dev libxft-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev \
             libwayland-dev libxkbcommon-dev \
+            libv4l-dev libpulse-dev \
             build-essential cmake ninja-build pkg-config \
             autoconf automake libtool nasm \
             xvfb
@@ -472,7 +473,44 @@ jobs:
             presets/rt_blank.json
 
   # ───────────────────────────────────────────────────────────────────────────
-  # 4. GitHub Release  (only on version tag)
+  # 4. Bundle  (combined archive for every build)
+  # ───────────────────────────────────────────────────────────────────────────
+  bundle:
+    name: Bundle All Platforms
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-macos, build-linux]
+    if: always() && needs.build-windows.result == 'success'
+
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Disc-VPC-01-windows
+          path: bundle
+
+      - name: Download macOS artifact (if available)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: Disc-VPC-01-macos
+          path: bundle/macos
+
+      - name: Download Linux artifact (if available)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: Disc-VPC-01-linux
+          path: bundle/linux
+
+      - name: Upload combined bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Disc-VPC-01-bundle
+          if-no-files-found: error
+          path: bundle/
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 5. GitHub Release  (only on version tag)
   # ───────────────────────────────────────────────────────────────────────────
   release:
     name: Publish Release
