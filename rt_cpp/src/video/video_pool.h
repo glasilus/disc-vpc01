@@ -1,5 +1,5 @@
 #pragma once
-#include "video_source.h"
+#include "frame_source.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -7,6 +7,9 @@
 class VideoPool {
 public:
     void add_source(const std::string& path);
+    void add_image(const std::string& path);
+    void add_camera(int device_index);
+    void add_frame_source(std::unique_ptr<IFrameSource> src, const std::string& display_label);
     void clear();
     bool empty() const { return sources_.empty(); }
     int  size()  const { return (int)sources_.size(); }
@@ -29,7 +32,7 @@ public:
     int  active() const { return active_idx_; }
 
 private:
-    std::vector<std::unique_ptr<VideoSource>> sources_;
+    std::vector<std::unique_ptr<IFrameSource>> sources_;
     std::vector<std::string>                  paths_;
     int                                       round_robin_ = 0;
     int                                       active_idx_  = -1;
@@ -39,4 +42,5 @@ private:
     // переключается на следующий - так без фокуса получаем "сначала полностью
     // A, потом B, потом C", а не смену источника на каждом render-кадре.
     int                                       rr_loop_baseline_ = 0;
+    int                                       rr_hold_frames_   = 0;
 };

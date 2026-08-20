@@ -38,7 +38,8 @@ struct EngineSettings {
                          FxId::INTERLACE, FxId::MOSAIC, FxId::ASCII, FxId::COLORBLEED,
                          FxId::PFRAME_LAG, FxId::MVEC_BLOOM, FxId::SELF_CANNIBALIZE })
             set_mode(id, TriggerMode::Sustained);
-        for (FxId id : { FxId::VIZ_PLASMA, FxId::VIZ_RADIAL, FxId::VIZ_BARS, FxId::VIZ_ALCHEMY })
+        for (FxId id : { FxId::VIZ_PLASMA, FxId::VIZ_RADIAL, FxId::VIZ_BARS, FxId::VIZ_ALCHEMY,
+                         FxId::FFT_PHASE_CORRUPT, FxId::CURSOR_STORM, FxId::ECHO_COMPOUND })
             set_mode(id, TriggerMode::Manual);
     }
 };

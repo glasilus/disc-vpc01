@@ -413,6 +413,11 @@ void AudioAnalyzer::analyze_window() {
         }
         gate_.store(0.005f * threshold_scale_.load());
     } else {
+        // Непрерывная адаптация noise floor: если сигнал долго ниже текущего
+        // порога, медленно опускаем его, чтобы плохая первоначальная калибровка
+        // (музыка играла во время старта) не блокировала анализ навсегда.
+        if (raw_rms < noise_floor_ * 0.5f)
+            noise_floor_ = std::max(noise_floor_ * 0.998f, 0.003f);
         gate_.store(noise_floor_ * threshold_scale_.load());
     }
 
@@ -469,21 +474,37 @@ void AudioAnalyzer::analyze_window() {
     for (int i = 0; i < rms_hist_count_; ++i)
         ordered[i] = rms_history_[(start + i) % kTrendWindow];
     float slope = linear_slope(ordered, rms_hist_count_);
-    if (rms_mean_ < 1e-9f) rms_mean_ = rms_smooth_;
-    else                   rms_mean_ = 0.99f * rms_mean_ + 0.01f * rms_smooth_;
+    if (rms_mean_ < 1e-9f) {
+        rms_mean_ = rms_smooth_;
+    } else {
+        // Асимметричный трекинг: быстро догоняем нарастание (~200 мс),
+        // медленно отпускаем спады (~3 с). Это расширяет динамический диапазон
+        // классификации: sustain-intensity не залипает на одном уровне, потому
+        // что rms_mean успевает подняться за громкими пассажами, и тихие места
+        // снова дают контраст.
+        float alpha = (rms_smooth_ > rms_mean_) ? 0.05f : 0.005f;
+        rms_mean_ = (1.f - alpha) * rms_mean_ + alpha * rms_smooth_;
+    }
 
     // ── Детекция бита: адаптивный порог по spectral flux ──────────────────────
     // Устойчиво к затяжному басу (в отличие от старой проверки по RMS-ratio):
     // бит - это *скачок* спектральной энергии низов относительно недавней
     // статистики, а не абсолютный уровень.
     float flux_dev = flux - flux_mean_;
-    flux_mean_ = 0.98f * flux_mean_ + 0.02f * flux;
-    flux_std_  = 0.98f * flux_std_  + 0.02f * std::fabs(flux_dev);
+    flux_mean_ = 0.95f * flux_mean_ + 0.05f * flux;
+    flux_std_  = 0.95f * flux_std_  + 0.05f * std::fabs(flux_dev);
     bool beat = false;
     float cooldown_elapsed = elapsed_ms_ - beat_last_time_ms_;
     bool above_gate = rms_smooth_ > gate_.load();
+    // Основной детектор: spectral flux
+    bool flux_beat = flux > flux_mean_ + 1.3f * flux_std_ + 1e-6f;
+    // Резервный: скачок RMS относительно скользящего среднего (ловит transient'ы,
+    // которые spectral flux может пропустить в зашумлённом спектре).
+    bool rms_beat = (rms_mean_ > 1e-6f) &&
+                    (raw_rms > rms_mean_ * 2.0f) &&
+                    (raw_rms - rms_smooth_ > rms_mean_ * 0.3f);
     if (cooldown_elapsed >= kBeatCooldownMs && above_gate &&
-        flux > flux_mean_ + 1.6f * flux_std_ + 1e-6f) {
+        (flux_beat || rms_beat)) {
         beat = true;
         beat_last_time_ms_ = elapsed_ms_;
     }

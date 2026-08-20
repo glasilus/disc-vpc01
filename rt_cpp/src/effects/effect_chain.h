@@ -47,6 +47,10 @@ enum class FxId {
     PFRAME_LAG,      // отставание P-кадра / подтаивание застывших блоков
     MVEC_BLOOM,      // ошибочные векторы движения / смазанное цветение
     SELF_CANNIBALIZE,// самопоглощающее смещение
+    // ── Портированные из Python-версии ────────────────────────────────────
+    FFT_PHASE_CORRUPT,  // фазовая коррупция (domain warp, имитация FFT phase noise)
+    CURSOR_STORM,       // рой Win95-курсоров с Brownian motion
+    ECHO_COMPOUND,      // многослойное эхо с hue-shift на старых слоях
     // ── Генеративные визуализаторы (рисуют картинку ИЗ звука поверх канвы) ────
     VIZ_PLASMA,
     VIZ_RADIAL,
@@ -211,6 +215,10 @@ private:
     GLuint prog_pframe_lag_  = 0;
     GLuint prog_mvec_bloom_  = 0;
     GLuint prog_self_cannib_ = 0;
+    // Портированные из Python-версии
+    GLuint prog_fft_phase_   = 0;
+    GLuint prog_cursor_storm_= 0;
+    GLuint prog_echo_compound_= 0;
     // Генеративные визуализаторы
     GLuint prog_viz_plasma_  = 0;
     GLuint prog_viz_radial_  = 0;
@@ -236,4 +244,18 @@ private:
     // Текстура ASCII-шрифта (80×8, загружается один раз)
     GLuint ascii_font_tex_ = 0;
     void   create_ascii_font_tex();
+
+    // ── Cursor Storm state (Brownian motion, обновляется на CPU каждый кадр) ──
+    static constexpr int kMaxCursors = 12;
+    static constexpr int kMaxTrail   = 6;
+    struct CursorPtr {
+        float x = 0, y = 0;
+        float vx = 0, vy = 0;
+        float trail_x[6] = {};
+        float trail_y[6] = {};
+        int   trail_len = 0;
+    };
+    CursorPtr cursors_[kMaxCursors];
+    int       cursor_count_ = 0;
+    void      update_cursors(float dt, float intensity, int w, int h);
 };

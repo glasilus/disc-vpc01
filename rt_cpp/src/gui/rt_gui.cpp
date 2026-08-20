@@ -3,6 +3,7 @@
 #include "font_loader.h"
 #include "win95.h"
 #include "../control/midi_control.h"
+#include "../video/camera_source.h"
 #include <imgui.h>
 #include <cfloat>
 #include <imgui_impl_glfw.h>
@@ -138,10 +139,6 @@ void RtGui::handle_drop(int count, const char** paths) {
     static const std::initializer_list<const char*> kImageExts =
         {".png",".jpg",".jpeg",".bmp",".gif",".tga"};
 
-    // Обход файловой системы по перетащенным путям может бросить исключение
-    // из-за прав доступа или битых путей, особенно на Windows. Исключение,
-    // вылетевшее из GLFW-колбэка, уронит весь процесс - оборачиваем всё
-    // сканирование целиком.
     try {
         bool any_image_folder = false;
         for (int i = 0; i < count; ++i) {
@@ -149,16 +146,12 @@ void RtGui::handle_drop(int count, const char** paths) {
             fs::path p = fs::u8path(paths[i]);
             if (fs::is_directory(p, ec)) {
                 bool has_image = false;
-                // Неисключающий конструктор итератора всё равно может
-                // бросить исключение в operator++, ловим и его.
                 try {
                     for (auto it = fs::recursive_directory_iterator(p, ec);
                          it != fs::recursive_directory_iterator();
                          it.increment(ec)) {
                         if (ec) break;
                         if (!it->is_regular_file(ec)) continue;
-                        // path.u8string() гарантированно даёт UTF-8 на Windows;
-                        // .string() вернул бы ANSI и побил не-ASCII символы.
                         auto u8 = it->path().u8string();
                         std::string sp(u8.begin(), u8.end());
                         if (has_ext(sp, kVideoExts))      engine_->video().add_source(sp);
@@ -175,7 +168,8 @@ void RtGui::handle_drop(int count, const char** paths) {
             } else if (fs::is_regular_file(p, ec)) {
                 auto u8 = p.u8string();
                 std::string sp(u8.begin(), u8.end());
-                if (has_ext(sp, kVideoExts)) engine_->video().add_source(sp);
+                if (has_ext(sp, kVideoExts))      engine_->video().add_source(sp);
+                else if (has_ext(sp, kImageExts)) engine_->video().add_image(sp);
             }
         }
     } catch (const std::exception& e) {
@@ -519,7 +513,7 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
 }
 
 void RtGui::draw_video_panel() {
-    ImGui::TextUnformatted("VIDEO FILES");
+    ImGui::TextUnformatted("SOURCES");
     ImGui::Separator();
 
     if (ImGui::Button("Add Videos")) {
@@ -528,6 +522,27 @@ void RtGui::draw_video_panel() {
         for (auto& f : files)
             engine_->video().add_source(f);
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Add Images")) {
+        auto files = open_file_dialog_multi(
+            L"Images\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0All\0*.*\0\0");
+        for (auto& f : files)
+            engine_->video().add_image(f);
+    }
+
+    // Камеры
+    auto cams = enumerate_cameras();
+    if (!cams.empty()) {
+        if (ImGui::BeginCombo("##cam_combo", "Add Camera...")) {
+            for (auto& c : cams) {
+                if (ImGui::Selectable(c.name.c_str())) {
+                    engine_->video().add_camera(c.index);
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+
     ImGui::SameLine();
     if (ImGui::Button("Clear")) engine_->video().clear();
     ImGui::TextDisabled("(drag files/folders into window)");
@@ -544,10 +559,13 @@ void RtGui::draw_video_panel() {
 
     ImGui::BeginChild("##vlist", {0, 110}, true);
     for (int i = 0; i < (int)paths.size(); ++i) {
-        // u8path гарантирует, что UTF-8 останется UTF-8 на Windows; .string()
-        // пропустил бы путь через ANSI-кодовую страницу и побил кириллицу.
-        auto u8 = fs::u8path(paths[i]).filename().u8string();
-        std::string name(u8.begin(), u8.end());
+        std::string name;
+        if (paths[i].size() > 0 && paths[i][0] == '[') {
+            name = paths[i];
+        } else {
+            auto u8 = fs::u8path(paths[i]).filename().u8string();
+            name.assign(u8.begin(), u8.end());
+        }
         char label[512];
         // Числовой префикс сразу показывает клавиатурный шорткат: 1..9, 0
         // для 10-го слота. ImGui нужен уникальный ID для строки - добавляем ##i.

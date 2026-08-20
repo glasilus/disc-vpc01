@@ -67,6 +67,7 @@ set(SHADER_FILES
     pixel_sort stutter temporal_rgb chroma_key
     deriv_warp vortex fractal_noise self_disp ascii
     pframe_lag mvec_bloom self_cannibalize
+    fft_phase_corrupt cursor_storm echo_compound
     viz_plasma viz_radial viz_bars viz_alchemy
 )
 
@@ -117,6 +118,8 @@ set(SOURCES
     src/video/video_source.cpp
     src/video/video_pool.cpp
     src/video/overlay_manager.cpp
+    src/video/image_source.cpp
+    src/video/camera_source.cpp
     src/effects/effect_chain.cpp
     src/engine/rt_engine.cpp
     src/gui/rt_gui.cpp
@@ -193,7 +196,7 @@ target_link_libraries(DiscVPC01-RT PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(DiscVPC01-RT PRIVATE ole32 uuid comdlg32 shell32 d3d11 dxgi shlwapi winmm version)
+    target_link_libraries(DiscVPC01-RT PRIVATE ole32 uuid comdlg32 shell32 d3d11 dxgi shlwapi winmm version strmiids oleaut32)
     if(MSVC)
         # WIN32 subsystem hides the console, but our entry point is int main().
         # Without /ENTRY the linker expects WinMain and fails with LNK2019.

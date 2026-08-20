@@ -42,6 +42,10 @@
 #include "pframe_lag_frag.h"
 #include "mvec_bloom_frag.h"
 #include "self_cannibalize_frag.h"
+// Портированные из Python-версии
+#include "fft_phase_corrupt_frag.h"
+#include "cursor_storm_frag.h"
+#include "echo_compound_frag.h"
 // Генеративные визуализаторы (написаны под фиксированный набор audio-uniform'ов)
 #include "viz_plasma_frag.h"
 #include "viz_radial_frag.h"
@@ -88,10 +92,13 @@ static const FxInfo kFxInfo[(int)FxId::COUNT] = {
     { "fx_pframe_lag",  "P-Frame Lag",      "DATAMOSH",   "Static blocks freeze, so movement smears the background into a stuck mosaic." },  // 28
     { "fx_mvec_bloom",  "MVec Bloom",       "DATAMOSH",   "Blocks drag along fake motion vectors into swimming, blooming streaks." },  // 29
     { "fx_self_cannibalize","Self Cannibalize","DATAMOSH","The image warps by its own content, flowing and eating itself." }, // 30
-    { "fx_viz_plasma",  "Plasma",           "VISUALIZER", "Liquid demoscene plasma colour field driven by the audio." },  // 31
-    { "fx_viz_radial",  "Radial Spectrum",  "VISUALIZER", "A polar audio-sun: spectrum petals radiating from a pulsing core." },  // 32
-    { "fx_viz_bars",    "Spectrum Bars",    "VISUALIZER", "Glowing 16-band spectrum bars with a mirrored reflection." },  // 33
-    { "fx_viz_alchemy", "Alchemy",          "VISUALIZER", "A kaleidoscopic glowing mandala that pulses with the music." },  // 34
+    { "fx_fft_phase",   "FFT Phase Corrupt","GLITCH",     "Frequency-domain corruption: the image shimmers and melts like a broken signal." }, // 31
+    { "fx_cursor_storm","Cursor Storm",     "VIRUS",      "A swarm of Win95 cursors crawls over the picture with random trails." },  // 32
+    { "fx_echo_compound","Echo Compound",   "COLOR",      "Multi-layer temporal echo with hue-shifted ghosts trailing motion." },  // 33
+    { "fx_viz_plasma",  "Plasma",           "VISUALIZER", "Liquid demoscene plasma colour field driven by the audio." },  // 34
+    { "fx_viz_radial",  "Radial Spectrum",  "VISUALIZER", "A polar audio-sun: spectrum petals radiating from a pulsing core." },  // 35
+    { "fx_viz_bars",    "Spectrum Bars",    "VISUALIZER", "Glowing 16-band spectrum bars with a mirrored reflection." },  // 36
+    { "fx_viz_alchemy", "Alchemy",          "VISUALIZER", "A kaleidoscopic glowing mandala that pulses with the music." },  // 37
 };
 
 const char* fx_key  (FxId id) { return kFxInfo[(int)id].key;   }
@@ -100,7 +107,7 @@ const char* fx_group(FxId id) { return kFxInfo[(int)id].group; }
 const char* fx_tip  (FxId id) { return kFxInfo[(int)id].tip;   }
 
 const char* const kFxGroupOrder[] = {
-    "CORE", "GLITCH", "WARP", "DATAMOSH", "COLOR", "DEGRADE", "VISUALIZER", "OVERLAY",
+    "CORE", "GLITCH", "WARP", "DATAMOSH", "COLOR", "DEGRADE", "VIRUS", "VISUALIZER", "OVERLAY",
 };
 const int kFxGroupOrderCount = (int)(sizeof(kFxGroupOrder) / sizeof(kFxGroupOrder[0]));
 
@@ -423,6 +430,9 @@ bool EffectChain::init(int w, int h) {
     prog_pframe_lag_  = compile_program(k_vert, k_pframe_lag_frag);
     prog_mvec_bloom_  = compile_program(k_vert, k_mvec_bloom_frag);
     prog_self_cannib_ = compile_program(k_vert, k_self_cannibalize_frag);
+    prog_fft_phase_   = compile_program(k_vert, k_fft_phase_corrupt_frag);
+    prog_cursor_storm_= compile_program(k_vert, k_cursor_storm_frag);
+    prog_echo_compound_= compile_program(k_vert, k_echo_compound_frag);
     prog_viz_plasma_  = compile_program(k_vert, k_viz_plasma_frag);
     prog_viz_radial_  = compile_program(k_vert, k_viz_radial_frag);
     prog_viz_bars_    = compile_program(k_vert, k_viz_bars_frag);
@@ -470,6 +480,7 @@ void EffectChain::destroy() {
     del(prog_rgbshift_); del(prog_kali_); del(prog_fisheye_);
     del(prog_vhstrack_); del(prog_pixeldrift_);
     del(prog_pframe_lag_); del(prog_mvec_bloom_); del(prog_self_cannib_);
+    del(prog_fft_phase_); del(prog_cursor_storm_); del(prog_echo_compound_);
     del(prog_viz_plasma_); del(prog_viz_radial_);
     del(prog_viz_bars_); del(prog_viz_alchemy_);
 
@@ -616,9 +627,59 @@ bool EffectChain::needs_history(EffectParams params[]) const {
         FxId::GHOST, FxId::STUTTER, FxId::INTERLACE,
         FxId::TEMPORALRGB, FxId::DERIVWARP, FxId::SELFDISP,
         FxId::PFRAME_LAG, FxId::MVEC_BLOOM, FxId::SELF_CANNIBALIZE,
+        FxId::ECHO_COMPOUND,
     };
     for (FxId id : consumers) if (params[(int)id].enabled) return true;
     return false;
+}
+
+// ── Cursor Storm: Brownian motion на CPU, позиции передаются шейдеру ─────────
+
+void EffectChain::update_cursors(float dt, float intensity, int w, int h) {
+    int target = std::max(1, (int)(intensity * kMaxCursors));
+    while (cursor_count_ < target) {
+        CursorPtr& c = cursors_[cursor_count_];
+        c.x = (float)(rand() % w);
+        c.y = (float)(rand() % h);
+        c.vx = ((float)rand() / RAND_MAX - 0.5f) * 6.f;
+        c.vy = ((float)rand() / RAND_MAX - 0.5f) * 6.f;
+        c.trail_len = 0;
+        cursor_count_++;
+    }
+    while (cursor_count_ > target) cursor_count_--;
+
+    float jitter = 0.6f + intensity * 1.6f;
+    float speed = std::min(dt * 60.f, 3.f);  // нормализация к 60fps
+
+    for (int i = 0; i < cursor_count_; i++) {
+        CursorPtr& c = cursors_[i];
+        // Сдвигаем трейл
+        int tlen = std::min(c.trail_len + 1, kMaxTrail);
+        for (int t = tlen - 1; t > 0; t--) {
+            c.trail_x[t] = c.trail_x[t - 1];
+            c.trail_y[t] = c.trail_y[t - 1];
+        }
+        c.trail_x[0] = c.x;
+        c.trail_y[0] = c.y;
+        c.trail_len = tlen;
+
+        // Brownian шаг
+        c.vx += ((float)rand() / RAND_MAX - 0.5f) * 2.f * jitter;
+        c.vy += ((float)rand() / RAND_MAX - 0.5f) * 2.f * jitter;
+        float spd2 = c.vx * c.vx + c.vy * c.vy;
+        if (spd2 > 36.f) {
+            float s = 6.f / std::sqrt(spd2);
+            c.vx *= s; c.vy *= s;
+        }
+        c.x += c.vx * speed;
+        c.y += c.vy * speed;
+
+        // Отскок от краёв
+        if (c.x < 0)    { c.x = 0;           c.vx = std::abs(c.vx); }
+        if (c.x > w-1)  { c.x = (float)(w-1); c.vx = -std::abs(c.vx); }
+        if (c.y < 0)    { c.y = 0;           c.vy = std::abs(c.vy); }
+        if (c.y > h-1)  { c.y = (float)(h-1); c.vy = -std::abs(c.vy); }
+    }
 }
 
 // ── Main apply ────────────────────────────────────────────────────────────────
@@ -943,6 +1004,44 @@ GLuint EffectChain::apply(
             u1f(p,"uIntensity", fi);
             u1f(p,"uTime",      time_sec);
             u2f(p,"uResolution",(float)W,(float)H);
+        });
+    }
+
+    // ── Портированные из Python-версии ──────────────────────────────────────
+
+    if (float fi = strength(FxId::FFT_PHASE_CORRUPT); fi > kEps) {
+        pass(prog_fft_phase_, main_fbo_.read_tex(), [&](GLuint p){
+            u1f(p,"uIntensity", fi);
+            u1f(p,"uTime",      time_sec);
+            u2f(p,"uResolution",(float)W,(float)H);
+        });
+    }
+
+    if (float fi = strength(FxId::ECHO_COMPOUND); fi > kEps) {
+        pass(prog_echo_compound_, main_fbo_.read_tex(), [&](GLuint p){
+            bind_tex(p, 1, h0, "uPrev");
+            bind_tex(p, 2, h3, "uPrev2");
+            u1f(p,"uIntensity", fi);
+        });
+    }
+
+    if (float fi = strength(FxId::CURSOR_STORM); fi > kEps) {
+        update_cursors(dt, fi, W, H);
+        pass(prog_cursor_storm_, main_fbo_.read_tex(), [&](GLuint p){
+            u2f(p,"uResolution",(float)W,(float)H);
+            u1f(p,"uIntensity", fi);
+            u1i(p,"uCount",     cursor_count_);
+            for (int i = 0; i < cursor_count_; i++) {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "uPos[%d]", i);
+                u2f(p, buf, cursors_[i].x, cursors_[i].y);
+                snprintf(buf, sizeof(buf), "uTrailLen[%d]", i);
+                u1i(p, buf, cursors_[i].trail_len);
+                for (int t = 0; t < cursors_[i].trail_len; t++) {
+                    snprintf(buf, sizeof(buf), "uTrail[%d]", i * kMaxTrail + t);
+                    u2f(p, buf, cursors_[i].trail_x[t], cursors_[i].trail_y[t]);
+                }
+            }
         });
     }
 
