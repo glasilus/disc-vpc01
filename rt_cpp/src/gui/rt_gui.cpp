@@ -554,11 +554,21 @@ void RtGui::draw_video_panel() {
         cached_cams = enumerate_cameras();
         cams_scanned = true;
     }
-    if (!cached_cams.empty()) {
+    // Раньше при пустом списке не рисовалось вообще ничего - выглядело так,
+    // будто камер в программе нет как функции. Теперь состояние всегда видно,
+    // а неудачное открытие устройства сообщается, а не молчит.
+    if (cached_cams.empty()) {
+        ImGui::TextDisabled("(no cameras found)");
+    } else {
+        ImGui::SetNextItemWidth(180.f);
         if (ImGui::BeginCombo("##cam_combo", "Add Camera...")) {
             for (auto& c : cached_cams) {
                 if (ImGui::Selectable(c.name.c_str())) {
+                    int before = engine_->video().size();
                     engine_->video().add_camera(c.index);
+                    cam_err_ = (engine_->video().size() > before)
+                             ? std::string()
+                             : "Cannot open \"" + c.name + "\" - see vpc01rt.log";
                 }
             }
             ImGui::EndCombo();
@@ -567,6 +577,12 @@ void RtGui::draw_video_panel() {
     ImGui::SameLine();
     if (ImGui::SmallButton("Scan##cam")) {
         cached_cams = enumerate_cameras();
+        cam_err_.clear();
+    }
+    if (!cam_err_.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(128, 0, 0, 255));
+        ImGui::TextWrapped("%s", cam_err_.c_str());
+        ImGui::PopStyleColor();
     }
 
     ImGui::SameLine();
@@ -882,11 +898,32 @@ void RtGui::draw_presets_panel(EngineSettings& s) {
         ImGui::InputText("Name", save_name_, sizeof(save_name_));
         if (ImGui::Button("Save##confirm") && save_name_[0]) {
             std::string p = presets_folder_ + "/rt_" + save_name_ + ".json";
-            presets_.save(p, s);
-            presets_.scan_folder(presets_folder_);
-            show_save_dlg_ = false;
+            // Результат save() раньше игнорировался: если файл не создавался,
+            // диалог просто закрывался, и выглядело это как "сохранил, но
+            // пресета нигде нет". Теперь ошибка видна прямо в панели.
+            if (presets_.save(p, s)) {
+                presets_.scan_folder(presets_folder_);
+                // Сразу выбираем только что сохранённый пресет в комбо.
+                const auto& n = presets_.names();
+                std::string saved = std::string("rt_") + save_name_;
+                for (int i = 0; i < (int)n.size(); ++i)
+                    if (n[i] == saved) { preset_idx_ = i; break; }
+                save_err_.clear();
+                show_save_dlg_ = false;
+            } else {
+                save_err_ = "Cannot write " + p;
+                fprintf(stderr, "[presets] save failed: %s\n", p.c_str());
+            }
+        }
+        if (!save_err_.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(128, 0, 0, 255));
+            ImGui::TextWrapped("%s", save_err_.c_str());
+            ImGui::PopStyleColor();
         }
     }
+
+    if (presets_.names().empty())
+        ImGui::TextDisabled("(no presets in %s)", presets_folder_.c_str());
 }
 
 void RtGui::recall_scene(int idx, EngineSettings& s) {

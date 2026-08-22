@@ -5,17 +5,30 @@
 #include <fstream>
 #include <algorithm>
 #include <numeric>
+#include <cstdio>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 void PresetManager::scan_folder(const std::string& folder) {
     names_.clear(); paths_.clear();
-    if (!fs::exists(folder)) return;
-    for (auto& e : fs::directory_iterator(folder)) {
+
+    // folder приходит в UTF-8. На Windows конструирование fs::path из узкой
+    // строки трактует байты как ANSI (CP1251 и т.п.), поэтому путь вроде
+    // C:\Users\никитос\... превращался в мусор: fs::exists давал false, папка
+    // "не находилась" и список пресетов молча оставался пустым. Отсюда
+    // u8path на входе и u8string на выходе - как уже сделано в load/save.
+    fs::path dir = fs::u8path(folder);
+    std::error_code ec;
+    if (!fs::exists(dir, ec) || ec) {
+        fprintf(stderr, "[presets] folder not found: %s\n", folder.c_str());
+        return;
+    }
+    for (auto& e : fs::directory_iterator(dir, ec)) {
+        if (ec) break;
         if (!e.is_regular_file()) continue;
-        std::string p = e.path().string();
-        std::string n = e.path().stem().string();
+        std::string p = e.path().u8string();
+        std::string n = e.path().stem().u8string();
         if (e.path().extension() == ".json" &&
             n.rfind("rt_", 0) == 0)
         {
@@ -23,6 +36,8 @@ void PresetManager::scan_folder(const std::string& folder) {
             names_.push_back(n);
         }
     }
+    fprintf(stderr, "[presets] found %d preset(s) in %s\n",
+            (int)names_.size(), folder.c_str());
     // Сортировка по алфавиту
     std::vector<int> idx(names_.size());
     std::iota(idx.begin(), idx.end(), 0);
@@ -152,8 +167,23 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     }
     j["fx_state"] = fx;
 
-    std::ofstream f(fs::u8path(path));
-    if (!f.is_open()) return false;
+    // Папка может отсутствовать (свежая распаковка) или быть удалённой уже
+    // после старта - создаём её здесь, иначе ofstream просто не откроется.
+    fs::path out = fs::u8path(path);
+    std::error_code ec;
+    if (out.has_parent_path()) fs::create_directories(out.parent_path(), ec);
+
+    std::ofstream f(out);
+    if (!f.is_open()) {
+        fprintf(stderr, "[presets] cannot open for write: %s\n", path.c_str());
+        return false;
+    }
     f << j.dump(2);
+    f.flush();
+    if (!f) {
+        fprintf(stderr, "[presets] write failed: %s\n", path.c_str());
+        return false;
+    }
+    fprintf(stderr, "[presets] saved: %s\n", path.c_str());
     return true;
 }

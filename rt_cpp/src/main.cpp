@@ -4,11 +4,25 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstdint>
 #include <algorithm>
+#include <filesystem>
+#include <string>
 #if defined(__APPLE__)
 #  include <unistd.h>       // chdir
-#  include <filesystem>
-#  include <string>
+#  include <mach-o/dyld.h>  // _NSGetExecutablePath
+#elif defined(_WIN32)
+// NOMINMAX обязателен: windows.h иначе определяет макросы min/max, и они
+// ломают std::min/std::max, которые тут используются.
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  include <windows.h>
+#else
+#  include <unistd.h>       // readlink
 #endif
 
 #define STB_IMAGE_IMPLEMENTATION_NOT_NEEDED  // маркер - stb_image.h уже
@@ -35,6 +49,48 @@
 
 static constexpr int kDefaultW = 1280;
 static constexpr int kDefaultH = 720;
+
+// Папка с пресетами лежит РЯДОМ С ИСПОЛНЯЕМЫМ ФАЙЛОМ, а не в рабочей директории
+// процесса. Раньше сюда передавалась относительная строка "presets", и она
+// резолвилась от CWD: при запуске из ярлыка, из другой папки или из IDE
+// программа искала пресеты не там, сохранение молча падало (ofstream не мог
+// создать файл в несуществующей папке), а список оставался пустым.
+static std::filesystem::path exe_dir() {
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    std::wstring buf(1024, L'\0');
+    DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD)buf.size());
+    if (n == 0) return fs::current_path();
+    buf.resize(n);
+    return fs::path(buf).parent_path();
+#elif defined(__APPLE__)
+    uint32_t sz = 0;
+    _NSGetExecutablePath(nullptr, &sz);
+    std::string buf(sz, '\0');
+    if (_NSGetExecutablePath(buf.data(), &sz) != 0) return fs::current_path();
+    buf.resize(std::strlen(buf.c_str()));
+    std::error_code ec;
+    fs::path p = fs::canonical(fs::path(buf), ec);
+    return (ec ? fs::path(buf) : p).parent_path();
+#else
+    std::error_code ec;
+    fs::path p = fs::read_symlink("/proc/self/exe", ec);
+    if (ec) return fs::current_path();
+    return p.parent_path();
+#endif
+}
+
+// Абсолютный путь к папке пресетов; создаётся, если её ещё нет, чтобы
+// "Save As..." работал на свежей распаковке без ручного создания папки.
+static std::string presets_dir() {
+    namespace fs = std::filesystem;
+    fs::path dir = exe_dir() / "presets";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) fprintf(stderr, "[presets] cannot create %s: %s\n",
+                    dir.u8string().c_str(), ec.message().c_str());
+    return dir.u8string();
+}
 
 // Всё состояние, нужное key-колбэку. Привязываем это к GLFW-окну через
 // glfwSetWindowUserPointer, чтобы колбэк мог до него достучаться без глобалов.
@@ -322,10 +378,13 @@ int main() {
         fprintf(stderr, "Engine init failed\n"); return 1;
     }
 
+    const std::string kPresetsDir = presets_dir();
+    fprintf(stderr, "[presets] folder: %s\n", kPresetsDir.c_str());
+
     EngineSettings settings;
     {
         PresetManager pm;
-        pm.scan_folder("presets");
+        pm.scan_folder(kPresetsDir);
         int bi = pm.blank_index();
         if (bi >= 0) pm.load(pm.paths()[bi], settings);
     }
@@ -349,7 +408,7 @@ int main() {
     glfwSetWindowUserPointer(window, &app);
     glfwSetKeyCallback(window, key_callback);
 
-    if (!gui.init(window, &engine, "presets")) {
+    if (!gui.init(window, &engine, kPresetsDir)) {
         fprintf(stderr, "GUI init failed\n"); return 1;
     }
 

@@ -83,6 +83,8 @@ private:
     int         preset_idx_   = -1;
     char        save_name_[64] = {};
     bool        show_save_dlg_ = false;
+    std::string save_err_;              // текст ошибки записи пресета (пусто = ок)
+    std::string cam_err_;               // текст ошибки открытия камеры (пусто = ок)
 
     // Индекс выбранного разрешения канваса (в kCanvasPresets)
     int         canvas_preset_ = 0;

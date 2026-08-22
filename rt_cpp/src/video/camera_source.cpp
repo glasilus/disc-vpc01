@@ -183,13 +183,44 @@ bool CameraSource::open_device(int device_index) {
     std::string url = camera_url(device_index);
     fprintf(stderr, "[camera] opening %s via %s\n", url.c_str(), camera_format());
 
-    AVDictionary* opts = nullptr;
-    av_dict_set(&opts, "framerate", "30", 0);
-    av_dict_set(&opts, "video_size", "1280x720", 0);
+    // Раньше здесь ЖЁСТКО задавались video_size=1280x720 и framerate=30. Если
+    // камера не отдаёт ровно такую комбинацию (а большинство вебок отдают её
+    // только в MJPEG, часть - вообще только 640x480), dshow/v4l2 отвечает
+    // ошибкой, и открытие проваливалось целиком. Поэтому сначала пробуем режим
+    // устройства по умолчанию, и только потом - явные подсказки.
+    struct Attempt { const char* size; const char* fps; };
+    static const Attempt kAttempts[] = {
+        { nullptr,     nullptr },   // как отдаёт само устройство
+        { "1280x720",  "30" },
+        { "640x480",   "30" },
+        { "640x480",   nullptr },
+    };
 
-    int err = avformat_open_input(&fmt_ctx_, url.c_str(), ifmt, &opts);
-    av_dict_free(&opts);
-    if (err < 0) { log_cam_error("avformat_open_input", err); return false; }
+    int err = -1;
+    for (const Attempt& a : kAttempts) {
+        AVDictionary* opts = nullptr;
+        if (a.size) av_dict_set(&opts, "video_size", a.size, 0);
+        if (a.fps)  av_dict_set(&opts, "framerate",  a.fps,  0);
+        // На Windows dshow умеет отдавать MJPEG - без этого часть камер
+        // не выдаёт HD-режимы вовсе.
+#if defined(_WIN32)
+        av_dict_set(&opts, "rtbufsize", "64M", 0);
+#endif
+        fmt_ctx_ = nullptr;
+        err = avformat_open_input(&fmt_ctx_, url.c_str(), ifmt, &opts);
+        av_dict_free(&opts);
+        if (err >= 0) {
+            fprintf(stderr, "[camera] opened with size=%s fps=%s\n",
+                    a.size ? a.size : "device default",
+                    a.fps  ? a.fps  : "device default");
+            break;
+        }
+        log_cam_error("avformat_open_input", err);
+    }
+    if (err < 0) {
+        fprintf(stderr, "[camera] all open attempts failed for %s\n", url.c_str());
+        return false;
+    }
 
     err = avformat_find_stream_info(fmt_ctx_, nullptr);
     if (err < 0) { log_cam_error("avformat_find_stream_info", err); return false; }
