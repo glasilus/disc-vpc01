@@ -67,7 +67,7 @@ enum class FxId {
 // нигде параллельного списка нет.
 const char* fx_key(FxId id);    // ключ JSON-пресета, напр. "fx_ghost"
 const char* fx_label(FxId id);  // отображаемое имя в GUI, напр. "Ghost Trails"
-const char* fx_group(FxId id);  // категория в GUI, напр. "CORE"
+const char* fx_group(FxId id);  // категория в GUI, напр. "SOURCE FEED"
 const char* fx_tip(FxId id);    // всплывающая подсказка в GUI: как эффект ВЫГЛЯДИТ
 
 // Порядок отображения категорий в панели эффектов GUI (секции рендерятся в этом
@@ -258,4 +258,6 @@ private:
     CursorPtr cursors_[kMaxCursors];
     int       cursor_count_ = 0;
     void      update_cursors(float dt, float intensity, int w, int h);
+    // Рисует курсоры инстансными квадами поверх кадра (не полноэкранный скан).
+    void      draw_cursor_storm(float intensity, int W, int H);
 };

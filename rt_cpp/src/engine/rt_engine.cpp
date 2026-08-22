@@ -1,6 +1,7 @@
 #include "rt_engine.h"
 #include <vector>
 #include <cstring>
+#include <cmath>
 #include <algorithm>
 
 bool RtEngine::init(int w, int h) {

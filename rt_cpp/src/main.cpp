@@ -178,7 +178,8 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
             case GLFW_KEY_B: app->engine->blackout = !app->engine->blackout; return;
             case GLFW_KEY_F: app->engine->freeze   = !app->engine->freeze;   return;
             case GLFW_KEY_M:
-                app->settings->cut_mode = app->settings->cut_mode ? 0 : 1;
+                // Циклом по всем режимам: Continuous → Cut → Scrub → Continuous
+                app->settings->cut_mode = (app->settings->cut_mode + 1) % 3;
                 return;
             case GLFW_KEY_TAB: app->show_gui = !app->show_gui; return;
             case GLFW_KEY_F11: toggle_fullscreen_control(app); return;

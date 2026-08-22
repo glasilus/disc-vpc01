@@ -310,6 +310,12 @@ void RtGui::draw_transport(EngineSettings& s, float fps) {
     static const char* kCutLabels[] = {"Continuous", "Cut on beat", "Scrub"};
     ImGui::SetNextItemWidth(120.f);
     ImGui::Combo("Mode##tr", &s.cut_mode, kCutLabels, 3);
+    if (s.cut_mode == 2) {
+        // Кеш строится в фоне; пока он неполный, скраб ходит по уже готовому
+        // отрезку. Показываем прогресс, иначе поведение выглядит необъяснимым.
+        int n = engine_->video().scrub_frame_count();
+        ImGui::TextDisabled("Scrub buf: %d fr", n);
+    }
     ImGui::Text("FPS: %.0f", fps);
     ImGui::EndGroup();
 
@@ -415,7 +421,10 @@ void RtGui::draw_effect_row(EngineSettings& s, int i, int b0, int b1) {
     ImGui::PushID(i);
     int  slot    = fx_id_to_slot(i);
     bool in_bank = (slot >= b0 && slot <= b1);
-    if (in_bank) ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 220, 255, 255));
+    // Тот же тёмно-синий, что у заголовков и выделения в теме (ImGuiCol_Header).
+    // Светло-голубой, который стоял тут раньше, давал контраст ~1.2:1 на сером
+    // фоне Win95 и практически не читался; этот даёт ~8.7:1.
+    if (in_bank) ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 128, 255));
     if (in_bank) {
         // Добавляем в начало строки физическую клавишу-переключатель, чтобы
         // биндинг был понятен прямо в интерфейсе (например "[E] Stutter").
@@ -923,9 +932,21 @@ void RtGui::draw_scenes_panel(EngineSettings& s) {
         bool active   = (current_scene_ == i);
         bool occupied = scenes_[i].occupied;
 
-        if (active)        ImGui::PushStyleColor(ImGuiCol_Button, {0.2f, 0.6f, 0.9f, 1.f});
-        else if (occupied) ImGui::PushStyleColor(ImGuiCol_Button, {0.3f, 0.4f, 0.5f, 1.f});
-        else               ImGui::PushStyleColor(ImGuiCol_Button, {0.2f, 0.2f, 0.2f, 1.f});
+        // Цифра на кнопке рисуется штатным чёрным текстом темы, поэтому фон
+        // обязан быть светлым. Раньше пустые слоты были почти чёрными
+        // ({0.2,0.2,0.2}) - контраст ~1.7:1, цифра не читалась вовсе.
+        // Текущая сцена берёт тёмно-синий выделения Win95 и белый текст.
+        int pushed = 0;
+        if (active) {
+            ImGui::PushStyleColor(ImGuiCol_Button,        {0.000f, 0.000f, 0.502f, 1.f});
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.100f, 0.100f, 0.600f, 1.f});
+            ImGui::PushStyleColor(ImGuiCol_Text,          {1.000f, 1.000f, 1.000f, 1.f});
+            pushed = 3;
+        } else if (occupied) {
+            ImGui::PushStyleColor(ImGuiCol_Button,        {0.600f, 0.700f, 0.800f, 1.f});
+            pushed = 1;
+        }
+        // Пустой слот - обычная серая кнопка темы.
 
         char lbl[8];
         std::snprintf(lbl, sizeof(lbl), "%d##sc", i + 1);
@@ -935,6 +956,6 @@ void RtGui::draw_scenes_panel(EngineSettings& s) {
             else
                 recall_scene(i, s);
         }
-        ImGui::PopStyleColor();
+        if (pushed) ImGui::PopStyleColor(pushed);
     }
 }

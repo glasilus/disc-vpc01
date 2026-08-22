@@ -81,9 +81,17 @@ public:
     // seek все еще отдает закэшированную текстуру.
     void             request_seek_random() override { seek_request_.store(true); queue_cv_.notify_all(); }
 
-    int    scrub_frame_count() const override { return scrub_total_.load(std::memory_order_acquire); }
+    // Первое же обращение запускает построение scrub-кеша (лениво: пока режим
+    // Scrub не использован, кеш не строится и память не тратится).
+    int    scrub_frame_count() const override {
+        ensure_scrub_cache();
+        return scrub_total_.load(std::memory_order_acquire);
+    }
     GLuint upload_scrub_frame(int index, int* ow = nullptr, int* oh = nullptr) override;
 private:
+    void ensure_scrub_cache() const;   // однократный запуск потока кеширования
+    void scrub_thread_fn();            // линейный проход по файлу от начала до EOF
+
     std::atomic<int>  loop_count_{0};
     std::atomic<bool> seek_request_{false};
 
@@ -105,13 +113,23 @@ private:
     std::deque<DecodedFrame> ready_queue_;  // CPU-кадры, ждущие заливки на GPU
     int target_w_ = 1280, target_h_ = 720;
 
-    // Scrub cache: ВСЕ кадры видео, сжатые JPEG в RAM.
+    // Scrub cache: ВСЕ кадры видео, сжатые JPEG в RAM, максимум 720p.
     // 30 сек 720p@30fps ≈ 900 кадров × ~130KB ≈ 117MB (вместо 2.4GB сырых).
-    // std::deque не инвалидирует ссылки при push_back — render-поток безопасно
-    // читает по индексу < scrub_total_ пока decode-поток добавляет новые.
+    // Наполняется отдельным линейным декодером (scrub_thread_fn), а не
+    // playback-потоком: тот прыгает по seek'ам и давал бы кадры вразнобой.
+    // scrub_mutex_ защищает ВНУТРЕННЮЮ структуру deque (карту блоков), которую
+    // push_back может переаллоцировать. Сами элементы deque не перемещает, поэтому
+    // под локом берём только адрес, а JPEG-декод идёт уже снаружи.
+    mutable std::mutex          scrub_mutex_;
     std::deque<CompressedFrame> scrub_frames_;
-    std::atomic<int>         scrub_total_{0};   // кол-во валидных кадров
-    std::atomic<bool>        scrub_full_{false}; // true = первый проход завершён
-    GLuint                   scrub_tex_ = 0;
-    int                      scrub_tex_w_ = 0, scrub_tex_h_ = 0;
+    std::atomic<int>            scrub_total_{0};    // кол-во готовых кадров
+    std::atomic<bool>           scrub_full_{false}; // true = весь файл закеширован
+
+    // Ленивый однократный запуск: поток стартует при первом обращении к scrub.
+    mutable std::thread       scrub_thread_;
+    mutable std::atomic<bool> scrub_started_{false};
+    std::atomic<bool>         scrub_stop_{false};
+
+    GLuint scrub_tex_ = 0;
+    int    scrub_tex_w_ = 0, scrub_tex_h_ = 0;
 };

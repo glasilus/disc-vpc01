@@ -61,44 +61,44 @@
 // а не как он устроен внутри.
 struct FxInfo { const char* key; const char* label; const char* group; const char* tip; };
 static const FxInfo kFxInfo[(int)FxId::COUNT] = {
-    { "fx_derivwarp",   "Deriv Warp",       "WARP",       "Picture flows and tears along its own motion, a liquid datamosh-style warp." },  // 0
-    { "fx_flash",       "Flash",            "CORE",       "A hard white or black frame blinks over the video, like a camera flash." },  // 1
-    { "fx_stutter",     "Stutter",          "CORE",       "The image judders in place, machine-gunning a frozen slice." },  // 2
-    { "fx_pixel_sort",  "Pixel Sort",       "GLITCH",     "Bright pixels melt into long smooth colour streaks." },  // 3
-    { "fx_ghost",       "Ghost Trails",     "CORE",       "Motion leaves a soft translucent echo trailing behind it." },  // 4
-    { "fx_scanlines",   "Scanlines",        "DEGRADE",    "Thin dark horizontal lines lie over the picture, an old CRT look." },  // 5
-    { "fx_bitcrush",    "Bitcrush",         "DEGRADE",    "Colour collapses into a few flat posterised bands." },  // 6
-    { "fx_blockglitch", "Block Glitch",     "GLITCH",     "Rectangular chunks jump to the wrong place, like a corrupted stream." },  // 7
-    { "fx_negative",    "Negative",         "COLOR",      "Colours flip to photographic negative, a jarring inverted blink." },  // 8
-    { "fx_colorbleed",  "Color Bleed",      "COLOR",      "One colour channel smears sideways and bleeds off the picture (VHS)." },  // 9
-    { "fx_interlace",   "Interlace",        "DEGRADE",    "Fast motion tears into a fine horizontal comb of interlaced teeth." },  // 10
-    { "fx_badsignal",   "Bad Signal",       "GLITCH",     "Coloured noise bars flicker and rows jump, a dying broadcast." },  // 11
-    { "fx_zoomglitch",  "Zoom Glitch",      "GLITCH",     "The frame gets yanked bigger on a hit, then springs elastically back." },  // 12
-    { "fx_mosaic",      "Mosaic",           "GLITCH",     "The picture pixelates into chunky blocks that pump with the bass." },  // 13
-    { "fx_phaseshift",  "Phase Shift",      "GLITCH",     "Horizontal bands slide opposite ways, shearing into offset ribbons." },  // 14
-    { "fx_dither",      "Dither",           "DEGRADE",    "Smooth shading breaks into a fine stipple of dots, a 1-bit look." },  // 15
-    { "fx_feedback",    "Feedback",         "WARP",       "Long glowing wash-trails smear the image into itself (video feedback)." },  // 16
-    { "fx_temporalrgb", "Temporal RGB",     "COLOR",      "Colours lag behind motion, trailing red, green and blue ghosts." },  // 17
-    { "fx_overlays",    "Overlays",         "OVERLAY",    "Composites overlay images from your folder on top of the canvas." },  // 18
-    { "fx_vortex",      "Vortex",           "WARP",       "Pixels swirl around the centre into a spiral whirlpool." },  // 19
-    { "fx_fractalnoise","Fractal Noise",    "WARP",       "The image ripples through an organic, ever-shifting noise field." },  // 20
-    { "fx_selfdisp",    "Self Displace",    "WARP",       "The image warps by its own colours, a flowing self-eating distortion." },  // 21
-    { "fx_ascii",       "ASCII",            "DEGRADE",    "The frame is rebuilt out of text characters, a terminal render." },  // 22
-    { "fx_rgbshift",    "RGB Shift",        "COLOR",      "Colours split into red and blue fringes, a 3D-glasses glitch." },  // 23
-    { "fx_kali",        "Kaleidoscope",     "WARP",       "The frame folds into a mirror-symmetric kaleidoscope mandala." },  // 24
-    { "fx_fisheye",     "Fisheye",          "WARP",       "The image bulges outward through a rounded fisheye lens." },  // 25
-    { "fx_vhstrack",    "VHS Tracking",     "DEGRADE",    "The picture tears into shifted bands with a rolling strip of hiss." },  // 26
-    { "fx_pixeldrift",  "Pixel Drift",      "GLITCH",     "Rows slide sideways so the image ripples like water." },  // 27
-    { "fx_pframe_lag",  "P-Frame Lag",      "DATAMOSH",   "Static blocks freeze, so movement smears the background into a stuck mosaic." },  // 28
-    { "fx_mvec_bloom",  "MVec Bloom",       "DATAMOSH",   "Blocks drag along fake motion vectors into swimming, blooming streaks." },  // 29
-    { "fx_self_cannibalize","Self Cannibalize","DATAMOSH","The image warps by its own content, flowing and eating itself." }, // 30
-    { "fx_fft_phase",   "FFT Phase Corrupt","GLITCH",     "Frequency-domain corruption: the image shimmers and melts like a broken signal." }, // 31
-    { "fx_cursor_storm","Cursor Storm",     "VIRUS",      "A swarm of Win95 cursors crawls over the picture with random trails." },  // 32
-    { "fx_echo_compound","Echo Compound",   "COLOR",      "Multi-layer temporal echo with hue-shifted ghosts trailing motion." },  // 33
-    { "fx_viz_plasma",  "Plasma",           "VISUALIZER", "Liquid demoscene plasma colour field driven by the audio." },  // 34
-    { "fx_viz_radial",  "Radial Spectrum",  "VISUALIZER", "A polar audio-sun: spectrum petals radiating from a pulsing core." },  // 35
-    { "fx_viz_bars",    "Spectrum Bars",    "VISUALIZER", "Glowing 16-band spectrum bars with a mirrored reflection." },  // 36
-    { "fx_viz_alchemy", "Alchemy",          "VISUALIZER", "A kaleidoscopic glowing mandala that pulses with the music." },  // 37
+    { "fx_derivwarp",         "Deriv Warp",       "GEOMETRY FAULT",       "Picture flows and tears along its own motion, a liquid datamosh-style warp." },  // 0
+    { "fx_flash",             "Flash",            "SOURCE FEED",          "A hard white or black frame blinks over the video, like a camera flash." },  // 1
+    { "fx_stutter",           "Stutter",          "SOURCE FEED",          "The image judders in place, machine-gunning a frozen slice." },  // 2
+    { "fx_pixel_sort",        "Pixel Sort",       "RASTER FAULT",         "Bright pixels melt into long smooth colour streaks." },  // 3
+    { "fx_ghost",             "Ghost Trails",     "SOURCE FEED",          "Motion leaves a soft translucent echo trailing behind it." },  // 4
+    { "fx_scanlines",         "Scanlines",        "TAPE ROT",             "Thin dark horizontal lines lie over the picture, an old CRT look." },  // 5
+    { "fx_bitcrush",          "Bitcrush",         "TAPE ROT",             "Colour collapses into a few flat posterised bands." },  // 6
+    { "fx_blockglitch",       "Block Glitch",     "RASTER FAULT",         "Rectangular chunks jump to the wrong place, like a corrupted stream." },  // 7
+    { "fx_negative",          "Negative",         "DSP KERNEL",           "Colours flip to photographic negative, a jarring inverted blink." },  // 8
+    { "fx_colorbleed",        "Color Bleed",      "DSP KERNEL",           "One colour channel smears sideways and bleeds off the picture (VHS)." },  // 9
+    { "fx_interlace",         "Interlace",        "TAPE ROT",             "Fast motion tears into a fine horizontal comb of interlaced teeth." },  // 10
+    { "fx_badsignal",         "Bad Signal",       "RASTER FAULT",         "Coloured noise bars flicker and rows jump, a dying broadcast." },  // 11
+    { "fx_zoomglitch",        "Zoom Glitch",      "RASTER FAULT",         "The frame gets yanked bigger on a hit, then springs elastically back." },  // 12
+    { "fx_mosaic",            "Mosaic",           "RASTER FAULT",         "The picture pixelates into chunky blocks that pump with the bass." },  // 13
+    { "fx_phaseshift",        "Phase Shift",      "RASTER FAULT",         "Horizontal bands slide opposite ways, shearing into offset ribbons." },  // 14
+    { "fx_dither",            "Dither",           "TAPE ROT",             "Smooth shading breaks into a fine stipple of dots, a 1-bit look." },  // 15
+    { "fx_feedback",          "Feedback",         "GEOMETRY FAULT",       "Long glowing wash-trails smear the image into itself (video feedback)." },  // 16
+    { "fx_temporalrgb",       "Temporal RGB",     "DSP KERNEL",           "Colours lag behind motion, trailing red, green and blue ghosts." },  // 17
+    { "fx_overlays",          "Overlays",         "OVERLAYS",             "Composites overlay images from your folder on top of the canvas." },  // 18
+    { "fx_vortex",            "Vortex",           "GEOMETRY FAULT",       "Pixels swirl around the centre into a spiral whirlpool." },  // 19
+    { "fx_fractalnoise",      "Fractal Noise",    "GEOMETRY FAULT",       "The image ripples through an organic, ever-shifting noise field." },  // 20
+    { "fx_selfdisp",          "Self Displace",    "GEOMETRY FAULT",       "The image warps by its own colours, a flowing self-eating distortion." },  // 21
+    { "fx_ascii",             "ASCII",            "TAPE ROT",             "The frame is rebuilt out of text characters, a terminal render." },  // 22
+    { "fx_rgbshift",          "RGB Shift",        "DSP KERNEL",           "Colours split into red and blue fringes, a 3D-glasses glitch." },  // 23
+    { "fx_kali",              "Kaleidoscope",     "GEOMETRY FAULT",       "The frame folds into a mirror-symmetric kaleidoscope mandala." },  // 24
+    { "fx_fisheye",           "Fisheye",          "GEOMETRY FAULT",       "The image bulges outward through a rounded fisheye lens." },  // 25
+    { "fx_vhstrack",          "VHS Tracking",     "TAPE ROT",             "The picture tears into shifted bands with a rolling strip of hiss." },  // 26
+    { "fx_pixeldrift",        "Pixel Drift",      "RASTER FAULT",         "Rows slide sideways so the image ripples like water." },  // 27
+    { "fx_pframe_lag",        "P-Frame Lag",      "CODEC ROT",            "Static blocks freeze, so movement smears the background into a stuck mosaic." },  // 28
+    { "fx_mvec_bloom",        "MVec Bloom",       "CODEC ROT",            "Blocks drag along fake motion vectors into swimming, blooming streaks." },  // 29
+    { "fx_self_cannibalize",  "Self Cannibalize", "CODEC ROT",            "The image warps by its own content, flowing and eating itself." }, // 30
+    { "fx_fft_phase",         "FFT Phase Corrupt","RASTER FAULT",         "Frequency-domain corruption: the image shimmers and melts like a broken signal." }, // 31
+    { "fx_cursor_storm",      "Cursor Storm",     "MALWARE",              "A swarm of Win95 cursors crawls over the picture with random trails." },  // 32
+    { "fx_echo_compound",     "Echo Compound",    "DSP KERNEL",           "Multi-layer temporal echo with hue-shifted ghosts trailing motion." },  // 33
+    { "fx_viz_plasma",        "Plasma",           "WINDOWS MEDIA PLAYER", "Liquid demoscene plasma colour field driven by the audio." },  // 34
+    { "fx_viz_radial",        "Radial Spectrum",  "WINDOWS MEDIA PLAYER", "A polar audio-sun: spectrum petals radiating from a pulsing core." },  // 35
+    { "fx_viz_bars",          "Spectrum Bars",    "WINDOWS MEDIA PLAYER", "Glowing 16-band spectrum bars with a mirrored reflection." },  // 36
+    { "fx_viz_alchemy",       "Alchemy",          "WINDOWS MEDIA PLAYER", "A kaleidoscopic glowing mandala that pulses with the music." },  // 37
 };
 
 const char* fx_key  (FxId id) { return kFxInfo[(int)id].key;   }
@@ -106,8 +106,15 @@ const char* fx_label(FxId id) { return kFxInfo[(int)id].label; }
 const char* fx_group(FxId id) { return kFxInfo[(int)id].group; }
 const char* fx_tip  (FxId id) { return kFxInfo[(int)id].tip;   }
 
+// Названия групп совпадают с Python-версией (GROUP_DISPLAY_NAMES в registry.py),
+// чтобы один и тот же эффект назывался одинаково в обеих программах. Общий
+// словарь: FAULT = внезапный глитч, ROT = постепенный распад.
+// ПОРЯДОК менять нельзя без веской причины: из него строится раскладка клавиш
+// Q..P (см. комментарий у kFxKeyOrder), поэтому перестановка групп молча
+// переназначит все горячие клавиши.
 const char* const kFxGroupOrder[] = {
-    "CORE", "GLITCH", "WARP", "DATAMOSH", "COLOR", "DEGRADE", "VIRUS", "VISUALIZER", "OVERLAY",
+    "SOURCE FEED", "RASTER FAULT", "GEOMETRY FAULT", "CODEC ROT", "DSP KERNEL",
+    "TAPE ROT", "MALWARE", "WINDOWS MEDIA PLAYER", "OVERLAYS",
 };
 const int kFxGroupOrderCount = (int)(sizeof(kFxGroupOrder) / sizeof(kFxGroupOrder[0]));
 
@@ -193,6 +200,33 @@ static const char* k_vert =
     "layout(location=1) in vec2 aUV;\n"
     "out vec2 vUV;\n"
     "void main(){ vUV=aUV; gl_Position=vec4(aPos,0.0,1.0); }\n";
+
+// Вершинный шейдер Cursor Storm: разворачивает единичный квад в прямоугольник
+// курсора на его экранной позиции. Один инстанс = один курсор или точка трейла,
+// поэтому фрагментный шейдер трогает только пиксели под самими курсорами,
+// а не весь экран (раньше это было ~72 проверки формы на КАЖДЫЙ пиксель кадра).
+static const char* k_cursor_vert =
+    "#version 330 core\n"
+    "layout(location=0) in vec2 aPos;\n"
+    "layout(location=1) in vec2 aUV;\n"
+    "uniform vec2  uResolution;\n"
+    "uniform vec3  uInst[84];\n"   // x, y в пикселях FBO (hotspot), z = прозрачность
+    "uniform vec2  uShape;\n"      // габарит формы в её собственных единицах
+    "uniform float uPxScale;\n"    // во сколько экранных пикселей растянуть форму
+    "out vec2  vLocal;\n"
+    "out float vFade;\n"
+    "void main(){\n"
+    "    vec3 inst = uInst[gl_InstanceID];\n"
+    "    vLocal = aUV * uShape;\n"
+    "    vFade  = inst.z;\n"
+    "    // Начало координат сажаем на целый пиксель: иначе сетка ячеек формы\n"
+    "    // легла бы на дробные экранные координаты и блоки дрожали бы по кадрам.\n"
+    "    vec2 origin = floor(inst.xy);\n"
+    "    // y формы растёт вниз, а y кадра - вверх, поэтому вычитаем.\n"
+    "    vec2 px = vec2(origin.x + vLocal.x * uPxScale,\n"
+    "                   origin.y - vLocal.y * uPxScale);\n"
+    "    gl_Position = vec4((px / uResolution) * 2.0 - 1.0, 0.0, 1.0);\n"
+    "}\n";
 
 GLuint EffectChain::compile_program(const char* vert, const char* frag) {
     GLuint v = compile_shader_src(GL_VERTEX_SHADER,   vert);
@@ -431,7 +465,7 @@ bool EffectChain::init(int w, int h) {
     prog_mvec_bloom_  = compile_program(k_vert, k_mvec_bloom_frag);
     prog_self_cannib_ = compile_program(k_vert, k_self_cannibalize_frag);
     prog_fft_phase_   = compile_program(k_vert, k_fft_phase_corrupt_frag);
-    prog_cursor_storm_= compile_program(k_vert, k_cursor_storm_frag);
+    prog_cursor_storm_= compile_program(k_cursor_vert, k_cursor_storm_frag);
     prog_echo_compound_= compile_program(k_vert, k_echo_compound_frag);
     prog_viz_plasma_  = compile_program(k_vert, k_viz_plasma_frag);
     prog_viz_radial_  = compile_program(k_vert, k_viz_radial_frag);
@@ -547,6 +581,71 @@ static inline void bind_tex(GLuint prog, int unit, GLuint tex, const char* name)
     glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D, tex);
     glUniform1i(glGetUniformLocation(prog, name), unit);
+}
+
+// ── Cursor Storm: отрисовка геометрией вместо полноэкранного скана ───────────
+// Копируем кадр, затем поверх рисуем по одному инстансу квада на каждый курсор
+// и каждую точку трейла. Заполнение падает с (весь экран × 72 проверки формы)
+// до нескольких тысяч пикселей - на 1080p это разница в два порядка.
+void EffectChain::draw_cursor_storm(float intensity, int W, int H) {
+    constexpr int kMaxInst = kMaxCursors * (1 + kMaxTrail);
+    // Размер uInst[] в k_cursor_vert зашит числом - ловим рассинхрон на компиляции.
+    static_assert(kMaxInst == 84, "uInst[84] in k_cursor_vert must match kMaxCursors*(1+kMaxTrail)");
+
+    // 1) Переносим текущий кадр в write-буфер. swap делаем в самом конце,
+    //    чтобы курсоры легли поверх этой же копии.
+    glBindFramebuffer(GL_FRAMEBUFFER, main_fbo_.write_fbo());
+    glViewport(0, 0, W, H);
+    glUseProgram(prog_pass_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, main_fbo_.read_tex());
+    glUniform1i(glGetUniformLocation(prog_pass_, "uTex"), 0);
+    glBindVertexArray(quad_vao_);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    // 2) Собираем инстансы: сначала трейлы (они тусклее и должны лежать снизу),
+    //    затем сами курсоры поверх.
+    float inst[kMaxInst * 3];
+    int   n = 0;
+    for (int c = 0; c < cursor_count_ && n < kMaxInst; c++) {
+        const CursorPtr& cur = cursors_[c];
+        for (int t = 0; t < cur.trail_len && n < kMaxInst; t++) {
+            // trail_x[0] - самая свежая точка. Раньше формула давала ей САМУЮ
+            // низкую яркость, и хвост разгорался к старым точкам - наоборот.
+            float age  = (float)t / (float)std::max(1, cur.trail_len - 1);
+            float fade = (0.55f - age * 0.40f) * intensity;
+            inst[n*3+0] = cur.trail_x[t];
+            inst[n*3+1] = cur.trail_y[t];
+            inst[n*3+2] = fade;
+            n++;
+        }
+    }
+    for (int c = 0; c < cursor_count_ && n < kMaxInst; c++) {
+        inst[n*3+0] = cursors_[c].x;
+        inst[n*3+1] = cursors_[c].y;
+        inst[n*3+2] = intensity;
+        n++;
+    }
+    if (n == 0) { glBindVertexArray(0); main_fbo_.swap(); return; }
+
+    // 3) Курсоры поверх кадра с альфа-блендингом. Масштаб тянем за высотой
+    //    канваса (иначе на 1080p стрелка вырождается в пару пикселей), но
+    //    держим ЦЕЛЫМ: при дробном пиксели курсора вышли бы разной ширины и
+    //    выглядели бы браком рендера, а не намеренной пикселявостью.
+    float scale = std::max(1.f, std::round((float)H / 720.f));
+    glUseProgram(prog_cursor_storm_);
+    u2f(prog_cursor_storm_, "uResolution", (float)W, (float)H);
+    u2f(prog_cursor_storm_, "uShape",      12.f, 18.f);
+    u1f(prog_cursor_storm_, "uPxScale",    scale);
+    glUniform3fv(glGetUniformLocation(prog_cursor_storm_, "uInst"), n, inst);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 6, n);
+    glDisable(GL_BLEND);
+
+    glBindVertexArray(0);
+    main_fbo_.swap();
 }
 
 static bool fires(float chance) {
@@ -1027,22 +1126,7 @@ GLuint EffectChain::apply(
 
     if (float fi = strength(FxId::CURSOR_STORM); fi > kEps) {
         update_cursors(dt, fi, W, H);
-        pass(prog_cursor_storm_, main_fbo_.read_tex(), [&](GLuint p){
-            u2f(p,"uResolution",(float)W,(float)H);
-            u1f(p,"uIntensity", fi);
-            u1i(p,"uCount",     cursor_count_);
-            for (int i = 0; i < cursor_count_; i++) {
-                char buf[32];
-                snprintf(buf, sizeof(buf), "uPos[%d]", i);
-                u2f(p, buf, cursors_[i].x, cursors_[i].y);
-                snprintf(buf, sizeof(buf), "uTrailLen[%d]", i);
-                u1i(p, buf, cursors_[i].trail_len);
-                for (int t = 0; t < cursors_[i].trail_len; t++) {
-                    snprintf(buf, sizeof(buf), "uTrail[%d]", i * kMaxTrail + t);
-                    u2f(p, buf, cursors_[i].trail_x[t], cursors_[i].trail_y[t]);
-                }
-            }
-        });
+        draw_cursor_storm(fi, W, H);
     }
 
     // ── Flash (вспышка бело/чёрным) ───────────────────────────────────────────

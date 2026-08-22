@@ -51,8 +51,12 @@ message(STATUS "RtMidi target: ${RTMIDI_TARGET}")
 # FFmpeg: vcpkg exposes FFMPEG_INCLUDE_DIRS / FFMPEG_LIBRARY_DIRS / FFMPEG_LIBRARIES
 find_package(FFMPEG REQUIRED)
 
-# stb — header-only; locate the include path
+# stb — header-only; locate the include path.
+# stb_image_write.h is required by the scrub-mode frame cache (JPEG in RAM),
+# so check for it explicitly: a missing header must fail at configure time
+# with a clear message rather than deep inside the compile.
 find_path(STB_INCLUDE_DIR stb_image.h REQUIRED)
+find_path(STB_WRITE_INCLUDE_DIR stb_image_write.h REQUIRED)
 
 # ── Embed shaders as C++ raw-string headers ───────────────────────────────────
 set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/effects/shaders")
@@ -174,6 +178,7 @@ target_include_directories(DiscVPC01-RT PRIVATE
     src
     "${SHADER_OUT}"          # generated/*_frag.h
     "${STB_INCLUDE_DIR}"
+    "${STB_WRITE_INCLUDE_DIR}"
     ${FFMPEG_INCLUDE_DIRS}
 )
 

@@ -2,6 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 extern "C" {
 #include <libavutil/error.h>
@@ -44,15 +46,22 @@ static std::string bstr_to_utf8(BSTR bs) {
 
 std::vector<CameraInfo> enumerate_cameras() {
     std::vector<CameraInfo> result;
+    // S_FALSE = COM уже был инициализирован на этом потоке, но ref-count всё
+    // равно увеличен → CoUninitialize обязателен. Не звать его только при
+    // RPC_E_CHANGED_MODE (чужая модель потока) и прочих ошибках.
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    bool we_initialized = (hr == S_OK);
+    bool we_initialized = SUCCEEDED(hr);
     ICreateDevEnum* dev_enum = nullptr;
     CoCreateInstance(CLSID_SystemDeviceEnum, nullptr, CLSCTX_INPROC_SERVER,
                      IID_ICreateDevEnum, (void**)&dev_enum);
-    if (!dev_enum) return result;
+    if (!dev_enum) { if (we_initialized) CoUninitialize(); return result; }
     IEnumMoniker* enum_mon = nullptr;
     dev_enum->CreateClassEnumerator(CLSID_VideoInputDeviceCategory, &enum_mon, 0);
-    if (!enum_mon) { dev_enum->Release(); return result; }
+    if (!enum_mon) {
+        dev_enum->Release();
+        if (we_initialized) CoUninitialize();
+        return result;
+    }
     IMoniker* mon = nullptr;
     int idx = 0;
     while (enum_mon->Next(1, &mon, nullptr) == S_OK) {
@@ -226,7 +235,10 @@ void CameraSource::capture_thread_fn() {
         if (stop_thread_.load()) break;
 
         if (av_read_frame(fmt_ctx_, pkt) < 0) {
+            // Камеру выдернули / поток встал: без паузы этот цикл сожрёт
+            // ядро на 100%. 10 мс - незаметно для латентности, но снимает спин.
             av_packet_unref(pkt);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
         }
         if (pkt->stream_index != video_stream_idx_) {

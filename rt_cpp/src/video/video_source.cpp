@@ -5,6 +5,9 @@
 #include <cstring>
 #include <cstdio>
 #include <stdexcept>
+#include <chrono>
+#include <thread>
+#include <vector>
 #include <stb_image.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
@@ -62,6 +65,8 @@ VideoSource::~VideoSource() {
     stop_thread_.store(true);
     queue_cv_.notify_all();
     if (decode_thread_.joinable()) decode_thread_.join();
+    scrub_stop_.store(true);
+    if (scrub_thread_.joinable()) scrub_thread_.join();
     close_decoder();
     glDeleteTextures(kTexPoolSize, tex_pool_);
     if (scrub_tex_) glDeleteTextures(1, &scrub_tex_);
@@ -218,37 +223,10 @@ void VideoSource::decode_thread_fn() {
         if (seek_request_.load()) continue;  // перезапускаем итерацию ради обработки seek
 
         DecodedFrame frame;
-        int loops_before = loop_count_.load(std::memory_order_relaxed);
         if (decode_next(frame, 0, 0)) {
-            // Кешируем кадр для scrub mode: сжимаем в JPEG и кладём в deque.
-            // Заполняем за первый проход, после зацикливания — перестаём.
-            if (!scrub_full_.load(std::memory_order_relaxed)) {
-                int loops_after = loop_count_.load(std::memory_order_relaxed);
-                if (loops_after > loops_before) {
-                    scrub_full_.store(true, std::memory_order_release);
-                    fprintf(stderr, "[scrub] cache complete: %d frames\n",
-                            scrub_total_.load(std::memory_order_relaxed));
-                } else {
-                    try {
-                        CompressedFrame cf;
-                        cf.width  = frame.width;
-                        cf.height = frame.height;
-                        cf.jpeg.reserve(frame.width * frame.height / 8);
-                        stbi_write_jpg_to_func(jpeg_write_vec, &cf.jpeg,
-                                               frame.width, frame.height, 3,
-                                               frame.pixels.data(), 85);
-                        if (!cf.jpeg.empty()) {
-                            scrub_frames_.push_back(std::move(cf));
-                            scrub_total_.store((int)scrub_frames_.size(), std::memory_order_release);
-                        }
-                    } catch (const std::bad_alloc&) {
-                        fprintf(stderr, "[scrub] OOM, stopping cache at %d frames\n",
-                                scrub_total_.load(std::memory_order_relaxed));
-                        scrub_full_.store(true, std::memory_order_release);
-                    }
-                }
-            }
-
+            // Scrub-кеш этот поток НЕ трогает: он постоянно прыгает по
+            // request_seek_random(), и кадры шли бы вразнобой. Кеш строит
+            // отдельный линейный декодер - см. scrub_thread_fn().
             std::lock_guard<std::mutex> lk(queue_mutex_);
             ready_queue_.push_back(std::move(frame));
             queue_cv_.notify_one();
@@ -344,17 +322,136 @@ GLuint VideoSource::get_sequential_frame(int /*w*/, int /*h*/, int* out_w, int* 
     return tex_pool_[idx];
 }
 
+void VideoSource::ensure_scrub_cache() const {
+    bool expected = false;
+    if (!scrub_started_.compare_exchange_strong(expected, true)) return;
+    auto* self = const_cast<VideoSource*>(this);
+    self->scrub_thread_ = std::thread(&VideoSource::scrub_thread_fn, self);
+}
+
+// Строит scrub-кеш собственным декодером: открывает файл заново и проходит его
+// ЛИНЕЙНО от начала до EOF. Не зависит от playback-декодера (тот прыгает по
+// seek'ам в Cut-режиме) и не ограничен темпом воспроизведения.
+void VideoSource::scrub_thread_fn() {
+    AVFormatContext* fc  = nullptr;
+    AVCodecContext*  cc  = nullptr;
+    SwsContext*      sws = nullptr;
+    AVFrame*         fr  = nullptr;
+    AVPacket*        pkt = nullptr;
+    int              vsi = -1;
+
+    auto cleanup = [&]{
+        if (sws) sws_freeContext(sws);
+        if (fr)  av_frame_free(&fr);
+        if (pkt) av_packet_free(&pkt);
+        if (cc)  avcodec_free_context(&cc);
+        if (fc)  avformat_close_input(&fc);
+    };
+
+    if (avformat_open_input(&fc, path_.c_str(), nullptr, nullptr) < 0) { cleanup(); return; }
+    if (avformat_find_stream_info(fc, nullptr) < 0)                    { cleanup(); return; }
+    vsi = av_find_best_stream(fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    if (vsi < 0) { cleanup(); return; }
+
+    AVStream* st = fc->streams[vsi];
+    const AVCodec* codec = avcodec_find_decoder(st->codecpar->codec_id);
+    if (!codec) { cleanup(); return; }
+
+    cc = avcodec_alloc_context3(codec);
+    avcodec_parameters_to_context(cc, st->codecpar);
+    cc->thread_count = 1;   // кеш строится в фоне - не отнимаем ядра у playback
+    if (avcodec_open2(cc, codec, nullptr) < 0) { cleanup(); return; }
+
+    // Кеш держим не крупнее 720p: он всё равно уходит в JPEG, а на слабой
+    // машине с 4 ГБ RAM разница между 720p и 1080p - это сотни мегабайт.
+    constexpr int kCacheMaxW = 1280, kCacheMaxH = 720;
+    int cw = cc->width, ch = cc->height;
+    if (cw <= 0 || ch <= 0) { cleanup(); return; }
+    if (cw > kCacheMaxW || ch > kCacheMaxH) {
+        float s = std::min((float)kCacheMaxW / cw, (float)kCacheMaxH / ch);
+        cw = std::max(2, (int)(cw * s) & ~1);
+        ch = std::max(2, (int)(ch * s) & ~1);
+    }
+
+    // sws создаём лениво по формату ПЕРВОГО декодированного кадра: до декода
+    // cc->pix_fmt у части кодеков ещё AV_PIX_FMT_NONE.
+    fr  = av_frame_alloc();
+    pkt = av_packet_alloc();
+    std::vector<uint8_t> rgb((size_t)cw * ch * 3);
+    uint8_t* dst[4]  = { rgb.data(), nullptr, nullptr, nullptr };
+    int      dstls[4] = { cw * 3, 0, 0, 0 };
+
+    fprintf(stderr, "[scrub] building cache for %s (%dx%d)\n", path_.c_str(), cw, ch);
+
+    while (!scrub_stop_.load(std::memory_order_relaxed)) {
+        if (av_read_frame(fc, pkt) < 0) break;             // EOF - весь файл пройден
+        if (pkt->stream_index != vsi) { av_packet_unref(pkt); continue; }
+
+        if (avcodec_send_packet(cc, pkt) == 0) {
+            while (avcodec_receive_frame(cc, fr) == 0) {
+                if (!sws) {
+                    sws = sws_getContext(fr->width, fr->height, (AVPixelFormat)fr->format,
+                                         cw, ch, AV_PIX_FMT_RGB24,
+                                         SWS_BILINEAR, nullptr, nullptr, nullptr);
+                    if (!sws) { av_packet_unref(pkt); cleanup(); return; }
+                }
+                sws_scale(sws, fr->data, fr->linesize, 0, fr->height, dst, dstls);
+                try {
+                    CompressedFrame cf;
+                    cf.width = cw; cf.height = ch;
+                    cf.jpeg.reserve((size_t)cw * ch / 8);
+                    stbi_write_jpg_to_func(jpeg_write_vec, &cf.jpeg, cw, ch, 3, rgb.data(), 85);
+                    if (!cf.jpeg.empty()) {
+                        size_t n;
+                        {
+                            std::lock_guard<std::mutex> lk(scrub_mutex_);
+                            scrub_frames_.push_back(std::move(cf));
+                            n = scrub_frames_.size();
+                        }
+                        scrub_total_.store((int)n, std::memory_order_release);
+                    }
+                } catch (const std::bad_alloc&) {
+                    fprintf(stderr, "[scrub] OOM at %d frames, cache truncated\n",
+                            scrub_total_.load(std::memory_order_relaxed));
+                    av_packet_unref(pkt);
+                    scrub_full_.store(true, std::memory_order_release);
+                    cleanup();
+                    return;
+                }
+            }
+        }
+        av_packet_unref(pkt);
+        // Небольшая уступка планировщику: на двухъядерном ноуте построение кеша
+        // на полной скорости заметно дёргает живую картинку.
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    scrub_full_.store(true, std::memory_order_release);
+    fprintf(stderr, "[scrub] cache complete: %d frames\n",
+            scrub_total_.load(std::memory_order_relaxed));
+    cleanup();
+}
+
 GLuint VideoSource::upload_scrub_frame(int index, int* ow, int* oh) {
+    ensure_scrub_cache();
     int cnt = scrub_total_.load(std::memory_order_acquire);
     if (cnt == 0 || index < 0 || index >= cnt) return 0;
 
-    const CompressedFrame& cf = scrub_frames_[index];
-    if (cf.width <= 0 || cf.height <= 0 || cf.jpeg.empty()) return 0;
+    // Под локом только берём адрес элемента: deque гарантирует, что уже
+    // вставленные элементы не переезжают, а стирания мы не делаем никогда,
+    // поэтому указатель остаётся валидным и после разблокировки.
+    const CompressedFrame* cf = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(scrub_mutex_);
+        if (index >= (int)scrub_frames_.size()) return 0;
+        cf = &scrub_frames_[index];
+    }
+    if (cf->width <= 0 || cf->height <= 0 || cf->jpeg.empty()) return 0;
 
     // Декодируем JPEG из RAM обратно в RGB (~1мс на кадр)
     int jw = 0, jh = 0, jc = 0;
     unsigned char* px = stbi_load_from_memory(
-        cf.jpeg.data(), (int)cf.jpeg.size(), &jw, &jh, &jc, 3);
+        cf->jpeg.data(), (int)cf->jpeg.size(), &jw, &jh, &jc, 3);
     if (!px || jw <= 0 || jh <= 0) { if (px) stbi_image_free(px); return 0; }
 
     glBindTexture(GL_TEXTURE_2D, scrub_tex_);

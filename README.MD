@@ -1,6 +1,6 @@
 # Disc VPC 01 — User Manual
 
-**Version:** 0.5.1
+**Version:** 0.6.0
 **Offline editor:** Python 3.10.x · Windows 10/11 (macOS, Ubuntu 22.* best-effort)
 **Realtime (R-T):** native C++ binary · Windows 10/11 · Linux · macOS
 
@@ -56,9 +56,10 @@
     - [4.9 Active Video — Clip Slots](#49-active-video--clip-slots)
     - [4.10 Effects](#410-effects)
     - [4.11 Presets](#411-presets)
-    - [4.12 Keyboard Shortcuts](#412-keyboard-shortcuts)
-    - [4.13 Tap Tempo \& MIDI Control](#413-tap-tempo--midi-control)
-    - [4.14 Diagnostic Log](#414-diagnostic-log)
+    - [4.12 Scenes](#412-scenes)
+    - [4.13 Keyboard Shortcuts](#413-keyboard-shortcuts)
+    - [4.14 Tap Tempo \& MIDI Control](#414-tap-tempo--midi-control)
+    - [4.15 Diagnostic Log](#415-diagnostic-log)
   - [5. Segment Types Reference](#5-segment-types-reference)
   - [6. Recommended Workflows](#6-recommended-workflows)
     - [Disc VPC 01 — Iterative editing](#disc-vpc-01--iterative-editing)
@@ -177,7 +178,7 @@ Disc-VPC-01-windows/
 ```
 
 Run `DiscVPC01-RT.exe` directly. A `vpc01rt.log` file gets written next to the
-executable on every launch - see §4.14.
+executable on every launch - see §4.15.
 
 ---
 
@@ -1504,12 +1505,13 @@ The control window has a fixed top strip and a four-column control grid below.
 │  320 × 180      │    Bass / Mid / Treble  ─ live meters              │
 │                 │    Segment · Device · Audio cb · Video: #N of M    │
 ├─────────────────┴────────────────────────────────────────────────────┤
-│  [Master]      [Effects]        [Video / Audio]   [Overlays /        │
-│   Chaos         collapsible      File list with    Presets / Output  │
-│   Intensity     categories,      [*] active mark   / MIDI]           │
-│   Gate Thresh   per-effect       Audio device      Chroma · Preset   │
-│   Cut Interval  Strength/Mode/   combo + meters     combo · Monitor  │
-│   Canvas+Aspect Chance controls                     · MIDI Learn      │
+│  [Master]      [Effects]        [Sources / Audio] [Overlays /        │
+│   Chaos         FX Region gate   Videos · Images   Scenes / Presets  │
+│   Intensity     collapsible      · Cameras        / Output / MIDI]   │
+│   Gate Thresh   categories,      [M][X] per row    Chroma · F1-F8    │
+│   Cut Interval  per-effect       [*] active mark   Preset combo      │
+│   Canvas+Aspect Strength/Mode/   Audio device      Monitor           │
+│                 Chance controls  combo + meters    MIDI Learn        │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1537,6 +1539,21 @@ Supported overlay image extensions:
 
 On Windows, **Add Videos** in the *Video / Audio* panel opens a native file
 dialog. macOS / Linux rely on drag-and-drop only.
+
+**Three kinds of source can share one pool.** Everything downstream — cuts,
+clip slots, effects — treats them identically, so you can mix a camera feed
+with clips and stills and cut between them on the beat:
+
+- **Add Videos** — clips, as above.
+- **Add Images** — stills (`.png .jpg .jpeg .bmp .tga`). A still behaves like a
+  one-frame clip: it holds on screen and effects run over it. Useful as a logo
+  card or a title slate you can cut to.
+- **Add Camera…** — a dropdown of every webcam the system reports. Pick one and
+  it joins the pool as a live source. **Scan** re-probes for devices you plugged
+  in after launch — the list is cached, so a camera connected mid-set won't
+  appear until you press it.
+
+If the camera dropdown is missing entirely, no capture device was found at all.
 
 All paths get handled as UTF-8 end-to-end, so Cyrillic and other non-ASCII names
 load and display correctly. The video list highlights the active clip slot
@@ -1654,8 +1671,7 @@ on monitor 0 and toggle the control window with **Tab**.
 
 ### 4.8 Frame-Selection Mode
 
-The **Mode** combo in the Transport panel toggles between two frame-picking
-policies:
+The **Mode** combo in the Transport panel cycles three frame-picking policies:
 
 **Continuous** — linear playback through whichever video is active (or
 round-robin across the pool if no video is focused). Effects still react to
@@ -1666,7 +1682,31 @@ audio. Use for steady visual beds where the audio doesn't have a clear pulse.
 (`BUILD`, sustained beat) gated by the **Cut Interval** slider. Between
 triggers, playback continues sequentially from wherever the cut landed.
 
-Switch live with the **M** key.
+**Scrub** — the video doesn't cut at all. It *rewinds and fast-forwards in
+time with the music*, like a hand on a jog wheel. Loud passages drive playback
+forward (louder = faster); quiet passages pull it backward. The clip crawls
+back and forth through itself, and where it sits is entirely a function of what
+the music is doing. Good for a single strong clip you want to feel welded to
+the track rather than chopped up by it.
+
+Scrub plays the **whole clip**, not a window of it, and it never skips a frame
+in either direction — no seeking is involved, so there's no keyframe stutter
+even on datamoshed footage with no clean keyframes.
+
+To do that it needs the clip held in memory, which it builds in the background
+the first time you switch to Scrub. A **`Scrub buf: N fr`** readout appears next
+to the Mode combo showing how many frames are ready. While it fills, scrubbing
+already works — just over the portion decoded so far, so the travel gets longer
+as the number climbs. Notes worth knowing:
+
+- The cache is built **only on demand**. Loading ten clips costs nothing until
+  you actually use Scrub.
+- Frames are held compressed, capped at 720p — roughly 120 MB for 30 seconds of
+  footage. On a machine with little RAM, prefer short clips here.
+- It follows the **focused clip slot** (§4.9). Focus a different clip and Scrub
+  switches to that one, building its cache on first use.
+
+Switch modes live with the **M** key (it cycles Continuous → Cut → Scrub).
 
 ---
 
@@ -1701,11 +1741,29 @@ moves through sections. Combine it with **Cut on beat**, and focusing one clip
 gives you classic beat-locked random-seek glitch editing within a single
 source.
 
+**Muting and removing sources.** Each row in the *Sources* list carries two
+small buttons on its left:
+
+| Button | Action |
+|---|---|
+| **M** | Mute / unmute this source. Muted rows go grey and are skipped by every cut and by round-robin — the clip stays loaded and instantly available again. |
+| **X** | Remove this source from the pool for good. |
+
+Mute is the one you want mid-set. It's the DAW gesture applied to footage: park
+half your clips, play the other half, then swap which half is live without
+touching the file list. Muting also stops that source decoding, so parking
+clips you aren't using buys back CPU.
+
+A focused clip slot overrides mute — if you explicitly focus a muted source, it
+plays. Mute governs which clips the *pool* draws from, not what you force on
+stage by hand. And if you mute every source, the canvas goes black rather than
+falling back to something you silenced.
+
 ---
 
 ### 4.10 Effects
 
-35 GPU effects, grouped into **collapsible categories** in the *Effects* panel.
+38 GPU effects, grouped into **collapsible categories** in the *Effects* panel.
 Each effect is a checkbox; tick it on and a compact control row appears beneath
 it. Each category header shows an `enabled / total` count so you can see what's
 active without expanding it.
@@ -1742,16 +1800,21 @@ range (e.g. `Q-P: #11-20`).
 
 **Categories and full effect list**
 
+The category names match the offline editor's (§3.5 onward), so an effect is
+filed under the same heading in both programs. The shared vocabulary: **Fault**
+marks sudden-glitch families, **Rot** marks gradual-decay ones.
+
 | Category | Effects |
 |---|---|
-| **CORE** | Flash · Stutter · Ghost Trails |
-| **GLITCH** | Pixel Sort · Block Glitch · Bad Signal · Zoom Glitch · Mosaic · Phase Shift · Pixel Drift |
-| **WARP** | Deriv Warp · Feedback · Vortex · Fractal Noise · Self Displace · Kaleidoscope · Fisheye |
-| **DATAMOSH** | P-Frame Lag · MVec Bloom · Self Cannibalize |
-| **COLOR** | Negative · Color Bleed · Temporal RGB · RGB Shift |
-| **DEGRADE** | Scanlines · Bitcrush · Interlace · Dither · ASCII · VHS Tracking |
-| **VISUALIZER** | Plasma · Radial Spectrum · Spectrum Bars · Alchemy |
-| **OVERLAY** | Overlays |
+| **SOURCE FEED** | Flash · Stutter · Ghost Trails |
+| **RASTER FAULT** | Pixel Sort · Block Glitch · Bad Signal · Zoom Glitch · Mosaic · Phase Shift · Pixel Drift · FFT Phase Corrupt |
+| **GEOMETRY FAULT** | Deriv Warp · Feedback · Vortex · Fractal Noise · Self Displace · Kaleidoscope · Fisheye |
+| **CODEC ROT** | P-Frame Lag · MVec Bloom · Self Cannibalize |
+| **DSP KERNEL** | Negative · Color Bleed · Temporal RGB · RGB Shift · Echo Compound |
+| **TAPE ROT** | Scanlines · Bitcrush · Interlace · Dither · ASCII · VHS Tracking |
+| **MALWARE** | Cursor Storm |
+| **WINDOWS MEDIA PLAYER** | Plasma · Radial Spectrum · Spectrum Bars · Alchemy |
+| **OVERLAYS** | Overlays |
 
 Notable behaviours:
 
@@ -1770,28 +1833,70 @@ Notable behaviours:
   geometric / channel effects; default **Sustain**.
 - **Deriv Warp / Self Displace / Fractal Noise** — datamosh-adjacent warps that
   use frame history.
+- **FFT Phase Corrupt** *(RASTER FAULT)* — the holographic break-up ported from the
+  offline editor: the picture separates into shifting coloured ghosts at several
+  scales at once, from whole regions sliding to fine grain, as though the frame
+  were being reassembled from bad frequency data. Reads as a shimmering
+  hologram rather than a sharp glitch, so it suits held passages.
+- **Echo Compound** *(DSP KERNEL)* — layered temporal echo. Several past frames stack
+  onto the present one with their hues rotated, so motion drags a tail of
+  coloured ghosts behind it. Sits well on **Sustain**.
+- **Cursor Storm** *(MALWARE)* — a swarm of Win98 arrow cursors crawls over the
+  picture, each on its own wandering path with a short fading trail. Deliberately
+  hard-edged and pixel-crisp — no smoothing — so it reads as a screenshot of an
+  infected desktop rather than as an overlay. **Strength** sets how many
+  pointers appear (up to 12) and how wildly they move. This is a slow-burn
+  dread effect: leave it on **Manual** and let it sit under the picture.
 
 *(Waveshaper from earlier builds was removed; its old preset key is ignored on
 load.)*
 
 **Overlays** — load an image folder by dragging it onto the window or via
-*Load Folder* in the *Overlays* panel. **Overlay Intensity** in the GUI
-controls how often a random overlay image is composited on top of the canvas.
+*Load Folder* in the *Overlays* panel. Three controls shape how they land:
 
-**Chroma Key** — applies to overlays. Modes `none / dominant / secondary /
-manual` with **Tolerance** and **Softness** sliders. In `manual` mode, an
-RGB picker chooses the keyed colour. See §3.9 for the full chroma-key
-parameter reference.
-**Chroma Key Gated FX** — checkbox to restrict rendering of all visual effects to either the foreground (non-keyed area, keeping the backdrop clean) or the background (keyed-out area, keeping the subject clean).
+- **OvIntensity** *(0 – 1)* — how often a random overlay image gets composited
+  on top of the canvas. A new one is picked on each cut (in Cut mode) or on
+  beats (in Continuous and Scrub).
+- **OvScale** *(0.1 – 1)* — how big the overlay is relative to the canvas. Each
+  appearance still varies a little around this value, so repeated images don't
+  look stamped.
+- **Position** — `Random` (anywhere in frame), `Random Corner` (snaps to one of
+  the four corners), or `Center`. Corners read as deliberate framing; Center is
+  for logos and title cards.
+
+**Two independent chroma keys.** This trips people up, so it's worth stating
+plainly: there are two separate green-screen settings that do unrelated jobs,
+and neither one switches the other on.
+
+| Control | Where | What it does |
+|---|---|---|
+| **OVERLAY CHROMA KEY** | *Overlays* panel | Keys a colour **out of the overlay image**, so the video shows through those areas. Only affects overlays. |
+| **FX Region** | *Effects* panel | Keys a colour **out of the video** to decide *where effects are allowed to render*. Nothing to do with overlays. |
+
+**FX Region** has three settings: `Everywhere` *(default)*, `Foreground only`
+(effects hit the subject, the keyed backdrop stays clean), and `Background only`
+(the backdrop gets mangled, the subject stays clean). Pick either of the last
+two and its own key controls appear beneath — **Gate Key** (`None / Dominant /
+Secondary / Manual`), **Tolerance**, **Softness**, and an RGB picker in Manual
+mode.
+
+Those settings belong to the gate alone. You can key the effects region on green
+while your overlays key on black, or use the FX gate with no overlays loaded at
+all. See §3.9 for what the key modes mean.
 
 ---
 
 ### 4.11 Presets
 
 Presets save the entire `EngineSettings` snapshot — chaos, intensity,
-threshold, cut interval, aspect mode, chroma-key configuration, overlay
-intensity, and for **every effect** its enable state plus **strength, mode and
-chance**. They are JSON files in the `presets/` folder next to the executable.
+threshold, cut interval, frame-selection mode, canvas aspect mode, both
+chroma-key configurations (overlay key and FX-region gate), overlay intensity,
+scale and position, and for **every effect** its enable state plus **strength,
+mode and chance**. They are JSON files in the `presets/` folder next to the
+executable.
+
+Presets do **not** carry your loaded clips, mute states or focused slot — those
+live in scenes (§4.12). A preset is a *look*; a scene is a *moment in the set*.
 
 Loading a preset first **resets everything to defaults**, then applies the
 file, so a preset never leaves stray effects from a previously-loaded one
@@ -1814,7 +1919,42 @@ To load presets via keyboard, hold **Shift** while pressing a number:
 
 ---
 
-### 4.12 Keyboard Shortcuts
+### 4.12 Scenes
+
+Eight slots on the `F1`–`F8` keys, each holding a complete snapshot of how the
+program is set up right now. Hit a key and everything jumps at once — no
+fade, no loading pause.
+
+A scene stores more than a preset does. Alongside every setting a preset holds,
+it also remembers **which sources are muted** and **which clip slot is focused**.
+That's the whole point: one key takes you from "camera feed, heavy datamosh,
+clips 2 and 4 parked" to "clip 3 alone, clean, scrubbing" in a single press.
+
+| Action | How |
+|---|---|
+| **Recall** a scene | Press `F1`–`F8`, or click its numbered button in the *Scenes* panel |
+| **Store** the current state | `Shift` + `F1`–`F8`, or `Shift` + click the button |
+
+The buttons colour-code themselves so you can read the bank at a glance: blue
+for the scene you're currently in, grey-blue for a stored one, dark for empty.
+
+**How to work with them.** Build your looks first — get a state you like, store
+it, move on. Eight slots covers a set: an intro, a couple of builds, a drop, a
+breakdown, an outro. Then play the set on the function keys and leave the
+sliders alone.
+
+Two things worth knowing:
+
+- Scenes live for the session only. They aren't written to disk, so they're gone
+  when you close the program. Anything you want to keep between sets belongs in
+  a preset.
+- If you remove sources after storing a scene, recalling it still works — the
+  mute pattern is applied to whatever sources are loaded now, and a focused slot
+  that no longer exists simply releases back to the pool.
+
+---
+
+### 4.13 Keyboard Shortcuts
 
 All bindings are global to the control window and are ignored while focus is
 inside an ImGui text-input field.
@@ -1826,7 +1966,7 @@ inside an ImGui text-input field.
 | `Space` | Start / Stop audio |
 | `B` | Blackout toggle |
 | `F` | Freeze toggle (also stops the GPU upload pump — frame stays still) |
-| `M` | Toggle Continuous / Cut on beat mode |
+| `M` | Cycle frame mode: Continuous → Cut on beat → Scrub |
 | `Tab` | Hide / show GUI overlay (canvas fills the control window when hidden) |
 | `F11` | Fullscreen the control window |
 | `Esc` | Close output window if open, else exit |
@@ -1853,7 +1993,19 @@ inside an ImGui text-input field.
 |---|---|
 | `[` / `]` | Decrease / increase **Chaos** by 0.02 |
 | `,` / `.` | Decrease / increase **Cut Interval** by 0.02 |
-| `Enter` | Tap tempo (arms the metronome — see §4.13) |
+| `Enter` | Tap tempo (arms the metronome — see §4.14) |
+
+**Scenes**
+
+| Key | Action |
+|---|---|
+| `F1` – `F8` | Recall scene 1..8 |
+| `Shift + F1`…`Shift + F8` | Store the current state into that scene |
+
+> **macOS note:** the function keys are claimed by the system by default
+> (brightness, Mission Control), so `F1`–`F8` may not reach the program. Either
+> turn on *"Use F1, F2, etc. keys as standard function keys"* in System
+> Settings → Keyboard, or use the buttons in the *Scenes* panel instead.
 
 **Output / Presets**
 
@@ -1864,7 +2016,7 @@ inside an ImGui text-input field.
 
 ---
 
-### 4.13 Tap Tempo & MIDI Control
+### 4.14 Tap Tempo & MIDI Control
 
 **Tap Tempo / Metronome.** Tap the **TAP** button (or press `Enter`) a few times
 in time with the music. The program measures your tempo, shows the **BPM** in
@@ -1895,7 +2047,7 @@ just drops to a closed state and you can re-pick the port.
 
 ---
 
-### 4.14 Diagnostic Log
+### 4.15 Diagnostic Log
 
 On every launch the program writes `vpc01rt.log` to its working directory
 with unbuffered, line-flushed output. The log captures:
@@ -1965,8 +2117,13 @@ Effects declare which segment types they respond to. An effect will not fire on 
 8. Pick a starting preset with `Shift+1`…`Shift+0`, then sculpt with
    **Chaos** (`[ ]`), individual effect toggles (`Q`–`P`), and clip slot
    focus (`1`–`9`, `0`)
-9. Press **Tab** to hide the control GUI mid-set if you want the control
-   window to mirror the canvas; **M** toggles Cut / Continuous on the fly
+9. Park the clips you don't want yet with the **M** button on their rows, so
+   cuts only draw from the ones you're playing
+10. Before the set starts, build a few looks and store them into **scenes**
+    with `Shift+F1`…`Shift+F8` — an intro, a build, a drop, a breakdown. Then
+    play the set on `F1`–`F8` instead of chasing sliders
+11. Press **Tab** to hide the control GUI mid-set if you want the control
+    window to mirror the canvas; **M** cycles Continuous / Cut / Scrub on the fly
 
 ---
 
@@ -1998,6 +2155,41 @@ delivers UTF-8 directly. Verify the file plays in another player.
 Increase **Threshold** in the Master panel. The first ~1.5 sec after START
 is calibration; if the room is loud during that window, the gate stays low.
 Press STOP / START to recalibrate.
+
+**R-T: camera doesn't appear in the list**
+
+The device list is cached at startup, so a camera plugged in later won't show
+up until you press **Scan** next to the dropdown. If it still doesn't appear,
+another program is probably holding the camera — close it and scan again. On
+Windows, check that camera access is permitted in Privacy settings.
+
+**R-T: Scrub only travels a short way through the clip**
+
+The frame cache is still filling. Watch the `Scrub buf: N fr` readout next to
+the Mode combo — the travel grows as that number climbs, and stops growing once
+the whole clip is cached. Long clips take longer; on a machine with little RAM,
+use shorter clips.
+
+**R-T: nothing plays — the canvas is black**
+
+Check whether every source is muted (grey rows with a lit **M** button in the
+*Sources* list). With the whole pool muted the canvas is intentionally black
+rather than falling back to a clip you silenced. Unmute one, or focus a slot
+directly with a number key.
+
+**R-T: green screen isn't doing what I expect**
+
+There are two independent chroma keys and it's easy to set the wrong one.
+**OVERLAY CHROMA KEY** (in the *Overlays* panel) only punches a colour out of
+overlay images. **FX Region** (in the *Effects* panel) is the one that limits
+where effects render, and it has its own key settings underneath it. Setting one
+never affects the other — see §4.10.
+
+**R-T: F1–F8 don't recall scenes (macOS)**
+
+macOS claims the function keys for system controls by default. Enable
+*"Use F1, F2, etc. keys as standard function keys"* in System Settings →
+Keyboard, or click the scene buttons in the *Scenes* panel instead.
 
 **R-T: low FPS**
 

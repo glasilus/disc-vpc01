@@ -172,6 +172,8 @@ GLuint VideoPool::get_cut_frame(bool trigger_cut, int w, int h, int* out_w, int*
     if (active_idx_ >= 0 && active_idx_ < (int)sources_.size()) {
         idx = active_idx_;
     } else {
+        // Всё замьючено - отдаём пустой кадр (движок покажет чёрное).
+        if (playable_count() == 0) return 0;
         if (cut_source_idx_ < 0 || cut_source_idx_ >= (int)sources_.size()) {
             cut_source_idx_ = 0;
         }
