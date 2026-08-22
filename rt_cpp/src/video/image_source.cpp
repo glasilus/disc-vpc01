@@ -2,9 +2,31 @@
 #include <cstdio>
 #include <stb_image.h>
 
+#ifdef _WIN32
+#include <windows.h>
+static FILE* fopen_utf8(const char* u8path, const char* mode) {
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, u8path, -1, nullptr, 0);
+    if (wlen <= 0) return nullptr;
+    std::wstring wp(wlen, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, u8path, -1, wp.data(), wlen);
+    int mlen = MultiByteToWideChar(CP_UTF8, 0, mode, -1, nullptr, 0);
+    std::wstring wm(mlen, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, mode, -1, wm.data(), mlen);
+    return _wfopen(wp.c_str(), wm.c_str());
+}
+#else
+static FILE* fopen_utf8(const char* path, const char* mode) { return fopen(path, mode); }
+#endif
+
 ImageSource::ImageSource(const std::string& path) : path_(path) {
     int channels = 0;
-    unsigned char* px = stbi_load(path.c_str(), &w_, &h_, &channels, 3);
+    unsigned char* px = nullptr;
+
+    FILE* f = fopen_utf8(path.c_str(), "rb");
+    if (f) {
+        px = stbi_load_from_file(f, &w_, &h_, &channels, 3);
+        fclose(f);
+    }
     if (!px) {
         fprintf(stderr, "[image] failed to load %s: %s\n",
                 path.c_str(), stbi_failure_reason());

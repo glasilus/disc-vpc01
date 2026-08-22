@@ -20,4 +20,8 @@ public:
 
     virtual int  loop_count()        const { return 0; }
     virtual void request_seek_random()     {}
+
+    // Scrub mode: CPU-side frame buffer for bidirectional playback.
+    virtual int    scrub_frame_count() const { return 0; }
+    virtual GLuint upload_scrub_frame(int index, int* ow = nullptr, int* oh = nullptr) { (void)index; (void)ow; (void)oh; return 0; }
 };

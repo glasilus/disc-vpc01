@@ -44,7 +44,8 @@ static std::string bstr_to_utf8(BSTR bs) {
 
 std::vector<CameraInfo> enumerate_cameras() {
     std::vector<CameraInfo> result;
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool we_initialized = (hr == S_OK);
     ICreateDevEnum* dev_enum = nullptr;
     CoCreateInstance(CLSID_SystemDeviceEnum, nullptr, CLSCTX_INPROC_SERVER,
                      IID_ICreateDevEnum, (void**)&dev_enum);
@@ -71,6 +72,7 @@ std::vector<CameraInfo> enumerate_cameras() {
     }
     enum_mon->Release();
     dev_enum->Release();
+    if (we_initialized) CoUninitialize();
     return result;
 }
 

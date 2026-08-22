@@ -15,10 +15,17 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-static constexpr int kTexPoolSize = 12;
+static constexpr int kTexPoolSize  = 12;
 
 struct DecodedFrame {
     std::vector<uint8_t> pixels;
+    int width  = 0;
+    int height = 0;
+};
+
+// JPEG-сжатый кадр для scrub cache. ~100-150KB вместо ~2.7MB на кадр.
+struct CompressedFrame {
+    std::vector<uint8_t> jpeg;   // JPEG-данные в памяти
     int width  = 0;
     int height = 0;
 };
@@ -73,6 +80,9 @@ public:
     // укладывается в 1 render-кадр, потому что get_random_frame до завершения
     // seek все еще отдает закэшированную текстуру.
     void             request_seek_random() override { seek_request_.store(true); queue_cv_.notify_all(); }
+
+    int    scrub_frame_count() const override { return scrub_total_.load(std::memory_order_acquire); }
+    GLuint upload_scrub_frame(int index, int* ow = nullptr, int* oh = nullptr) override;
 private:
     std::atomic<int>  loop_count_{0};
     std::atomic<bool> seek_request_{false};
@@ -94,4 +104,14 @@ private:
     std::condition_variable  queue_cv_;
     std::deque<DecodedFrame> ready_queue_;  // CPU-кадры, ждущие заливки на GPU
     int target_w_ = 1280, target_h_ = 720;
+
+    // Scrub cache: ВСЕ кадры видео, сжатые JPEG в RAM.
+    // 30 сек 720p@30fps ≈ 900 кадров × ~130KB ≈ 117MB (вместо 2.4GB сырых).
+    // std::deque не инвалидирует ссылки при push_back — render-поток безопасно
+    // читает по индексу < scrub_total_ пока decode-поток добавляет новые.
+    std::deque<CompressedFrame> scrub_frames_;
+    std::atomic<int>         scrub_total_{0};   // кол-во валидных кадров
+    std::atomic<bool>        scrub_full_{false}; // true = первый проход завершён
+    GLuint                   scrub_tex_ = 0;
+    int                      scrub_tex_w_ = 0, scrub_tex_h_ = 0;
 };

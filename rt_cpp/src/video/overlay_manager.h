@@ -20,6 +20,11 @@ struct ChromaKeyParams {
     float      r = 0.f, g = 255.f, b = 0.f;  // цвет для ручного режима
     bool       gate_fx   = false;
     int        gate_mode = 0;
+    // Отдельный хромакей для FX-гейтинга (не зависит от overlay chroma key)
+    ChromaMode gate_ck_mode      = ChromaMode::Manual;
+    float      gate_ck_tolerance = 30.f;
+    float      gate_ck_softness  = 5.f;
+    float      gate_ck_r = 0.f, gate_ck_g = 255.f, gate_ck_b = 0.f;
 };
 
 class OverlayManager {

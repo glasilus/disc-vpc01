@@ -39,7 +39,7 @@ int PresetManager::blank_index() const {
 }
 
 bool PresetManager::load(const std::string& path, EngineSettings& out) {
-    std::ifstream f(path);
+    std::ifstream f(fs::u8path(path));
     if (!f.is_open()) return false;
     json j;
     try { f >> j; } catch(...) { return false; }
@@ -57,6 +57,10 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("cut_interval"))     out.cut_interval     = j["cut_interval"].get<float>();
     if (j.contains("overlay_intensity"))out.overlay_intensity= j["overlay_intensity"].get<float>();
     if (j.contains("sequential"))       out.sequential       = j["sequential"].get<bool>();
+    if (j.contains("cut_mode"))           out.cut_mode          = std::clamp(j["cut_mode"].get<int>(), 0, 2);
+    if (j.contains("aspect_mode"))        out.aspect_mode       = std::clamp(j["aspect_mode"].get<int>(), 0, 3);
+    if (j.contains("overlay_placement"))  out.overlay_placement = std::clamp(j["overlay_placement"].get<int>(), 0, 2);
+    if (j.contains("overlay_scale"))      out.overlay_scale     = j["overlay_scale"].get<float>();
     if (j.contains("ck_mode")) {
         std::string m = j["ck_mode"].get<std::string>();
         if      (m == "none")      out.ck_mode = 0;
@@ -71,6 +75,18 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("ck_b"))         out.ck_b         = j["ck_b"].get<float>();
     if (j.contains("ck_gate_fx"))   out.ck_gate_fx   = j["ck_gate_fx"].get<bool>();
     if (j.contains("ck_gate_mode")) out.ck_gate_mode = j["ck_gate_mode"].get<int>();
+    if (j.contains("gate_ck_mode")) {
+        std::string m = j["gate_ck_mode"].get<std::string>();
+        if      (m == "none")      out.gate_ck_mode = 0;
+        else if (m == "dominant")  out.gate_ck_mode = 1;
+        else if (m == "secondary") out.gate_ck_mode = 2;
+        else if (m == "manual")    out.gate_ck_mode = 3;
+    }
+    if (j.contains("gate_ck_tolerance")) out.gate_ck_tolerance = j["gate_ck_tolerance"].get<float>();
+    if (j.contains("gate_ck_softness"))  out.gate_ck_softness  = j["gate_ck_softness"].get<float>();
+    if (j.contains("gate_ck_r"))         out.gate_ck_r         = j["gate_ck_r"].get<float>();
+    if (j.contains("gate_ck_g"))         out.gate_ck_g         = j["gate_ck_g"].get<float>();
+    if (j.contains("gate_ck_b"))         out.gate_ck_b         = j["gate_ck_b"].get<float>();
 
     if (j.contains("fx_state")) {
         auto& fx = j["fx_state"];
@@ -106,6 +122,10 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     j["cut_interval"]     = s.cut_interval;
     j["overlay_intensity"]= s.overlay_intensity;
     j["sequential"]       = s.sequential;
+    j["cut_mode"]         = s.cut_mode;
+    j["aspect_mode"]      = s.aspect_mode;
+    j["overlay_placement"]= s.overlay_placement;
+    j["overlay_scale"]    = s.overlay_scale;
     j["ck_mode"]          = ck_modes[std::clamp(s.ck_mode, 0, 3)];
     j["ck_tolerance"]     = s.ck_tolerance;
     j["ck_softness"]      = s.ck_softness;
@@ -114,6 +134,12 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     j["ck_b"]             = s.ck_b;
     j["ck_gate_fx"]       = s.ck_gate_fx;
     j["ck_gate_mode"]     = s.ck_gate_mode;
+    j["gate_ck_mode"]     = ck_modes[std::clamp(s.gate_ck_mode, 0, 3)];
+    j["gate_ck_tolerance"]= s.gate_ck_tolerance;
+    j["gate_ck_softness"] = s.gate_ck_softness;
+    j["gate_ck_r"]        = s.gate_ck_r;
+    j["gate_ck_g"]        = s.gate_ck_g;
+    j["gate_ck_b"]        = s.gate_ck_b;
 
     json fx;
     for (int i = 0; i < (int)FxId::COUNT; ++i) {
@@ -126,7 +152,7 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     }
     j["fx_state"] = fx;
 
-    std::ofstream f(path);
+    std::ofstream f(fs::u8path(path));
     if (!f.is_open()) return false;
     f << j.dump(2);
     return true;

@@ -249,6 +249,8 @@ void RtGui::render(EngineSettings& settings, float fps, GLuint display_tex) {
     ImGui::SameLine(0.f, kGap);
     ImGui::BeginChild("##session", {narrow, ctrl_h}, true);
     Win95::title_bar("Presets / Output / MIDI");
+    draw_scenes_panel(settings);
+    ImGui::Separator();
     draw_presets_panel(settings);
     ImGui::Separator();
     draw_output_panel();
@@ -305,9 +307,9 @@ void RtGui::draw_transport(EngineSettings& s, float fps) {
     ImGui::EndGroup();
     ImGui::SameLine();
     ImGui::BeginGroup();
-    static const char* kCutLabels[] = {"Continuous", "Cut on beat"};
+    static const char* kCutLabels[] = {"Continuous", "Cut on beat", "Scrub"};
     ImGui::SetNextItemWidth(120.f);
-    ImGui::Combo("Mode##tr", &s.cut_mode, kCutLabels, 2);
+    ImGui::Combo("Mode##tr", &s.cut_mode, kCutLabels, 3);
     ImGui::Text("FPS: %.0f", fps);
     ImGui::EndGroup();
 
@@ -461,10 +463,7 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
     ImGui::TextDisabled("(keys Q..P  \\ = bank %d/%d)",
                         fx_bank_ + 1, ((int)FxId::COUNT + 9) / 10);
 
-    // Гейт FX-региона: ограничивает, куда попадают эффекты, по маске chroma-key.
-    // Это про область действия эффектов, поэтому элемент здесь, а сам key
-    // настраивается в панели Chroma Key. Три варианта выбора мапятся на
-    // пару флагов ck_gate_fx + ck_gate_mode.
+    // Гейт FX-региона: собственный chroma key, не зависит от overlay chroma.
     int gate = s.ck_gate_fx ? (s.ck_gate_mode == 1 ? 2 : 1) : 0;
     static const char* kGateLabels[] = {"Everywhere", "Foreground only", "Background only"};
     ImGui::SetNextItemWidth(150.f);
@@ -473,9 +472,18 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
         s.ck_gate_mode = (gate == 2) ? 1 : 0;
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Limit effects to the keyed foreground or background.\nNeeds Chroma Key active (set it in the Video / Overlays column).");
-    if (gate != 0 && s.ck_mode == 0)
-        ImGui::TextColored({1.f, 0.7f, 0.2f, 1.f}, "  (enable Chroma Key first)");
+        ImGui::SetTooltip("Limit effects to the keyed foreground or background.\nUses its own chroma key settings below.");
+    if (gate != 0) {
+        static const char* ck_modes[] = {"None","Dominant","Secondary","Manual"};
+        ImGui::SetNextItemWidth(120.f);
+        ImGui::Combo("Gate Key##gck", &s.gate_ck_mode, ck_modes, 4);
+        if (s.gate_ck_mode != 0) {
+            ImGui::SliderFloat("Tolerance##gck",  &s.gate_ck_tolerance, 0.f, 90.f, "%.1f");
+            ImGui::SliderFloat("Softness##gck",   &s.gate_ck_softness,  0.f, 30.f, "%.1f");
+            if (s.gate_ck_mode == 3)
+                ImGui::ColorEdit3("Key Color##gck", &s.gate_ck_r);
+        }
+    }
     ImGui::Separator();
 
     bool shown[(int)FxId::COUNT] = {};
@@ -530,17 +538,26 @@ void RtGui::draw_video_panel() {
             engine_->video().add_image(f);
     }
 
-    // Камеры
-    auto cams = enumerate_cameras();
-    if (!cams.empty()) {
+    // Камеры (кэшируем список, обновляем по кнопке)
+    static std::vector<CameraInfo> cached_cams;
+    static bool cams_scanned = false;
+    if (!cams_scanned) {
+        cached_cams = enumerate_cameras();
+        cams_scanned = true;
+    }
+    if (!cached_cams.empty()) {
         if (ImGui::BeginCombo("##cam_combo", "Add Camera...")) {
-            for (auto& c : cams) {
+            for (auto& c : cached_cams) {
                 if (ImGui::Selectable(c.name.c_str())) {
                     engine_->video().add_camera(c.index);
                 }
             }
             ImGui::EndCombo();
         }
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Scan##cam")) {
+        cached_cams = enumerate_cameras();
     }
 
     ImGui::SameLine();
@@ -557,8 +574,25 @@ void RtGui::draw_video_panel() {
         ImGui::TextDisabled("Active: pool (click row to focus, 1..0 = pick)");
     }
 
-    ImGui::BeginChild("##vlist", {0, 110}, true);
+    ImGui::BeginChild("##vlist", {0, 140}, true);
+    int to_remove = -1;
     for (int i = 0; i < (int)paths.size(); ++i) {
+        ImGui::PushID(i);
+        bool muted = pool.is_muted(i);
+
+        // Mute
+        if (muted) ImGui::PushStyleColor(ImGuiCol_Button, {0.6f,0.2f,0.2f,1.f});
+        if (ImGui::SmallButton(muted ? "M##m" : " ##m")) pool.set_muted(i, !muted);
+        if (muted) ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(muted ? "Unmute" : "Mute");
+
+        ImGui::SameLine();
+        // Delete
+        if (ImGui::SmallButton("X##d")) to_remove = i;
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove");
+
+        ImGui::SameLine();
+        // Source name + solo
         std::string name;
         if (paths[i].size() > 0 && paths[i][0] == '[') {
             name = paths[i];
@@ -567,18 +601,20 @@ void RtGui::draw_video_panel() {
             name.assign(u8.begin(), u8.end());
         }
         char label[512];
-        // Числовой префикс сразу показывает клавиатурный шорткат: 1..9, 0
-        // для 10-го слота. ImGui нужен уникальный ID для строки - добавляем ##i.
-        std::snprintf(label, sizeof(label), "%s%d. %s##v%d",
-                      (i == active) ? "[*] " : "    ",
-                      (i + 1) % 10,        // slot 10 shows "0"
-                      name.c_str(), i);
+        const char* prefix = (i == active) ? "[S] " : muted ? "[M] " : "    ";
+        std::snprintf(label, sizeof(label), "%s%d. %s##v",
+                      prefix,
+                      (i + 1) % 10,
+                      name.c_str());
         bool selected = (i == active);
+        if (muted) ImGui::PushStyleColor(ImGuiCol_Text, {0.5f,0.5f,0.5f,1.f});
         if (ImGui::Selectable(label, selected)) {
-            // Клик переключает: клик по активной строке снимает фокус.
             pool.set_active(selected ? -1 : i);
         }
+        if (muted) ImGui::PopStyleColor();
+        ImGui::PopID();
     }
+    if (to_remove >= 0) pool.remove(to_remove);
     ImGui::EndChild();
 }
 
@@ -631,13 +667,12 @@ void RtGui::draw_overlay_panel(EngineSettings& s) {
     ImGui::Text("Loaded: %d image(s)", n_overlays);
 
     if (ImGui::SliderFloat("OvIntensity", &s.overlay_intensity, 0.f, 1.f, "%.2f")) {
-        // Проход композита оверлея работает только если включен тумблер
-        // эффекта OVERLAYS. Включаем его автоматически, как только пользователь
-        // подкручивает intensity - иначе слайдер молча ничего не делает,
-        // что регулярно всех сбивало с толку.
         if (s.overlay_intensity > 0.01f)
             s.fx[(int)FxId::OVERLAYS].enabled = true;
     }
+    ImGui::SliderFloat("OvScale", &s.overlay_scale, 0.1f, 1.f, "%.2f");
+    static const char* kPlacement[] = {"Random", "Random Corner", "Center"};
+    ImGui::Combo("Position##ov", &s.overlay_placement, kPlacement, 3);
 }
 
 // Chroma key относится к композиту OVERLAY: он выбивает выбранный цвет из
@@ -842,5 +877,64 @@ void RtGui::draw_presets_panel(EngineSettings& s) {
             presets_.scan_folder(presets_folder_);
             show_save_dlg_ = false;
         }
+    }
+}
+
+void RtGui::recall_scene(int idx, EngineSettings& s) {
+    if (idx < 0 || idx >= kMaxScenes || !scenes_[idx].occupied) return;
+    const Scene& sc = scenes_[idx];
+    s = sc.settings;
+    auto& pool = engine_->video();
+    for (int i = 0; i < pool.size(); i++) {
+        bool m = (i < (int)sc.source_muted.size()) ? sc.source_muted[i] : false;
+        pool.set_muted(i, m);
+    }
+    pool.set_active(sc.active_source);
+    current_scene_ = idx;
+}
+
+void RtGui::store_scene(int idx, const EngineSettings& s) {
+    if (idx < 0 || idx >= kMaxScenes) return;
+    Scene& sc = scenes_[idx];
+    sc.settings = s;
+    auto& pool = engine_->video();
+    sc.source_muted.resize(pool.size());
+    for (int i = 0; i < pool.size(); i++)
+        sc.source_muted[i] = pool.is_muted(i);
+    sc.active_source = pool.active();
+    sc.name = "Scene " + std::to_string(idx + 1);
+    sc.occupied = true;
+    current_scene_ = idx;
+}
+
+void RtGui::apply_pending_scene(EngineSettings& s) {
+    if (pending_scene_idx_ < 0) return;
+    recall_scene(pending_scene_idx_, s);
+    pending_scene_idx_ = -1;
+}
+
+void RtGui::draw_scenes_panel(EngineSettings& s) {
+    ImGui::TextUnformatted("SCENES (F1-F8)");
+    ImGui::Separator();
+    ImGui::TextDisabled("Click=recall  Shift+Click=store");
+
+    for (int i = 0; i < kMaxScenes; i++) {
+        if (i > 0) ImGui::SameLine();
+        bool active   = (current_scene_ == i);
+        bool occupied = scenes_[i].occupied;
+
+        if (active)        ImGui::PushStyleColor(ImGuiCol_Button, {0.2f, 0.6f, 0.9f, 1.f});
+        else if (occupied) ImGui::PushStyleColor(ImGuiCol_Button, {0.3f, 0.4f, 0.5f, 1.f});
+        else               ImGui::PushStyleColor(ImGuiCol_Button, {0.2f, 0.2f, 0.2f, 1.f});
+
+        char lbl[8];
+        std::snprintf(lbl, sizeof(lbl), "%d##sc", i + 1);
+        if (ImGui::SmallButton(lbl)) {
+            if (ImGui::GetIO().KeyShift)
+                store_scene(i, s);
+            else
+                recall_scene(i, s);
+        }
+        ImGui::PopStyleColor();
     }
 }

@@ -1,5 +1,7 @@
 #pragma once
 #include <initializer_list>
+#include <string>
+#include <vector>
 #include "../audio/audio_analyzer.h"
 #include "../audio/segment.h"
 #include "../video/video_pool.h"
@@ -12,6 +14,8 @@ struct EngineSettings {
     float master_intensity  = 1.0f;
     float cut_interval      = 0.3f;
     float overlay_intensity = 0.0f;
+    int   overlay_placement = 0;   // 0=Random, 1=Random Corner, 2=Center
+    float overlay_scale     = 0.5f; // 0.1..1.0
     // Политика выбора кадра:
     //   0 = Continuous - линейное воспроизведение одного источника, только эффекты.
     //   1 = Cut        - случайные склейки на битах / импактах / дропах.
@@ -23,6 +27,10 @@ struct EngineSettings {
     int   ck_mode           = 0;   // 0=none 1=dominant 2=secondary 3=manual
     bool  ck_gate_fx        = false;
     int   ck_gate_mode      = 0;   // 0=foreground, 1=background
+    int   gate_ck_mode      = 3;   // собственный chroma mode для гейтинга (3=manual)
+    float gate_ck_tolerance = 30.f;
+    float gate_ck_softness  = 5.f;
+    float gate_ck_r = 0.f, gate_ck_g = 255.f, gate_ck_b = 0.f;
     int   aspect_mode       = 1;   // AspectMode: 0=Contain 1=Cover 2=Stretch 3=Native
     EffectParams fx[(int)FxId::COUNT];
 
@@ -43,6 +51,16 @@ struct EngineSettings {
             set_mode(id, TriggerMode::Manual);
     }
 };
+
+struct Scene {
+    std::string        name;
+    EngineSettings     settings;
+    std::vector<bool>  source_muted;
+    int                active_source = -1;
+    bool               occupied      = false;
+};
+
+static constexpr int kMaxScenes = 8;
 
 struct CanvasPreset {
     const char* label;
@@ -113,6 +131,9 @@ private:
     Segment    last_segment_ = {};
 
     int width_ = 0, height_ = 0;
+
+    // Scrub mode
+    float  scrub_cursor_ = 0.f;  // позиция в scrub ring (float для плавного движения)
 
     // Состояние активного оверлея (значения фиксируются по биту и держатся между кадрами)
     GLuint current_overlay_tex_ = 0;

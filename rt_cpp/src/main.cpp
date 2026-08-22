@@ -182,6 +182,16 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
                 return;
             case GLFW_KEY_TAB: app->show_gui = !app->show_gui; return;
             case GLFW_KEY_F11: toggle_fullscreen_control(app); return;
+            // F1-F8: сцены. Click=recall, Shift=store.
+            case GLFW_KEY_F1: case GLFW_KEY_F2: case GLFW_KEY_F3: case GLFW_KEY_F4:
+            case GLFW_KEY_F5: case GLFW_KEY_F6: case GLFW_KEY_F7: case GLFW_KEY_F8: {
+                int si = key - GLFW_KEY_F1;
+                if (mods & GLFW_MOD_SHIFT)
+                    app->gui->store_scene(si, *app->settings);
+                else
+                    app->gui->request_scene(si);
+                return;
+            }
             // Цифровой ряд: выбор активного видео (1..9 → слот 0..8, 0 → слот 9).
             // Shift+цифра вместо этого грузит пресет. Повторное нажатие цифры
             // текущего активного видео возвращает фокус на "все видео".
@@ -420,8 +430,9 @@ int main() {
         }
         if (gui.want_output_close()) output.close();
 
-        // Применяем отложенную загрузку пресета (по клавиатуре)
+        // Применяем отложенную загрузку пресета / сцены (по клавиатуре)
         gui.apply_pending_preset(settings);
+        gui.apply_pending_scene(settings);
 
         // Прогоняем цепочку эффектов → текстуру канваса.
         display_tex = engine.process_frame(dt, settings);

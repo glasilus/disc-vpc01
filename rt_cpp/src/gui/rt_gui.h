@@ -43,6 +43,11 @@ public:
     void request_preset_by_index(int idx) { pending_preset_idx_ = idx; }
     void apply_pending_preset(EngineSettings& s);
 
+    void recall_scene(int idx, EngineSettings& s);
+    void store_scene(int idx, const EngineSettings& s);
+    void request_scene(int idx) { pending_scene_idx_ = idx; }
+    void apply_pending_scene(EngineSettings& s);
+
     // Отрисовать только текстуру канваса на весь экран, без GUI. Используется,
     // когда пользователь прячет интерфейс по Tab.
     void render_bare(GLuint display_tex, int win_w, int win_h);
@@ -56,6 +61,7 @@ private:
     void draw_overlay_panel(EngineSettings& s);
     void draw_chroma_panel(EngineSettings& s);
     void draw_presets_panel(EngineSettings& s);
+    void draw_scenes_panel(EngineSettings& s);
     void draw_video_preview(GLuint tex, int win_w, int win_h);
     void draw_transport(EngineSettings& s, float fps);
     void draw_midi_panel();
@@ -98,4 +104,9 @@ private:
 
     // Отложенная загрузка пресета (клавиши 1..9,0)
     int  pending_preset_idx_ = -1;
+
+    // Сцены (F1-F8)
+    Scene scenes_[kMaxScenes];
+    int   current_scene_      = -1;
+    int   pending_scene_idx_  = -1;
 };

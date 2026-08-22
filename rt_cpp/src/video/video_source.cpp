@@ -5,10 +5,20 @@
 #include <cstring>
 #include <cstdio>
 #include <stdexcept>
+#include <stb_image.h>
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
 
 extern "C" {
 #include <libavutil/error.h>
 #include <libavutil/log.h>
+}
+
+// Callback для stbi_write_jpg_to_func — пишет JPEG в std::vector<uint8_t>.
+static void jpeg_write_vec(void* ctx, void* data, int size) {
+    auto* v = static_cast<std::vector<uint8_t>*>(ctx);
+    auto* p = static_cast<const uint8_t*>(data);
+    v->insert(v->end(), p, p + size);
 }
 
 static void log_av_error(const char* where, int err) {
@@ -31,6 +41,15 @@ VideoSource::VideoSource(const std::string& path) : path_(path) {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
 
+    // Текстура для scrub mode (одна, переиспользуется)
+    glGenTextures(1, &scrub_tex_);
+    glBindTexture(GL_TEXTURE_2D, scrub_tex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     open_ = open_decoder();
     if (!open_) { fprintf(stderr, "[video] open_decoder failed for %s\n", path.c_str()); return; }
 
@@ -45,6 +64,7 @@ VideoSource::~VideoSource() {
     if (decode_thread_.joinable()) decode_thread_.join();
     close_decoder();
     glDeleteTextures(kTexPoolSize, tex_pool_);
+    if (scrub_tex_) glDeleteTextures(1, &scrub_tex_);
 }
 
 bool VideoSource::open_decoder() {
@@ -198,7 +218,37 @@ void VideoSource::decode_thread_fn() {
         if (seek_request_.load()) continue;  // перезапускаем итерацию ради обработки seek
 
         DecodedFrame frame;
+        int loops_before = loop_count_.load(std::memory_order_relaxed);
         if (decode_next(frame, 0, 0)) {
+            // Кешируем кадр для scrub mode: сжимаем в JPEG и кладём в deque.
+            // Заполняем за первый проход, после зацикливания — перестаём.
+            if (!scrub_full_.load(std::memory_order_relaxed)) {
+                int loops_after = loop_count_.load(std::memory_order_relaxed);
+                if (loops_after > loops_before) {
+                    scrub_full_.store(true, std::memory_order_release);
+                    fprintf(stderr, "[scrub] cache complete: %d frames\n",
+                            scrub_total_.load(std::memory_order_relaxed));
+                } else {
+                    try {
+                        CompressedFrame cf;
+                        cf.width  = frame.width;
+                        cf.height = frame.height;
+                        cf.jpeg.reserve(frame.width * frame.height / 8);
+                        stbi_write_jpg_to_func(jpeg_write_vec, &cf.jpeg,
+                                               frame.width, frame.height, 3,
+                                               frame.pixels.data(), 85);
+                        if (!cf.jpeg.empty()) {
+                            scrub_frames_.push_back(std::move(cf));
+                            scrub_total_.store((int)scrub_frames_.size(), std::memory_order_release);
+                        }
+                    } catch (const std::bad_alloc&) {
+                        fprintf(stderr, "[scrub] OOM, stopping cache at %d frames\n",
+                                scrub_total_.load(std::memory_order_relaxed));
+                        scrub_full_.store(true, std::memory_order_release);
+                    }
+                }
+            }
+
             std::lock_guard<std::mutex> lk(queue_mutex_);
             ready_queue_.push_back(std::move(frame));
             queue_cv_.notify_one();
@@ -292,4 +342,37 @@ GLuint VideoSource::get_sequential_frame(int /*w*/, int /*h*/, int* out_w, int* 
     if (out_w) *out_w = tex_w_[idx];
     if (out_h) *out_h = tex_h_[idx];
     return tex_pool_[idx];
+}
+
+GLuint VideoSource::upload_scrub_frame(int index, int* ow, int* oh) {
+    int cnt = scrub_total_.load(std::memory_order_acquire);
+    if (cnt == 0 || index < 0 || index >= cnt) return 0;
+
+    const CompressedFrame& cf = scrub_frames_[index];
+    if (cf.width <= 0 || cf.height <= 0 || cf.jpeg.empty()) return 0;
+
+    // Декодируем JPEG из RAM обратно в RGB (~1мс на кадр)
+    int jw = 0, jh = 0, jc = 0;
+    unsigned char* px = stbi_load_from_memory(
+        cf.jpeg.data(), (int)cf.jpeg.size(), &jw, &jh, &jc, 3);
+    if (!px || jw <= 0 || jh <= 0) { if (px) stbi_image_free(px); return 0; }
+
+    glBindTexture(GL_TEXTURE_2D, scrub_tex_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (scrub_tex_w_ == jw && scrub_tex_h_ == jh) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                        jw, jh, GL_RGB, GL_UNSIGNED_BYTE, px);
+    } else {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, jw, jh, 0,
+                     GL_RGB, GL_UNSIGNED_BYTE, px);
+        scrub_tex_w_ = jw;
+        scrub_tex_h_ = jh;
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    stbi_image_free(px);
+
+    if (ow) *ow = jw;
+    if (oh) *oh = jh;
+    return scrub_tex_;
 }

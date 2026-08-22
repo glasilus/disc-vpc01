@@ -70,6 +70,19 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
         // Эффекты по-прежнему реагируют на аудио. Это то, что нужно большинству
         // VJ, когда в музыке нет чёткого бита или нужна стабильная визуальная база.
         frame_tex = pool_.get_sequential_frame(width_, height_, &frame_w, &frame_h);
+    } else if (settings.cut_mode == 2) {
+        // Scrub: аудиореактивное двунаправленное воспроизведение.
+        // RMS > порога → курсор вперёд, иначе назад. Скорость пропорциональна RMS.
+        int total = pool_.scrub_frame_count();
+        if (total > 0) {
+            float rms = last_stats_.rms;
+            float threshold = 0.08f * settings.sensitivity;
+            float speed = (rms > threshold) ? 1.0f + rms * 3.0f : -(0.5f + (1.0f - rms) * 1.5f);
+            scrub_cursor_ = std::fmod(scrub_cursor_ + speed, (float)total);
+            if (scrub_cursor_ < 0.f) scrub_cursor_ += (float)total;
+            int idx = std::clamp((int)scrub_cursor_, 0, total - 1);
+            frame_tex = pool_.get_scrub_frame(idx, &frame_w, &frame_h);
+        }
     } else {
         // Cut: случайные склейки на битах / импактах / дропах. cut_interval
         // ограничивает более мягкие склейки (build / sustain), чтобы не мельтешило.
@@ -108,12 +121,12 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
         current_overlay_tex_ = 0;
     } else {
         bool overlay_beat = false;
-        if (settings.cut_mode == 0) {
-            // В Continuous: возможная смена оверлея на битах / импактах
-            overlay_beat = (last_stats_.beat || last_segment_.type == SegmentType::IMPACT);
-        } else {
+        if (settings.cut_mode == 1) {
             // В Cut: смена оверлея синхронизирована точно со склейками видео
             overlay_beat = trigger_cut;
+        } else {
+            // Continuous / Scrub: смена оверлея на битах / импактах
+            overlay_beat = (last_stats_.beat || last_segment_.type == SegmentType::IMPACT);
         }
 
         if (overlay_beat) {
@@ -121,12 +134,27 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
                 const OverlayEntry* ov = overlays_.random_entry();
                 if (ov) {
                     current_overlay_tex_ = ov->tex;
-                    float scale = 0.3f + (float)rand() / RAND_MAX * 0.5f;
+                    float s = std::clamp(settings.overlay_scale, 0.1f, 1.f);
+                    float scale = s * 0.6f + (float)rand() / RAND_MAX * s * 0.4f;
                     current_overlay_w_ = scale;
                     current_overlay_h_ = scale * ((float)ov->height / (float)ov->width)
                                                  * ((float)width_  / (float)height_);
-                    current_overlay_x_ = (float)rand() / RAND_MAX * std::max(0.f, 1.f - current_overlay_w_);
-                    current_overlay_y_ = (float)rand() / RAND_MAX * std::max(0.f, 1.f - current_overlay_h_);
+                    switch (settings.overlay_placement) {
+                    default: // Random
+                        current_overlay_x_ = (float)rand() / RAND_MAX * std::max(0.f, 1.f - current_overlay_w_);
+                        current_overlay_y_ = (float)rand() / RAND_MAX * std::max(0.f, 1.f - current_overlay_h_);
+                        break;
+                    case 1: { // Random Corner
+                        int corner = rand() % 4;
+                        current_overlay_x_ = (corner & 1) ? std::max(0.f, 1.f - current_overlay_w_) : 0.f;
+                        current_overlay_y_ = (corner & 2) ? std::max(0.f, 1.f - current_overlay_h_) : 0.f;
+                        break;
+                    }
+                    case 2: // Center
+                        current_overlay_x_ = std::max(0.f, (1.f - current_overlay_w_) * 0.5f);
+                        current_overlay_y_ = std::max(0.f, (1.f - current_overlay_h_) * 0.5f);
+                        break;
+                    }
                 }
             } else {
                 current_overlay_tex_ = 0;
@@ -142,6 +170,12 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     ck.r = settings.ck_r; ck.g = settings.ck_g; ck.b = settings.ck_b;
     ck.gate_fx   = settings.ck_gate_fx;
     ck.gate_mode = settings.ck_gate_mode;
+    ck.gate_ck_mode      = (ChromaMode)settings.gate_ck_mode;
+    ck.gate_ck_tolerance = settings.gate_ck_tolerance;
+    ck.gate_ck_softness  = settings.gate_ck_softness;
+    ck.gate_ck_r = settings.gate_ck_r;
+    ck.gate_ck_g = settings.gate_ck_g;
+    ck.gate_ck_b = settings.gate_ck_b;
 
     // ── Применение эффектов ───────────────────────────────────────────────────
     AspectMode am = (AspectMode)settings.aspect_mode;

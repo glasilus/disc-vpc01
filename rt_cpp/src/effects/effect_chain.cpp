@@ -1090,7 +1090,7 @@ GLuint EffectChain::apply(
 
     // ── Микс по master intensity (dry/wet) ────────────────────────────────────
     // master_intensity = 1 -> полностью с эффектами; 0 -> исходный кадр.
-    bool run_mix = (master_intensity < 0.999f) || (chroma.gate_fx && chroma.mode != ChromaMode::None);
+    bool run_mix = (master_intensity < 0.999f) || (chroma.gate_fx && chroma.gate_ck_mode != ChromaMode::None);
     if (run_mix && prog_mix_ != 0 && dry_tex_ != 0) {
         GLuint wet = main_fbo_.read_tex();
         glBindFramebuffer(GL_FRAMEBUFFER, main_fbo_.write_fbo());
@@ -1103,15 +1103,15 @@ GLuint EffectChain::apply(
         u1f(prog_mix_, "uMix", master_intensity);
 
         int gating_mode = 0;
-        if (chroma.gate_fx && chroma.mode != ChromaMode::None) {
+        if (chroma.gate_fx && chroma.gate_ck_mode != ChromaMode::None) {
             gating_mode = chroma.gate_mode + 1; // 1 = передний план, 2 = фон
         }
         u1i(prog_mix_, "uGatingMode", gating_mode);
 
         if (gating_mode != 0) {
-            u1f(prog_mix_, "uTolerance", chroma.tolerance / 180.f);
-            u1f(prog_mix_, "uSoftness",  chroma.softness / 180.f);
-            u3f(prog_mix_, "uKeyColor",  chroma.r / 255.f, chroma.g / 255.f, chroma.b / 255.f);
+            u1f(prog_mix_, "uTolerance", chroma.gate_ck_tolerance / 180.f);
+            u1f(prog_mix_, "uSoftness",  chroma.gate_ck_softness / 180.f);
+            u3f(prog_mix_, "uKeyColor",  chroma.gate_ck_r / 255.f, chroma.gate_ck_g / 255.f, chroma.gate_ck_b / 255.f);
         }
 
         glBindVertexArray(quad_vao_);
