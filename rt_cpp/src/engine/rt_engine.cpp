@@ -62,6 +62,13 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     int    frame_w = 0, frame_h = 0;
     bool   trigger_cut = false;
 
+    // Вход в Scrub всегда начинается с начальной точки клипа, а не с того
+    // места, где курсор остался с прошлого включения режима.
+    if (settings.cut_mode != last_cut_mode_) {
+        if (settings.cut_mode == 2) scrub_cursor_ = 0.f;
+        last_cut_mode_ = settings.cut_mode;
+    }
+
     if (freeze) {
         frame_tex = last_frame_tex_ ? last_frame_tex_ : black_tex_;
         frame_w   = last_frame_w_;
@@ -72,17 +79,39 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
         // VJ, когда в музыке нет чёткого бита или нужна стабильная визуальная база.
         frame_tex = pool_.get_sequential_frame(width_, height_, &frame_w, &frame_h);
     } else if (settings.cut_mode == 2) {
-        // Scrub: аудиореактивное двунаправленное воспроизведение.
-        // RMS > порога → курсор вперёд, иначе назад. Скорость пропорциональна RMS.
+        // ── Scrub: клип «дышит» вдоль своей длины прямо от громкости ──────────
+        // У клипа есть НАЧАЛЬНАЯ ТОЧКА, и курсор от неё не заворачивается:
+        // тишина откатывает его назад и он упирается в начало, звук гонит
+        // вперёд. Скорость — непрерывная функция громкости, а не два режима.
         int total = pool_.scrub_frame_count();
         if (total > 0) {
-            float rms = last_stats_.rms;
-            float threshold = 0.08f * settings.sensitivity;
-            float speed = (rms > threshold) ? 1.0f + rms * 3.0f : -(0.5f + (1.0f - rms) * 1.5f);
-            scrub_cursor_ = std::fmod(scrub_cursor_ + speed, (float)total);
-            if (scrub_cursor_ < 0.f) scrub_cursor_ += (float)total;
-            int idx = std::clamp((int)scrub_cursor_, 0, total - 1);
-            frame_tex = pool_.get_scrub_frame(idx, &frame_w, &frame_h);
+            // gate — калиброванный порог тишины, ref — «обычная» громкость
+            // трека. Отсчёт от них делает ход одинаковым на тихом и громком
+            // материале, без ручной подстройки под каждый трек.
+            float gate = audio_.get_gate() * settings.sensitivity;
+            float ref  = std::max(last_stats_.rms_mean, gate * 2.f);
+
+            // lvl: 0 — тишина (на пороге и ниже), 0.5 — средняя громкость
+            // трека, 1 — заметно громче среднего.
+            float lvl = 0.f;
+            if (last_stats_.rms > gate && ref > gate)
+                lvl = std::clamp((last_stats_.rms - gate) / (ref - gate), 0.f, 2.f) * 0.5f;
+
+            // Точка равновесия: ниже неё клип отматывается назад, выше — идёт
+            // вперёд. Отсюда и «дыхание»: провал в музыке тянет назад, подъём
+            // толкает вперёд, и картинка качается вместе со звуком.
+            constexpr float kPivot     = 0.30f;
+            constexpr float kFwdFps    = 150.f;  // кадров/сек на пике
+            constexpr float kRewindFps = 120.f;  // кадров/сек отката
+
+            float drive = lvl - kPivot;
+            float speed_fps = drive * (drive > 0.f ? kFwdFps : kRewindFps);
+
+            // Через dt — иначе скорость скраба зависела бы от FPS рендера.
+            scrub_cursor_ += speed_fps * dt;
+            scrub_cursor_ = std::clamp(scrub_cursor_, 0.f, (float)(total - 1));
+
+            frame_tex = pool_.get_scrub_frame((int)scrub_cursor_, &frame_w, &frame_h);
         }
     } else {
         // Cut: случайные склейки на битах / импактах / дропах. cut_interval

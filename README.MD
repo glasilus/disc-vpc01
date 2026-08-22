@@ -1682,12 +1682,17 @@ audio. Use for steady visual beds where the audio doesn't have a clear pulse.
 (`BUILD`, sustained beat) gated by the **Cut Interval** slider. Between
 triggers, playback continues sequentially from wherever the cut landed.
 
-**Scrub** — the video doesn't cut at all. It *rewinds and fast-forwards in
-time with the music*, like a hand on a jog wheel. Loud passages drive playback
-forward (louder = faster); quiet passages pull it backward. The clip crawls
-back and forth through itself, and where it sits is entirely a function of what
-the music is doing. Good for a single strong clip you want to feel welded to
-the track rather than chopped up by it.
+**Scrub** — the video doesn't cut at all. It *breathes along its own length in
+time with the music*, like a hand on a jog wheel. The clip has a **start point**
+and stays anchored to it: in silence it winds back and rests at the beginning,
+sound pushes it forward, and the quieter the sound gets the further it rewinds.
+It never wraps around to the end.
+
+The speed is a continuous function of loudness, not an on/off switch — around
+the track's average level it runs at roughly normal speed, peaks throw it
+forward several times faster, and dips drag it back. So the picture rocks with
+the music instead of being chopped up by it. Good for a single strong clip you
+want to feel welded to the track.
 
 Scrub plays the **whole clip**, not a window of it, and it never skips a frame
 in either direction — no seeking is involved, so there's no keyframe stutter

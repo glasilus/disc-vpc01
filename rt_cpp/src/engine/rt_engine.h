@@ -133,7 +133,8 @@ private:
     int width_ = 0, height_ = 0;
 
     // Scrub mode
-    float  scrub_cursor_ = 0.f;  // позиция в scrub-кеше (float для плавного хода)
+    float  scrub_cursor_  = 0.f;  // позиция в scrub-кеше (float для плавного хода)
+    int    last_cut_mode_ = -1;   // чтобы ловить вход в режим и вставать в начало
 
     // Состояние активного оверлея (значения фиксируются по биту и держатся между кадрами)
     GLuint current_overlay_tex_ = 0;
