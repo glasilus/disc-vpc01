@@ -69,7 +69,17 @@ def data_home() -> Path:
 
 
 def presets_path() -> Path:
+    """Старый общий файл. Остаётся только ради миграции - при первом запуске
+    новой версии он разбирается на отдельные файлы и переименовывается."""
     return data_home() / 'presets.json'
+
+
+def presets_dir() -> Path:
+    """Папка с пресетами: один пресет - один файл, чтобы ими можно было
+    делиться по одному."""
+    p = data_home() / 'presets'
+    p.mkdir(parents=True, exist_ok=True)
+    return p
 
 
 def temp_preview_path() -> Path:

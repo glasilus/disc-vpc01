@@ -852,6 +852,16 @@ class MainGUI(tk.Tk):
             ttk.Button(br, text=label, style='W95.TButton', command=cmd
                        ).grid(row=0, column=col, padx=2, sticky='ew')
             br.grid_columnconfigure(col, weight=1, uniform='preset_btns')
+
+        # Второй ряд - обмен пресетами. Один пресет теперь один файл, поэтому
+        # поделиться им можно, просто отправив файл из этой папки.
+        br2 = tk.Frame(pp, bg=C_SILVER); br2.pack(fill='x', padx=4, pady=(0, 2))
+        for col, (label, cmd) in enumerate([
+                ('Import...', self._import_preset_file),
+                ('Folder', self._open_presets_folder)]):
+            ttk.Button(br2, text=label, style='W95.TButton', command=cmd
+                       ).grid(row=0, column=col, padx=2, sticky='ew')
+            br2.grid_columnconfigure(col, weight=1, uniform='preset_btns2')
         self._active_preset_label = tk.Label(pp, text='Active: -',
                                              bg=C_SILVER, fg=C_DARK_GRAY,
                                              font=('MS Sans Serif', 8))
@@ -4767,67 +4777,82 @@ class MainGUI(tk.Tk):
         self.log(f"Preset '{name}' loaded.")
 
     @property
-    def _PRESETS_PATH(self) -> str:
-        return str(presets_path())
+    def _store(self):
+        """Папка с пресетами. Создаётся один раз за сессию.
+
+        Старый общий presets.json передаётся хранилищу как legacy: при первом
+        обращении он разбирается на отдельные файлы, а сам переименовывается
+        в .bak - пользовательская работа не теряется даже при сбое разбора.
+        """
+        st = getattr(self, '_preset_store', None)
+        if st is None:
+            from vpc.preset_store import PresetStore
+            from vpc.paths import presets_dir
+            st = PresetStore(presets_dir(), legacy_file=presets_path(),
+                             log=self.log)
+            self._preset_store = st
+        return st
 
     def _load_presets_file(self):
-        if not os.path.exists(self._PRESETS_PATH):
-            self._generate_builtin_presets_file()
-        else:
-            try:
-                with open(self._PRESETS_PATH, 'r', encoding='utf-8') as f:
-                    self._user_presets = json.load(f)
-            except (json.JSONDecodeError, OSError):
-                self.log('presets.json corrupt - regenerating')
-                self._generate_builtin_presets_file()
-                self._refresh_presets_listbox()
-                if self._user_presets:
-                    self._presets_listbox.selection_set(0)
-                    self._load_selected_preset()
-                return
+        """Читает ВСЕ файлы пресетов из папки, а не один общий json."""
+        self._user_presets = self._store.load_all()
 
-            # Миграция: убираем старые встроенные пресеты, но сохраняем
-            # пользовательские. Если после чистки не осталось Empty-пресета,
-            # пересоздаём файл только с ним.
-            kept = [p for p in self._user_presets if not p.get('builtin')]
-            had_old_builtins = len(kept) != len(self._user_presets)
-            has_empty = any(p.get('name') == EMPTY_PRESET_NAME for p in kept)
-            if had_old_builtins:
-                self.log('Dropped old built-in presets; user presets kept.')
-            if not has_empty:
-                # Собираем канонический Empty-пресет прямо здесь.
-                self.res_combo.set('720p')
-                self.preset_enc_combo.set('medium')
-                self.apply_preset(EMPTY_PRESET_NAME)
-                cfg = self.get_current_config()
-                kept.insert(0, {'name': EMPTY_PRESET_NAME,
-                                'builtin': True, 'config': cfg})
-            self._user_presets = kept
-            if had_old_builtins or not has_empty:
-                self._save_presets_file()
+        # Empty-пресет должен быть всегда: с него начинается чистый лист.
+        if not any(p.get('name') == EMPTY_PRESET_NAME for p in self._user_presets):
+            self.res_combo.set('720p')
+            self.preset_enc_combo.set('medium')
+            self.apply_preset(EMPTY_PRESET_NAME)
+            self._store.save(EMPTY_PRESET_NAME, self.get_current_config(),
+                             builtin=True)
+            self._user_presets = self._store.load_all()
+
         self._refresh_presets_listbox()
         if self._user_presets:
             self._presets_listbox.selection_set(0)
             self._load_selected_preset()
 
-    def _generate_builtin_presets_file(self):
-        # Теперь генерирует ТОЛЬКО Empty-пресет. Пользовательские пресеты
-        # добавляются через _save_current_preset.
-        self._user_presets = []
-        self.res_combo.set('720p')
-        self.preset_enc_combo.set('medium')
-        self.apply_preset(EMPTY_PRESET_NAME)
-        cfg = self.get_current_config()
-        self._user_presets.append({'name': EMPTY_PRESET_NAME,
-                                   'builtin': True, 'config': cfg})
-        self._save_presets_file()
+    def _reload_presets(self, select_name: str | None = None):
+        """Перечитывает папку и по возможности возвращает выделение на имя."""
+        self._user_presets = self._store.load_all()
+        self._refresh_presets_listbox()
+        if select_name:
+            for i, e in enumerate(self._user_presets):
+                if e['name'] == select_name:
+                    self._presets_listbox.selection_clear(0, tk.END)
+                    self._presets_listbox.selection_set(i)
+                    self._presets_listbox.see(i)
+                    break
 
-    def _save_presets_file(self):
+    def _import_preset_file(self):
+        """Забирает присланный файл в папку. Понимает и пачку, и одиночный."""
+        paths = filedialog.askopenfilenames(
+            title='Import preset(s) / Импорт пресетов',
+            filetypes=[('Preset', '*.json'), ('All files', '*.*')])
+        if not paths:
+            return
+        total = 0
+        for p in paths:
+            total += self._store.import_file(p)
+        if total:
+            self._reload_presets()
+            self.log(f'Imported {total} preset(s)')
+        else:
+            self.log('Nothing imported: file has no presets inside')
+
+    def _open_presets_folder(self):
+        """Открывает папку в проводнике - оттуда пресеты и раздают."""
+        import subprocess
+        folder = str(self._store.folder)
         try:
-            with open(self._PRESETS_PATH, 'w', encoding='utf-8') as f:
-                json.dump(self._user_presets, f, indent=2)
-        except OSError as e:
-            self.log(f'ERROR: could not save presets.json - {e}')
+            if sys.platform == 'win32':
+                os.startfile(folder)
+            elif sys.platform == 'darwin':
+                subprocess.Popen(['open', folder])
+            else:
+                subprocess.Popen(['xdg-open', folder])
+        except Exception as e:
+            self.log(f'Could not open folder: {e}')
+        self.log(f'Presets folder: {folder}')
 
     def _refresh_presets_listbox(self):
         self._presets_listbox.delete(0, tk.END)
@@ -4924,16 +4949,9 @@ class MainGUI(tk.Tk):
             if not messagebox.askyesno('Overwrite?', f"Preset '{name}' exists. Overwrite?",
                                        parent=self):
                 return
-            idx = names_lower.index(name.lower())
-            self._user_presets.pop(idx)
         cfg = self.get_current_config()
-        self._user_presets.append({'name': name, 'builtin': False, 'config': cfg})
-        self._save_presets_file()
-        self._refresh_presets_listbox()
-        new_idx = len(self._user_presets) - 1
-        self._presets_listbox.selection_clear(0, tk.END)
-        self._presets_listbox.selection_set(new_idx)
-        self._presets_listbox.see(new_idx)
+        self._store.save(name, cfg, builtin=False)
+        self._reload_presets(select_name=name)
         self._active_preset_label.configure(text=f'Active: {name}')
 
     def _delete_preset(self):
@@ -4944,8 +4962,8 @@ class MainGUI(tk.Tk):
         name = self._user_presets[idx]['name']
         if not messagebox.askyesno('Delete Preset', f"Delete '{name}'?", parent=self):
             return
-        self._user_presets.pop(idx)
-        self._save_presets_file()
+        self._store.delete(self._user_presets[idx].get('path'))
+        self._user_presets = self._store.load_all()
         self._refresh_presets_listbox()
         if self._user_presets:
             self._presets_listbox.selection_set(min(idx, len(self._user_presets) - 1))
