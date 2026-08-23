@@ -109,7 +109,11 @@ class BaseEffect(ABC):
             return frame
         if seg.type not in self.trigger_types:
             return frame
-        if random.random() > self.chance:
+        # Дуга интенсивности: множитель, зависящий от позиции в ролике.
+        # При выключенной дуге он ровно 1.0, и умножение на него не меняет
+        # ни chance, ни силу эффекта даже в последнем бите мантиссы.
+        arc = getattr(seg, 'arc', 1.0)
+        if random.random() > self.chance * arc:
             return frame
         if self.beat_gate != 'off' and not self._beat_pass(seg):
             return frame
@@ -153,6 +157,7 @@ class BaseEffect(ABC):
 
     def scaled_intensity(self, seg: Segment) -> float:
         v = self.intensity_min + self._driven_value(seg) * (self.intensity_max - self.intensity_min)
+        v *= getattr(seg, 'arc', 1.0)      # см. комментарий про дугу в apply()
         # Жёсткий потолок. Always-on с intensity=1.0 загоняет некоторые warp'ы
         # (угол Vortex 5 rad, Sobel breath x1.25) в граничные значения
         # параметров, из-за которых cv2.remap иногда падает на Windows.

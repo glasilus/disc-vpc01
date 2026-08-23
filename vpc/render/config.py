@@ -153,6 +153,46 @@ class RenderConfig:
         except (TypeError, ValueError):
             return None
 
+    # ----- развитие во времени (дуга и новизна) -----
+    @property
+    def arc_amount(self) -> float:
+        """Сила дуги интенсивности, 0 = выключена (поведение как раньше)."""
+        if not self.raw.get('arc_enabled'):
+            return 0.0
+        return float(self.raw.get('arc_amount', 0.0) or 0.0)
+
+    @property
+    def arc_shape(self) -> str:
+        return str(self.raw.get('arc_shape', 'arch') or 'arch')
+
+    @property
+    def novelty_amount(self) -> float:
+        """Сила давления новизны, 0 = выключено (поведение как раньше)."""
+        if not self.raw.get('novelty_enabled'):
+            return 0.0
+        return float(self.raw.get('novelty_amount', 0.0) or 0.0)
+
+    # ----- словарь монтажа -----
+    # Все три при нуле означают «не трогать»: движок в этом случае даже не
+    # обращается к генератору, иначе сдвинулся бы поток случайности и
+    # изменился бы весь монтаж (см. _run_segment_loop).
+    @property
+    def verb_reverse(self) -> float:
+        return float(self.raw.get('verb_reverse', 0.0) or 0.0)
+
+    @property
+    def verb_freeze(self) -> float:
+        return float(self.raw.get('verb_freeze', 0.0) or 0.0)
+
+    @property
+    def verb_ramp(self) -> float:
+        return float(self.raw.get('verb_ramp', 0.0) or 0.0)
+
+    @property
+    def stutter_pattern(self) -> str:
+        """Рисунок повторов статтера. 'even' - прежнее равномерное поведение."""
+        return str(self.raw.get('stutter_pattern', 'even') or 'even')
+
     # ----- параметры анализа аудио -----
     @property
     def chaos(self) -> float:

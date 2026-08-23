@@ -52,6 +52,7 @@ from ..mystery import MysterySection
 from ..registry import build_chain
 from ..effects.core import FlashEffect
 from ..seed import seed_streams, new_master, derive
+from .pacing import arc_multiplier, corrupt_arc_pos, NoveltyTracker
 
 
 # ── кеш собранных кадров между итерациями ───────────────────────────────────
@@ -95,6 +96,9 @@ def _assembly_key(rc, cfg: dict, seed, mode: str,
         cfg.get('fx_flash'), cfg.get('fx_flash_chance'),
         cfg.get('fx_stutter'), cfg.get('fx_datamosh'), cfg.get('fx_datamosh_chance'),
         cfg.get('silence_mode'), cfg.get('passthrough'),
+        # дуга и новизна тоже влияют на подбор кадров
+        cfg.get('arc_enabled'), cfg.get('arc_amount'), cfg.get('arc_shape'),
+        cfg.get('novelty_enabled'), cfg.get('novelty_amount'),
     ]
     return hashlib.blake2b(repr(parts).encode('utf-8'), digest_size=16).hexdigest()
 
@@ -141,6 +145,9 @@ class _RenderCtx:
     seed: Optional[int] = None
     # Сила порчи адресации сида ручкой dO THRESH (MYSTERY/DELTA_OMEGA), 0..1.
     seed_corrupt: float = 0.0
+    # Дуга интенсивности: 0 = выключена, поведение прежнее.
+    arc_amount: float = 0.0
+    arc_shape: str = 'arch'
     frames_emitted: int = 0
     # Поканальный аудиореактор для эффектов-визуализаторов. Сэмплируется в
     # `_apply_chain` и прикрепляется к seg.live на каждом кадре. None = нет аудио.
@@ -261,11 +268,25 @@ class BreakcoreEngine:
 
     def _get_source_time(self, video_duration: float, seg_duration: float) -> float:
         chaos = self.config.chaos
-        if self.scene_cuts and random.random() > chaos * 0.8:
-            t = random.choice(self.scene_cuts) + random.uniform(0, 1.0)
-        else:
-            t = random.uniform(0, max(0, video_duration - seg_duration))
-        return max(0.0, min(t, video_duration - seg_duration - 0.1))
+
+        def _draw() -> float:
+            if self.scene_cuts and random.random() > chaos * 0.8:
+                t = random.choice(self.scene_cuts) + random.uniform(0, 1.0)
+            else:
+                t = random.uniform(0, max(0, video_duration - seg_duration))
+            return max(0.0, min(t, video_duration - seg_duration - 0.1))
+
+        novelty = self.config.novelty_amount
+        if novelty <= 0.0:
+            # Ровно прежний путь: один набор обращений к генератору. Лишний
+            # вызов сдвинул бы поток случайности и поменял бы весь монтаж.
+            return _draw()
+
+        # Давление новизны: предлагаем несколько позиций и берём наименее
+        # показанную. Чем сильнее ручка, тем больше кандидатов - тем настойчивее
+        # рендер уходит от уже виденного материала.
+        k = 2 + int(round(novelty * 4))
+        return self._novelty.pick([_draw() for _ in range(k)], video_duration)
 
     def _cleanup_tmp_audio(self) -> None:
         """Удаляет временный WAV, извлечённый для passthrough, если он есть. Идемпотентно."""
@@ -370,6 +391,14 @@ class BreakcoreEngine:
         # отрывков) кадры идут с 0, поэтому добавляем сдвиг начала окна, чтобы
         # субтитры показывались по своим настоящим таймкодам.
         abs_t = frame_t + getattr(self, '_window_t0', 0.0)
+        # Дуга берёт АБСОЛЮТНУЮ позицию в треке, а не позицию внутри окна
+        # превью: иначе трёхсекундный отрывок из середины показал бы всю дугу
+        # сжатой в три секунды, и превью врало бы ровно в том, ради чего дуга
+        # и делается. Полная длительность трека - в self._arc_total.
+        if ctx.arc_amount > 0.0 and self._arc_total > 0:
+            # dO THRESH коверкает временную ось дуги - см. corrupt_arc_pos.
+            _p = corrupt_arc_pos(abs_t / self._arc_total, ctx.seed_corrupt, ctx.seed)
+            seg.arc = arc_multiplier(ctx.arc_shape, ctx.arc_amount, _p, ctx.seed)
         for fx in ctx.effects:
             fx.frame_time = abs_t
             fx_id = getattr(fx, '_fx_id', type(fx).__name__)
@@ -932,6 +961,15 @@ class BreakcoreEngine:
 
         # Сид рендера. Если пользователь его не зафиксировал - берём свежий и
         # обязательно печатаем: иначе понравившийся дубль будет не вернуть.
+        # Полная длительность ролика - знаменатель позиции для дуги.
+        self._arc_total = float(target_duration) + getattr(self, '_window_t0', 0.0)
+        self._novelty = NoveltyTracker()
+        if self.config.arc_amount > 0:
+            self.log(f'Intensity arc: {self.config.arc_shape} '
+                     f'{self.config.arc_amount:.2f}')
+        if self.config.novelty_amount > 0:
+            self.log(f'Novelty pressure: {self.config.novelty_amount:.2f}')
+
         render_seed = self.config.render_seed
         if render_seed is None:
             render_seed = new_master()
@@ -958,6 +996,7 @@ class BreakcoreEngine:
             event_rng_seed=event_rng_seed,
             seed=render_seed,
             seed_corrupt=seed_corrupt,
+            arc_amount=rc.arc_amount, arc_shape=rc.arc_shape,
             reactor=AudioReactor(audio_features, fps=fps),
         )
 

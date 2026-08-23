@@ -349,6 +349,14 @@ class MainGUI(tk.Tk):
         cut_defaults = {
             'chaos_level': 0.6, 'threshold': 1.2, 'transient_thresh': 0.5,
             'min_cut_duration': 0.05, 'scene_buffer_size': 10.0,
+            # Развитие во времени. Обе по умолчанию ВЫКЛЮЧЕНЫ, и при нуле
+            # рендер идёт ровно так же, как раньше - это гарантия для
+            # существующих пресетов.
+            'arc_enabled': False, 'arc_amount': 0.5, 'arc_shape': 'arch',
+            'novelty_enabled': False, 'novelty_amount': 0.5,
+            # Словарь монтажа. Нули и 'even' = прежнее поведение.
+            'verb_reverse': 0.0, 'verb_freeze': 0.0, 'verb_ramp': 0.0,
+            'stutter_pattern': 'even',
             'use_scene_detect': False, 'snap_to_beat': False, 'snap_tolerance': 0.05,
             'use_manual_bpm': False, 'manual_bpm': 120.0,
             'passthrough_mode': False,
@@ -1911,6 +1919,54 @@ class MainGUI(tk.Tk):
             self._bind_dep(list(sb_pair),
                            lambda: bool(self.vars['use_scene_detect'].get()),
                            [self.vars['use_scene_detect']])
+
+        # ── развитие во времени ─────────────────────────────────────────
+        arc_hdr = self._row_with_help(body, 'Intensity Arc', bi(
+            'Gives the whole piece a shape: effect density rises and falls across the '
+            'track instead of staying flat. Off = every second treated the same.',
+            'Задаёт форму всему ролику: плотность эффектов нарастает и спадает по ходу '
+            'трека, вместо ровного гула. Выкл — каждая секунда обрабатывается одинаково.'))
+        arc_wrap = tk.Frame(body, bg=self._parent_bg(body)); arc_wrap.pack(fill='x')
+        ttk.Checkbutton(arc_wrap, text='Shape the whole piece',
+                        variable=self.vars['arc_enabled'],
+                        style='W95.TCheckbutton').pack(anchor='w', padx=24, pady=(0, 2))
+        arc_shape_row = self._row_with_help(body, 'Arc Shape', bi(
+            'arch/rise/fall/waves - обычная драматургия. hollow - пусто в середине; '
+            'steps - плато-части; spike - тишина и редкие всплески; saw - три '
+            'нагнетания с обрывом; drift - плавный шум. Последние три зависят от сида.',
+            'arch — пик около 70%; rise — рост до конца; fall — наоборот; waves — накаты; '
+            'hollow — провал в середине; steps — плато-части; spike — тишина и редкие '
+            'всплески; saw — три нагнетания с обрывом; drift — плавный шум.
+'
+            'steps, spike и drift зависят от сида: перекатил дубль — другая форма.'))
+        arc_shape_w = self._combo(body, 'arc_shape',
+                                   ['arch', 'rise', 'fall', 'waves', 'hollow',
+                                    'steps', 'spike', 'saw', 'drift'], indent=True)
+        arc_amt_row = self._row_with_help(body, 'Arc Amount', bi(
+            'How far the arc pushes density away from your settings. 0 = no change at all.',
+            'Насколько сильно дуга уводит плотность от ваших настроек. 0 — ничего не меняется.'))
+        arc_amt_w = self._slider(body, 'arc_amount', 0.0, 1.0, indent=True)
+        self._bind_dep([arc_shape_row, arc_shape_w, arc_amt_row, arc_amt_w],
+                       lambda: bool(self.vars['arc_enabled'].get()),
+                       [self.vars['arc_enabled']])
+
+        nov_hdr = self._row_with_help(body, 'Novelty Pressure', bi(
+            'Remembers which parts of the source were already shown and steers cuts '
+            'toward unseen material. Fixes "after 20 seconds it repeats itself".',
+            'Помнит, какие куски источника уже показывали, и уводит склейки к ещё не '
+            'показанному. Лечит «после 20 секунд всё повторяется».'))
+        nov_wrap = tk.Frame(body, bg=self._parent_bg(body)); nov_wrap.pack(fill='x')
+        ttk.Checkbutton(nov_wrap, text='Prefer unseen material',
+                        variable=self.vars['novelty_enabled'],
+                        style='W95.TCheckbutton').pack(anchor='w', padx=24, pady=(0, 2))
+        nov_row = self._row_with_help(body, 'Novelty Amount', bi(
+            'How hard to avoid material already used. 0 = plain random, as before.',
+            'Насколько настойчиво избегать уже использованного. 0 — обычный случайный выбор.'))
+        nov_w = self._slider(body, 'novelty_amount', 0.0, 1.0, indent=True)
+        self._bind_dep([nov_row, nov_w],
+                       lambda: bool(self.vars['novelty_enabled'].get()),
+                       [self.vars['novelty_enabled']])
+        self._passthrough_cut_widgets.extend([nov_hdr, nov_wrap, nov_row, nov_w])
 
         snap_hdr = self._row_with_help(body, 'Snap Cuts to Beat Grid', bi(
             'After onset detection, pull each onset to the nearest beat within tolerance. '
