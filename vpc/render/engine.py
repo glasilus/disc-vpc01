@@ -53,6 +53,7 @@ from ..registry import build_chain
 from ..effects.core import FlashEffect
 from ..seed import seed_streams, new_master, derive
 from .pacing import arc_multiplier, corrupt_arc_pos, NoveltyTracker
+from .fx_gate import make_gate, UNGATED_GROUPS
 
 
 # ── кеш собранных кадров между итерациями ───────────────────────────────────
@@ -110,6 +111,8 @@ def _assembly_key(rc, cfg: dict, seed, mode: str,
         cfg.get('novelty_enabled'), cfg.get('novelty_amount'),
         # монтажные глаголы меняют, какие кадры и в каком порядке читаются
         cfg.get('verb_reverse'), cfg.get('verb_hold'), cfg.get('verb_ramp'),
+        # гейт на подбор кадров не влияет, но влияет на картинку - в ключ его
+        # не кладём: кеш хранит ЧИСТЫЕ кадры до цепочки эффектов.
         cfg.get('fx_stutter_pattern'),
     ]
     return hashlib.blake2b(repr(parts).encode('utf-8'), digest_size=16).hexdigest()
@@ -160,6 +163,8 @@ class _RenderCtx:
     # Дуга интенсивности: 0 = выключена, поведение прежнее.
     arc_amount: float = 0.0
     arc_shape: str = 'arch'
+    # Область применения эффектов. None = эффекты по всему кадру, как раньше.
+    fx_gate: object = None
     frames_emitted: int = 0
     # Поканальный аудиореактор для эффектов-визуализаторов. Сэмплируется в
     # `_apply_chain` и прикрепляется к seg.live на каждом кадре. None = нет аудио.
@@ -411,7 +416,21 @@ class BreakcoreEngine:
             # dO THRESH коверкает временную ось дуги - см. corrupt_arc_pos.
             _p = corrupt_arc_pos(abs_t / self._arc_total, ctx.seed_corrupt, ctx.seed)
             seg.arc = arc_multiplier(ctx.arc_shape, ctx.arc_amount, _p, ctx.seed)
+        # Область применения эффектов. Обрабатывающие эффекты идут в цепочке
+        # НЕСКОЛЬКИМИ участками (фильтры до оверлеев, визуализаторы после
+        # рисунка), поэтому снимок и склейка делаются на каждый участок
+        # отдельно: одной границей их не разделить.
+        gate = ctx.fx_gate
+        gate_snap = None            # снимок начала текущего участка обработки
+
         for fx in ctx.effects:
+            if gate is not None:
+                gated = getattr(fx, '_fx_group', '') not in UNGATED_GROUPS
+                if gated and gate_snap is None:
+                    gate_snap = frame.copy()          # участок открылся
+                elif not gated and gate_snap is not None:
+                    frame = gate.composite(gate_snap, frame, seg.t_start, abs_t)
+                    gate_snap = None                  # участок закрылся
             fx.frame_time = abs_t
             fx_id = getattr(fx, '_fx_id', type(fx).__name__)
             # Персональный поток случайности на (эффект, кадр). Благодаря этому
@@ -423,6 +442,10 @@ class BreakcoreEngine:
                 frame = fx.apply(frame, seg, ctx.is_draft)
             except Exception as e:
                 self._log_fx_fail(fx, e)
+        # Последний участок закрывается здесь, если цепочка кончилась на обработке.
+        if gate is not None and gate_snap is not None:
+            frame = gate.composite(gate_snap, frame, seg.t_start, abs_t)
+
         # Mystery тоже тянет случайность, и вдобавок в конце своего apply
         # сбрасывает оба генератора в системную энтропию. Сеем её так же,
         # как эффекты: тогда её собственные решения воспроизводимы, а её
@@ -981,6 +1004,9 @@ class BreakcoreEngine:
                      f'{self.config.arc_amount:.2f}')
         if self.config.novelty_amount > 0:
             self.log(f'Novelty pressure: {self.config.novelty_amount:.2f}')
+        if self.config.fx_gate_mode != 'off' and self.config.fx_gate_key_mode != 'none':
+            self.log(f'FX region: {self.config.fx_gate_mode} '
+                     f'({self.config.fx_gate_key_mode} key)')
 
         render_seed = self.config.render_seed
         if render_seed is None:
@@ -1009,6 +1035,7 @@ class BreakcoreEngine:
             seed=render_seed,
             seed_corrupt=seed_corrupt,
             arc_amount=rc.arc_amount, arc_shape=rc.arc_shape,
+            fx_gate=make_gate(rc),
             reactor=AudioReactor(audio_features, fps=fps),
         )
 

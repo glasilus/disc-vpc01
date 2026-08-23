@@ -356,6 +356,14 @@ class MainGUI(tk.Tk):
             'novelty_enabled': False, 'novelty_amount': 0.5,
             # Словарь монтажа. Нули и 'even' = прежнее поведение.
             'verb_reverse': 0.0, 'verb_hold': 0.0, 'verb_ramp': 0.0,
+            # Область применения эффектов. 'off' = по всему кадру, как раньше.
+            'fx_gate_mode': 'off', 'fx_gate_key_mode': 'none',
+            'fx_gate_tolerance': 30.0, 'fx_gate_softness': 5.0,
+            'fx_gate_r': 0.0, 'fx_gate_g': 255.0, 'fx_gate_b': 0.0,
+            'fx_gate_source': 'chroma', 'fx_gate_canvas_data': '',
+            'fx_gate_clip_path': '', 'fx_gate_clip_source': 'auto',
+            'fx_gate_clip_threshold': 0.5, 'fx_gate_clip_invert': False,
+            'fx_gate_clip_playback': 'loop', 'fx_gate_clip_speed': 1.0,
             'use_scene_detect': False, 'snap_to_beat': False, 'snap_tolerance': 0.05,
             'use_manual_bpm': False, 'manual_bpm': 120.0,
             'passthrough_mode': False,
@@ -1258,6 +1266,12 @@ class MainGUI(tk.Tk):
         body = self._acc_group(cf, 'CUT LOGIC', open=True)
         self._build_cut_logic(body)
 
+        # FX REGION - не группа эффектов, а рамка, ограничивающая ГДЕ они видны.
+        # Свёрнута по умолчанию: пользуются ей редко, а место вверху списка
+        # эффектов дорогое.
+        body = self._acc_group(cf, 'FX REGION', open=False)
+        self._build_fx_region(body)
+
         # Сгенерированные группы эффектов
         by_group = {}
         for spec in EFFECTS:
@@ -1421,7 +1435,7 @@ class MainGUI(tk.Tk):
         by_group = {}
         for spec in EFFECTS:
             by_group.setdefault(spec.group, []).append(spec)
-        chip_titles = ['CUT LOGIC']
+        chip_titles = ['CUT LOGIC', 'FX REGION']
         for group_name in GROUP_ORDER:
             if group_name in ACCORDION_HIDDEN_GROUPS:
                 continue
@@ -1852,6 +1866,178 @@ class MainGUI(tk.Tk):
             else:
                 if not btn.winfo_ismapped():
                     btn.pack(side='left', padx=4)
+
+    def _build_fx_region(self, body):
+        """Ограничивает, ГДЕ в кадре видны эффекты.
+
+        Не свойство отдельного фильтра, а рамка поверх всей обработки: чистый
+        кадр снимается до цепочки и возвращается за пределами области. Поэтому
+        настройка живёт над эффектами, а не внутри какого-то из них.
+
+        Границей служит переход к группам композитинга: фильтры и глитчи
+        ограничены областью, а оверлеи, видео-слой, рисунок и субтитры ложатся
+        поверх целиком - обрезать их по цвету в кадре незачем.
+
+        Названия и режимы совпадают с RT-версией намеренно: одна и та же
+        настройка в двух программах должна называться одинаково.
+        """
+        self._row_with_help(body, 'FX Region', bi(
+            'Limits where effects are visible. Everywhere = the whole frame, as before. '
+            'Foreground = only where the key colour is absent; Background = only where it is.',
+            'Ограничивает, где видны эффекты. Everywhere - весь кадр, как раньше. '
+            'Foreground - только там, где ключевого цвета нет; Background - только там, где он есть.'))
+        mode_w = self._combo(body, 'fx_gate_mode', ['off', 'inside', 'outside'], indent=True)
+
+        src_row = self._row_with_help(body, 'Mask From', bi(
+            'chroma = found by colour in the frame; canvas = mapped by hand on a grid and '
+            'stays put; clip = the silhouettes of a video or GIF, so the region moves.',
+            'chroma - область находится по цвету в кадре; canvas - размечается руками по '
+            'клеткам и стоит на месте; clip - силуэты видео или GIF, тогда область движется.'))
+        src_w = self._combo(body, 'fx_gate_source',
+                            ['chroma', 'canvas', 'clip'], indent=True)
+
+        map_wrap = tk.Frame(body, bg=self._parent_bg(body))
+        map_wrap.pack(fill='x', padx=24, pady=(0, 4))
+        ttk.Button(map_wrap, text='Open Region Map...', style='W95.TButton',
+                   command=self._open_gate_editor).pack(side='left')
+        self._gate_map_lbl = tk.Label(map_wrap, text='', bg=self._parent_bg(body),
+                                      fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
+        self._gate_map_lbl.pack(side='left', padx=(8, 0))
+        self._refresh_gate_map_label()
+
+        # ── клип как источник маски ─────────────────────────────────────
+        clip_row = self._row_with_help(body, 'Mask Clip', bi(
+            'Video or GIF whose silhouettes become the region. The region then moves with '
+            'the clip instead of standing still.',
+            'Видео или GIF, силуэты которого становятся областью. Тогда область движется '
+            'вместе с клипом, а не стоит на месте.'))
+        clip_pick = tk.Frame(body, bg=self._parent_bg(body))
+        clip_pick.pack(fill='x', padx=24, pady=(0, 2))
+        ttk.Button(clip_pick, text='Select Clip...', style='W95.TButton',
+                   command=self._pick_gate_clip).pack(side='left')
+        self._gate_clip_lbl = tk.Label(clip_pick, text='', bg=self._parent_bg(body),
+                                       fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
+        self._gate_clip_lbl.pack(side='left', padx=(8, 0))
+        self._refresh_gate_clip_label()
+
+        csrc_row = self._row_with_help(body, 'Silhouette From', bi(
+            'auto = alpha channel when the file has one, otherwise brightness. '
+            'chroma keys the clip itself - for silhouettes shot on green.',
+            'auto - альфа-канал, если он есть в файле, иначе яркость. '
+            'chroma выбивает ключ из самого клипа - для силуэтов, снятых на зелёнке.'))
+        csrc_w = self._combo(body, 'fx_gate_clip_source',
+                             ['auto', 'alpha', 'luma', 'chroma'], indent=True)
+        cthr_row = self._row_with_help(body, 'Silhouette Threshold', bi(
+            'Brightness cut-off for the luma silhouette.',
+            'Порог яркости для силуэта по свету.'))
+        cthr_w = self._slider(body, 'fx_gate_clip_threshold', 0.0, 1.0, indent=True)
+        cinv_wrap = tk.Frame(body, bg=self._parent_bg(body))
+        cinv_wrap.pack(fill='x', padx=24, pady=(0, 2))
+        ttk.Checkbutton(cinv_wrap, text='Invert silhouette',
+                        variable=self.vars['fx_gate_clip_invert'],
+                        style='W95.TCheckbutton').pack(anchor='w')
+        cpb_row = self._row_with_help(body, 'Mask Playback', bi(
+            'How the mask clip plays along the timeline.',
+            'Как маска-клип проигрывается вдоль таймлайна.'))
+        cpb_w = self._combo(body, 'fx_gate_clip_playback',
+                            ['loop', 'once', 'pingpong'], indent=True)
+        cspd_row = self._row_with_help(body, 'Mask Speed', bi(
+            '1.0 = the clip native speed.', '1.0 - родная скорость клипа.'))
+        cspd_w = self._slider(body, 'fx_gate_clip_speed', 0.25, 4.0, indent=True)
+        clip_widgets = [clip_row, clip_pick, csrc_row, csrc_w, cthr_row, cthr_w,
+                        cinv_wrap, cpb_row, cpb_w, cspd_row, cspd_w]
+
+        key_row = self._row_with_help(body, 'Gate Key', bi(
+            'How the region is found. dominant/secondary auto-pick the most common hue; '
+            'manual uses the RGB below. Independent from the overlay chroma key.',
+            'Как находится область. dominant/secondary берут самый частый оттенок '
+            'автоматически; manual - по RGB ниже. С хромакеем оверлеев не связано.'))
+        key_w = self._combo(body, 'fx_gate_key_mode',
+                            ['none', 'dominant', 'secondary', 'manual'], indent=True)
+
+        tol_row = self._row_with_help(body, 'Tolerance', bi(
+            'How wide the hue range counts as the key. Higher = bigger region.',
+            'Насколько широкий диапазон оттенка считается ключом. Больше - шире область.'))
+        tol_w = self._slider(body, 'fx_gate_tolerance', 5, 60, indent=True)
+        soft_row = self._row_with_help(body, 'Edge Softness', bi(
+            'Blur on the region border. Higher = softer transition.',
+            'Размытие границы области. Больше - мягче переход.'))
+        soft_w = self._slider(body, 'fx_gate_softness', 1, 21, indent=True)
+
+        rgb_rows = []
+        for lbl, key in (('Key R', 'fx_gate_r'), ('Key G', 'fx_gate_g'), ('Key B', 'fx_gate_b')):
+            r = self._row_with_help(body, lbl, bi('Manual key colour component.',
+                                                  'Компонента ручного ключевого цвета.'))
+            w = self._slider(body, key, 0, 255, indent=True)
+            rgb_rows.extend([r, w])
+
+        # Ключ и его настройки бессмысленны при выключенном гейте, а RGB - вне
+        # ручного режима. Гасим, чтобы было видно, что слайдеры спят.
+        gate_on = lambda: self.vars['fx_gate_mode'].get() != 'off'
+        by_chroma = lambda: gate_on() and self.vars['fx_gate_source'].get() == 'chroma'
+        watch = [self.vars['fx_gate_mode'], self.vars['fx_gate_source'],
+                 self.vars['fx_gate_key_mode']]
+        self._bind_dep([src_row, src_w], gate_on, [self.vars['fx_gate_mode']])
+        self._bind_dep([key_row, key_w, tol_row, tol_w], by_chroma, watch)
+        # Мягкость краёв работает для обоих источников - гасим только по гейту.
+        self._bind_dep([soft_row, soft_w], gate_on, [self.vars['fx_gate_mode']])
+        self._bind_dep([map_wrap],
+                       lambda: gate_on() and self.vars['fx_gate_source'].get() == 'canvas',
+                       watch)
+        self._bind_dep(clip_widgets,
+                       lambda: gate_on() and self.vars['fx_gate_source'].get() == 'clip',
+                       watch)
+        self._bind_dep(rgb_rows,
+                       lambda: (by_chroma()
+                                and self.vars['fx_gate_key_mode'].get() == 'manual'),
+                       watch)
+
+    def _refresh_gate_clip_label(self):
+        lbl = getattr(self, '_gate_clip_lbl', None)
+        if lbl is None:
+            return
+        path = self.vars['fx_gate_clip_path'].get()
+        lbl.configure(text=self._shorten_name(os.path.basename(path)) if path
+                      else 'no clip / клип не выбран')
+
+    def _pick_gate_clip(self):
+        from vpc.render.source import IMAGE_EXTS      # noqa: F401 - согласованность фильтров
+        p = filedialog.askopenfilename(
+            title='Select mask clip / Клип для маски',
+            filetypes=[('Video / GIF', '*.mp4 *.mov *.mkv *.avi *.webm *.gif *.webp'),
+                       ('All files', '*.*')])
+        if p:
+            self.vars['fx_gate_clip_path'].set(p)
+            self._refresh_gate_clip_label()
+
+    def _refresh_gate_map_label(self):
+        """Показывает, размечена область или ещё пуста."""
+        lbl = getattr(self, '_gate_map_lbl', None)
+        if lbl is None:
+            return
+        from vpc.gate_editor import decode_mask
+        m = decode_mask(self.vars['fx_gate_canvas_data'].get())
+        if m is None or not m.size or not m.any():
+            lbl.configure(text='not mapped / не размечена')
+        else:
+            filled = 100.0 * float((m > 127).sum()) / m.size
+            lbl.configure(text='%dx%d, %.0f%% covered' % (m.shape[1], m.shape[0], filled))
+
+    def _open_gate_editor(self):
+        """Открывает разметку области. Одно окно за раз, как у остальных редакторов."""
+        old = getattr(self, '_gate_win', None)
+        if old is not None and old.winfo_exists():
+            old.lift(); old.focus_set(); return
+        from vpc.gate_editor import GateRegionEditor
+
+        def _applied(data):
+            self.vars['fx_gate_canvas_data'].set(data)
+            self._refresh_gate_map_label()
+            self.log('FX region map updated')
+
+        self._gate_win = GateRegionEditor(
+            self, initial_data=self.vars['fx_gate_canvas_data'].get(),
+            on_apply=_applied, aspect=self._get_source_aspect_ratio())
 
     def _build_cut_logic(self, body):
         # Виджеты, теряющие смысл в режиме passthrough (нет случайного

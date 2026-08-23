@@ -362,8 +362,26 @@ def _paint_extras(cfg: dict) -> dict:
     from .effects.paint import decode_paint_canvas
     canvas_data = cfg.get('fx_paint_canvas_data', '')
     mask = decode_paint_canvas(canvas_data)
+
+    # Живая маска из видео/GIF. Если клип задан и читается, он заменяет
+    # нарисованный холст. Настройки СВОИ, независимые от такой же маски у
+    # FX Region - как хромакей оверлеев независим от хромакея гейта.
+    clip = None
+    clip_path = cfg.get('fx_paint_clip_path') or ''
+    if clip_path:
+        from .effects.clip_mask import ClipMask
+        cm = ClipMask(clip_path,
+                      source=cfg.get('fx_paint_clip_source', 'auto'),
+                      threshold=float(cfg.get('fx_paint_clip_threshold', 0.5)),
+                      invert=bool(cfg.get('fx_paint_clip_invert', False)),
+                      playback=cfg.get('fx_paint_clip_playback', 'loop'),
+                      speed=float(cfg.get('fx_paint_clip_speed', 1.0)))
+        if cm.ok():
+            clip = cm
+
     return dict(
         canvas_mask=mask,
+        clip_mask=clip,
         mode=cfg.get('fx_paint_mode', 'lag'),
         color_r=int(cfg.get('fx_paint_color_r', 0)),
         color_g=int(cfg.get('fx_paint_color_g', 255)),
@@ -1871,6 +1889,31 @@ EFFECTS: List[EffectSpec] = [
             ParamSpec('fx_paint_color_g', 'Color G', 255, 0, 255, kind='int', indent=True, tooltip=''),
             ParamSpec('fx_paint_color_b', 'Color B', 0, 0, 255, kind='int', indent=True, tooltip=''),
             ParamSpec('fx_paint_canvas_data', 'Canvas Data', '', kind='string', kwarg='canvas_data', indent=False),
+            ParamSpec('fx_paint_clip_path', 'Mask Clip (video/GIF)', '', kind='file',
+                      tooltip=bi(
+                          'Optional video or GIF whose silhouettes drive the mask, instead of '
+                          'the drawn canvas. Leave empty to use the canvas.',
+                          'Необязательное видео или GIF, силуэты которого задают маску вместо '
+                          'нарисованного холста. Пусто - используется холст.',
+                      )),
+            ParamSpec('fx_paint_clip_source', 'Mask From', 'auto', kind='choice',
+                      choices=['auto', 'alpha', 'luma', 'chroma'],
+                      tooltip=bi('Where the silhouette comes from in the clip.',
+                                 'Откуда в клипе берётся силуэт.')),
+            ParamSpec('fx_paint_clip_threshold', 'Mask Threshold', 0.5, 0.0, 1.0,
+                      tooltip=bi('Brightness cut-off for the luma silhouette.',
+                                 'Порог яркости для силуэта по свету.')),
+            ParamSpec('fx_paint_clip_invert', 'Invert Mask', False, kind='choice',
+                      choices=[False, True],
+                      tooltip=bi('Swap inside and outside of the silhouette.',
+                                 'Меняет местами внутри и снаружи силуэта.')),
+            ParamSpec('fx_paint_clip_playback', 'Mask Playback', 'loop', kind='choice',
+                      choices=['loop', 'once', 'pingpong'],
+                      tooltip=bi('How the mask clip plays along the timeline.',
+                                 'Как маска-клип проигрывается вдоль таймлайна.')),
+            ParamSpec('fx_paint_clip_speed', 'Mask Speed', 1.0, 0.25, 4.0,
+                      tooltip=bi('1.0 = the clip native speed.',
+                                 '1.0 - родная скорость клипа.')),
         ],
         extra_factory=_paint_extras,
         note='Open the editor window to draw paint strokes or load outline images.',
@@ -2334,6 +2377,9 @@ def build_chain(cfg: dict) -> List[BaseEffect]:
         # Берём spec.id, а не имя класса: id не меняется при рефакторинге и
         # уникален даже если один класс зарегистрирован дважды.
         fx._fx_id = spec.id
+        # Группа нужна движку: гейт эффектов срабатывает на границе
+        # между обработкой и композитингом (см. fx_gate.UNGATED_GROUPS).
+        fx._fx_group = spec.group
 
         # Эффект может сам объявить, куда и сколькими фазами встать в цепочку
         # (chain_phases). Знание о маршрутизации остаётся внутри эффекта, а не
@@ -2344,6 +2390,7 @@ def build_chain(cfg: dict) -> List[BaseEffect]:
                 # Фазы одного эффекта нумеруем, иначе обе получили бы один
                 # поток случайности и тянули бы одинаковые значения.
                 obj._fx_id = '%s#%d' % (spec.id, i)
+                obj._fx_group = spec.group
                 buckets.get(slot, buckets['normal']).append(obj)
         else:
             buckets['normal'].append(fx)

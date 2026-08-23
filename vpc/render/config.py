@@ -172,6 +172,63 @@ class RenderConfig:
             return 0.0
         return float(self.raw.get('novelty_amount', 0.0) or 0.0)
 
+    # ----- область применения эффектов -----
+    @property
+    def fx_gate_mode(self) -> str:
+        """'off' / 'inside' / 'outside'. 'off' = эффекты по всему кадру, как раньше."""
+        return str(self.raw.get('fx_gate_mode', 'off') or 'off')
+
+    @property
+    def fx_gate_source(self) -> str:
+        """'chroma' - область находится по цвету, 'canvas' - размечена руками."""
+        return str(self.raw.get('fx_gate_source', 'chroma') or 'chroma')
+
+    @property
+    def fx_gate_canvas_data(self) -> str:
+        return str(self.raw.get('fx_gate_canvas_data', '') or '')
+
+    @property
+    def fx_gate_clip_path(self) -> str:
+        return str(self.raw.get('fx_gate_clip_path', '') or '')
+
+    @property
+    def fx_gate_clip_source(self) -> str:
+        return str(self.raw.get('fx_gate_clip_source', 'auto') or 'auto')
+
+    @property
+    def fx_gate_clip_threshold(self) -> float:
+        return float(self.raw.get('fx_gate_clip_threshold', 0.5) or 0.5)
+
+    @property
+    def fx_gate_clip_invert(self) -> bool:
+        return bool(self.raw.get('fx_gate_clip_invert', False))
+
+    @property
+    def fx_gate_clip_playback(self) -> str:
+        return str(self.raw.get('fx_gate_clip_playback', 'loop') or 'loop')
+
+    @property
+    def fx_gate_clip_speed(self) -> float:
+        return float(self.raw.get('fx_gate_clip_speed', 1.0) or 1.0)
+
+    @property
+    def fx_gate_key_mode(self) -> str:
+        return str(self.raw.get('fx_gate_key_mode', 'none') or 'none')
+
+    @property
+    def fx_gate_tolerance(self) -> int:
+        return int(self.raw.get('fx_gate_tolerance', 30) or 30)
+
+    @property
+    def fx_gate_softness(self) -> int:
+        return int(self.raw.get('fx_gate_softness', 5) or 5)
+
+    @property
+    def fx_gate_rgb(self):
+        return (int(self.raw.get('fx_gate_r', 0) or 0),
+                int(self.raw.get('fx_gate_g', 255) or 255),
+                int(self.raw.get('fx_gate_b', 0) or 0))
+
     # ----- словарь монтажа -----
     # Все три при нуле означают «не трогать»: движок в этом случае даже не
     # обращается к генератору, иначе сдвинулся бы поток случайности и
