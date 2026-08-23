@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from vpc.analyzer import SegmentType
-from .base import BaseEffect, _ensure_uint8, _SCIPY_OK
+from .base import BaseEffect, _ensure_uint8, _SCIPY_OK, _parallel
 
 if _SCIPY_OK:
     from scipy.signal import butter, sosfilt, fftconvolve
@@ -24,17 +24,41 @@ def _spectral_centroid(bins: np.ndarray) -> float:
 
 
 def _match_histograms(src: np.ndarray, ref: np.ndarray) -> np.ndarray:
-    """Подгоняет гистограмму src под ref по каждому каналу через интерполяцию CDF."""
+    """Подгоняет гистограмму src под ref по каждому каналу через интерполяцию CDF.
+
+    Раньше уникальные значения и их частоты брались через
+    `np.unique(..., return_inverse=True)`, а это СОРТИРОВКА всего кадра - на
+    720p миллион элементов на канал, и так шесть раз за кадр. При том что
+    данные uint8 и различных значений там максимум 256.
+
+    `np.bincount` даёт те же частоты за один линейный проход без сортировки, а
+    готовое отображение применяется таблицей 256->256. CDF и `np.interp`
+    остались прежними, поэтому результат тот же - меняется только способ
+    добраться до частот.
+    """
     result = np.empty_like(src)
-    for c in range(3):
-        s = src[:, :, c].flatten()
-        r = ref[:, :, c].flatten()
-        s_vals, s_idx, s_cnt = np.unique(s, return_inverse=True, return_counts=True)
-        r_vals, r_cnt = np.unique(r, return_counts=True)
-        s_cdf = np.cumsum(s_cnt).astype(np.float64); s_cdf /= s_cdf[-1]
-        r_cdf = np.cumsum(r_cnt).astype(np.float64); r_cdf /= r_cdf[-1]
+
+    def _one(c):
+        s = np.ascontiguousarray(src[:, :, c])
+        r = ref[:, :, c]
+        s_hist = np.bincount(s.ravel(), minlength=256)
+        r_hist = np.bincount(r.ravel(), minlength=256)
+        s_vals = np.nonzero(s_hist)[0]
+        r_vals = np.nonzero(r_hist)[0]
+        if s_vals.size == 0 or r_vals.size == 0:
+            return s
+        s_cdf = np.cumsum(s_hist[s_vals]).astype(np.float64); s_cdf /= s_cdf[-1]
+        r_cdf = np.cumsum(r_hist[r_vals]).astype(np.float64); r_cdf /= r_cdf[-1]
         mapped = np.interp(s_cdf, r_cdf, r_vals.astype(np.float64))
-        result[:, :, c] = mapped[s_idx].reshape(src.shape[:2]).astype(np.uint8)
+        # Значения, которых в кадре нет, в таблице не важны - на них не
+        # попадёт ни один пиксель.
+        lut = np.zeros(256, dtype=np.uint8)
+        lut[s_vals] = mapped.astype(np.uint8)
+        return cv2.LUT(s, lut)
+
+    # Каналы считаются независимо, случайности здесь нет - можно параллельно.
+    for c, out in enumerate(_parallel(_one, [0, 1, 2])):
+        result[:, :, c] = out
     return result
 
 
@@ -65,14 +89,20 @@ class ResonantRowsEffect(BaseEffect):
         except Exception:
             return frame
         result = frame.astype(np.float32)
-        step = 2 if draft else 1
         scale = float(self.q) * 0.15 * intensity
-        for c in range(3):
-            for y in range(0, frame.shape[0], step):
-                ringing = sosfilt(sos, result[y, :, c])
-                result[y, :, c] += ringing * scale
-                if draft and y + 1 < frame.shape[0]:
-                    result[y + 1, :, c] = result[y, :, c]
+        # Та же болезнь, что была у SpatialReverb: sosfilt вызывался на каждую
+        # строку каждого канала - 2160 вызовов за кадр на 720p. У sosfilt есть
+        # axis, и вдоль него каждая строка фильтруется независимо со своими
+        # нулевыми начальными условиями - ровно как в прежнем цикле.
+        if draft:
+            sub = result[::2]
+            sub += sosfilt(sos, sub, axis=1) * scale
+            result[::2] = sub
+            pairs = result.shape[0] // 2
+            if pairs:
+                result[1:2 * pairs:2] = result[0:2 * pairs:2]
+        else:
+            result += sosfilt(sos, result, axis=1) * scale
         return _ensure_uint8(result)
 
 
@@ -145,23 +175,32 @@ class FFTPhaseCorruptEffect(BaseEffect):
         live = getattr(seg, 'live', None)
         ring_bins = (np.asarray(live.bins, np.float32)
                      if (self.react and live is not None) else None)
+        # |F| * exp(i*(angle(F) + n))  ТОЖДЕСТВЕННО РАВНО  F * exp(i*n):
+        # раз F = |F|*exp(i*angle(F)), домножение на exp(i*n) поворачивает фазу
+        # ровно так же. Прежняя запись гоняла по всему спектру три прохода
+        # тригонометрии (abs = sqrt, angle = arctan2, exp), из которых нужен
+        # только последний, и то по шуму, а не по спектру.
         result = np.zeros_like(frame)
-        if draft:
-            small = cv2.resize(frame, (frame.shape[1] // 2, frame.shape[0] // 2))
-            for c in range(3):
-                ch = small[:, :, c].astype(np.float32)
-                F = np.fft.rfft2(ch)
-                phase_noise = self._phase_noise(F.shape, noise_scale, ring_bins)
-                F2 = np.abs(F) * np.exp(1j * (np.angle(F) + phase_noise))
-                rec = np.clip(np.fft.irfft2(F2, s=ch.shape), 0, 255).astype(np.uint8)
-                result[:, :, c] = cv2.resize(rec, (frame.shape[1], frame.shape[0]))
-        else:
-            for c in range(3):
-                ch = frame[:, :, c].astype(np.float32)
-                F = np.fft.rfft2(ch)
-                phase_noise = self._phase_noise(F.shape, noise_scale, ring_bins)
-                F2 = np.abs(F) * np.exp(1j * (np.angle(F) + phase_noise))
-                result[:, :, c] = np.clip(np.fft.irfft2(F2, s=ch.shape), 0, 255).astype(np.uint8)
+        src = (cv2.resize(frame, (frame.shape[1] // 2, frame.shape[0] // 2))
+               if draft else frame)
+        # Шум для всех трёх каналов тянем ЗАРАНЕЕ и строго по порядку: внутри
+        # потоков порядок обращений к генератору недетерминирован, и картинка
+        # перестала бы воспроизводиться по сиду.
+        noise_shape = (src.shape[0], src.shape[1] // 2 + 1)
+        noises = [self._phase_noise(noise_shape, noise_scale, ring_bins)
+                  for _ in range(3)]
+
+        def one(c):
+            ch = src[:, :, c].astype(np.float32)
+            F = np.fft.rfft2(ch)
+            F *= np.exp(1j * noises[c])
+            return np.clip(np.fft.irfft2(F, s=ch.shape), 0, 255).astype(np.uint8)
+
+        # Каналы независимы - считаем их на разных ядрах.
+        recs = _parallel(one, [0, 1, 2])
+        for c, rec in enumerate(recs):
+            result[:, :, c] = (cv2.resize(rec, (frame.shape[1], frame.shape[0]))
+                               if draft else rec)
         return result
 
 
@@ -340,10 +379,25 @@ class SpatialReverbEffect(BaseEffect):
             pos = min(int(ir_len * k / (self.reflections + 1)), ir_len - 1)
             ir[pos] = float((1.0 - decay) ** k) * decay * 2.0
         result = frame.astype(np.float32)
-        step = 2 if draft else 1
-        for c in range(3):
-            for y in range(0, frame.shape[0], step):
-                result[y, :, c] += fftconvolve(result[y, :, c], ir, mode='same') * intensity
-                if draft and y + 1 < frame.shape[0]:
-                    result[y + 1, :, c] = result[y, :, c]
+        # Раньше здесь стоял цикл на Python, вызывавший fftconvolve ОТДЕЛЬНО
+        # на каждую строку каждого канала: на 720p это 2160 вызовов за кадр,
+        # где накладные расходы каждого кратно больше самой свёртки. У
+        # fftconvolve есть axes - все строки сворачиваются одним вызовом.
+        # Строки друг от друга не зависят (каждая читается и пишется сама по
+        # себе), поэтому результат тот же.
+        # Ядро кладём длиной на ОСЬ 1 - ту, вдоль которой сворачиваем.
+        # Оси 0 и 2 (строки и каналы) расширяются броадкастом.
+        kernel = ir[None, :, None]
+        if draft:
+            # Черновик считал только чётные строки и копировал каждую вниз -
+            # сохраняем это в точности, иначе превью перестанет совпадать с тем,
+            # что было раньше.
+            sub = result[::2]
+            sub += fftconvolve(sub, kernel, mode='same', axes=1) * intensity
+            result[::2] = sub
+            pairs = result.shape[0] // 2
+            if pairs:
+                result[1:2 * pairs:2] = result[0:2 * pairs:2]
+        else:
+            result += fftconvolve(result, kernel, mode='same', axes=1) * intensity
         return _ensure_uint8(result)

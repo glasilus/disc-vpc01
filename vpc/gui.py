@@ -484,6 +484,7 @@ class MainGUI(tk.Tk):
                  fg=C_WHITE, bg=C_TITLE_BAR,
                  font=('MS Sans Serif', 10, 'bold')).pack(side='left', padx=6, pady=3)
         self._build_source_files(sidebar)
+        self._build_seed_panel(sidebar)
         self._build_presets_panel(sidebar)
         tk.Frame(sidebar, bg=C_SILVER).pack(fill='both', expand=True)
         rf = tk.Frame(sidebar, bg=C_SILVER)
@@ -715,17 +716,97 @@ class MainGUI(tk.Tk):
                                        justify='left')
         self.lbl_audio_name.pack(fill='x', padx=24, pady=(0, 3))
 
+        # Строка собрана на grid, а не на pack: кнопка сброса появляется только
+        # когда материалы есть, а grid_remove()/grid() возвращает её ровно на то
+        # же место. На pack пришлось бы переупаковывать и саму кнопку загрузки -
+        # side='left' + expand=True забирает всё свободное место раньше, чем
+        # успевает встать правый виджет.
         vr = tk.Frame(fp, bg=C_SILVER); vr.pack(fill='x', padx=6, pady=(2, 0))
+        vr.grid_columnconfigure(1, weight=1)
         self._video_dot = tk.Label(vr, text='●', fg='#AAAAAA', bg=C_SILVER, font=('MS Sans Serif', 12))
-        self._video_dot.pack(side='left', padx=(0, 4))
+        self._video_dot.grid(row=0, column=0, padx=(0, 4))
         ttk.Button(vr, text='Load Source Video',
-                   command=self.sel_video, style='W95.TButton').pack(side='left', fill='x', expand=True)
+                   command=self.sel_video, style='W95.TButton'
+                   ).grid(row=0, column=1, sticky='ew')
+        self._video_clear_btn = ttk.Button(
+            vr, text='X', width=3, style='W95.TButton', command=self.clear_video)
+        self._video_clear_btn.grid(row=0, column=2, padx=(4, 0))
+        Tooltip(self._video_clear_btn,
+                'Remove all loaded sources\nУбрать все загруженные материалы')
+        self._video_clear_btn.grid_remove()   # покажется, когда что-то загрузят
         self.lbl_video_name = tk.Label(fp, text='— not loaded —',
                                        bg=C_SILVER, fg=C_DARK_GRAY,
                                        font=('Courier New', 9), anchor='w',
                                        wraplength=self.SIDEBAR_W - 30,
                                        justify='left')
         self.lbl_video_name.pack(fill='x', padx=24, pady=(0, 3))
+
+    def _build_seed_panel(self, parent):
+        """Сид рендера: «дубль», а не число.
+
+        Модель взаимодействия строится вокруг одного сценария: отрендерил ->
+        понравилось -> нажал Lock -> дальше правишь настройки, а монтаж стоит
+        на месте и правки видно в чистом виде. Поэтому поле ВСЕГДА показывает
+        сид последнего рендера, даже когда замок снят.
+
+        Снятый замок = прежнее поведение: каждый прогон новый. Так ничего не
+        меняется для того, кто про сиды знать не хочет.
+        """
+        sp = tk.LabelFrame(parent, text='Seed', bg=C_SILVER, fg=C_TEXT,
+                           bd=2, relief='groove', font=('MS Sans Serif', 10, 'bold'))
+        sp.pack(pady=4, padx=6, fill='x')
+
+        row = tk.Frame(sp, bg=C_SILVER); row.pack(fill='x', padx=6, pady=(4, 2))
+        row.grid_columnconfigure(0, weight=1)
+        self.var_seed_text = tk.StringVar(value='—')
+        ent = ttk.Entry(row, textvariable=self.var_seed_text,
+                        font=('Courier New', 10))
+        ent.grid(row=0, column=0, sticky='ew')
+        ttk.Button(row, text='Roll', width=5, style='W95.TButton',
+                   command=self._roll_seed).grid(row=0, column=1, padx=(4, 0))
+        Tooltip(ent, 'Seed of the last render. Edit to reproduce a take.\n'
+                     'Сид последнего рендера. Впишите свой, чтобы вернуть дубль.')
+
+        row2 = tk.Frame(sp, bg=C_SILVER); row2.pack(fill='x', padx=6, pady=(0, 4))
+        self.var_seed_lock = tk.BooleanVar(value=False)
+        cb = ttk.Checkbutton(row2, text='Lock', variable=self.var_seed_lock,
+                             style='W95.TCheckbutton')
+        cb.pack(side='left')
+        Tooltip(cb, 'Locked: every render reuses this seed, so you compare only your edits.\n'
+                    'Unlocked: every render is a new take (original behaviour).\n\n'
+                    'С замком каждый прогон берёт этот сид - видно только ваши правки.\n'
+                    'Без замка каждый прогон - новый дубль (как было раньше).')
+        ttk.Button(row2, text='Save', width=6, style='W95.TButton',
+                   command=self._save_seed_favourite).pack(side='right')
+        self.cmb_seed_fav = ttk.Combobox(row2, state='readonly', width=11,
+                                         values=[], font=('Courier New', 9))
+        self.cmb_seed_fav.pack(side='right', padx=(0, 4))
+        self.cmb_seed_fav.bind('<<ComboboxSelected>>', self._recall_seed_favourite)
+        Tooltip(self.cmb_seed_fav, 'Saved seeds / Сохранённые сиды')
+        self._seed_favourites: list = []
+
+    def _roll_seed(self):
+        from vpc.seed import new_master, fmt
+        self.var_seed_text.set(fmt(new_master()))
+        # Перекатывать имеет смысл только когда сид закреплён, иначе следующий
+        # рендер всё равно возьмёт свой. Ставим замок сами - так кнопка делает
+        # то, чего от неё ждут, без второго действия.
+        self.var_seed_lock.set(True)
+
+    def _save_seed_favourite(self):
+        s = self.var_seed_text.get().strip()
+        if not s or s == '—' or s in self._seed_favourites:
+            return
+        self._seed_favourites.insert(0, s)
+        del self._seed_favourites[12:]           # список - удобство, не архив
+        self.cmb_seed_fav.configure(values=self._seed_favourites)
+        self.log(f'Seed saved: {s}')
+
+    def _recall_seed_favourite(self, _evt=None):
+        s = self.cmb_seed_fav.get()
+        if s:
+            self.var_seed_text.set(s)
+            self.var_seed_lock.set(True)         # вернули дубль - значит держим его
 
     def _build_presets_panel(self, parent):
         pp = tk.LabelFrame(parent, text='Presets', bg=C_SILVER, fg=C_TEXT,
@@ -1251,9 +1332,9 @@ class MainGUI(tk.Tk):
         ent.pack(side='left', padx=(0, 2))
         self.var_fx_search.trace_add(
             'write', lambda *_: self._recompute_block_visibility())
-        # Esc очищает запрос (дублирует кнопку ✕) - привычный сброс.
+        # Esc очищает запрос (дублирует кнопку X) - привычный сброс.
         ent.bind('<Escape>', lambda e: self.var_fx_search.set(''))
-        clr = tk.Button(row1, text='✕', bg=C_SILVER, fg=C_TEXT,
+        clr = tk.Button(row1, text='X', bg=C_SILVER, fg=C_TEXT,
                         relief='raised', bd=1, padx=2, pady=0,
                         font=('MS Sans Serif', 8),
                         command=lambda: self.var_fx_search.set(''))
@@ -2664,8 +2745,17 @@ class MainGUI(tk.Tk):
     def _build_overlay_dir_picker(self, body):
         bf = tk.Frame(body, bg=C_WHITE)
         bf.pack(fill='x', padx=10, pady=(4, 8))
-        ttk.Button(bf, text='Select Overlay Folder...',
-                   command=self.sel_ov, style='W95.TButton').pack(fill='x')
+        row = tk.Frame(bf, bg=C_WHITE); row.pack(fill='x')
+        row.grid_columnconfigure(0, weight=1)
+        ttk.Button(row, text='Select Overlay Folder...',
+                   command=self.sel_ov, style='W95.TButton'
+                   ).grid(row=0, column=0, sticky='ew')
+        self._overlay_clear_btn = ttk.Button(
+            row, text='X', width=3, style='W95.TButton', command=self.clear_overlays)
+        self._overlay_clear_btn.grid(row=0, column=1, padx=(4, 0))
+        Tooltip(self._overlay_clear_btn,
+                'Clear overlay folder\nУбрать папку оверлеев')
+        self._overlay_clear_btn.grid_remove()
         self.lbl_overlay_dir = tk.Label(bf, text='No folder selected',
                                         bg=C_WHITE, fg=C_DARK_GRAY,
                                         font=('Courier New', 9))
@@ -4157,6 +4247,70 @@ class MainGUI(tk.Tk):
             Tooltip(self.lbl_audio_name, p)
             self._audio_dot.configure(fg=C_GREEN_DOT)
 
+    # ─── материалы: одна точка правды для подписей ───
+    def _refresh_video_label(self):
+        """Приводит подпись, тултип, индикатор и кнопку ✕ к self.video_paths.
+
+        Раньше эти строки дублировались в sel_video и в обработчике
+        drag-and-drop, и сброс стал бы третьей копией, которая рано или поздно
+        разъехалась бы с остальными. Теперь состояние одно, а отображение
+        всегда пересчитывается из него.
+        """
+        lbl = getattr(self, 'lbl_video_name', None)
+        if lbl is None:
+            return
+        n = len(self.video_paths)
+        if n:
+            lbl.configure(text=self._shorten_name(os.path.basename(self.video_paths[0]))
+                               if n == 1 else f'{n} files loaded')
+            Tooltip(lbl, self.video_paths[0] if n == 1 else '\n'.join(self.video_paths))
+            self._video_dot.configure(fg=C_GREEN_DOT)
+        else:
+            lbl.configure(text='— not loaded —')
+            Tooltip(lbl, '')            # пустой текст = подсказка не всплывает
+            self._video_dot.configure(fg='#AAAAAA')
+        btn = getattr(self, '_video_clear_btn', None)
+        if btn is not None:
+            if n:
+                btn.grid()
+            else:
+                btn.grid_remove()
+
+    def _refresh_overlay_label(self):
+        """То же самое для папки оверлеев."""
+        lbl = getattr(self, 'lbl_overlay_dir', None)
+        if lbl is None:
+            return
+        if self.overlay_dir:
+            lbl.configure(text=os.path.basename(self.overlay_dir))
+            Tooltip(lbl, self.overlay_dir)
+        else:
+            lbl.configure(text='No folder selected')
+            Tooltip(lbl, '')
+        btn = getattr(self, '_overlay_clear_btn', None)
+        if btn is not None:
+            if self.overlay_dir:
+                btn.grid()
+            else:
+                btn.grid_remove()
+
+    def clear_video(self):
+        """Убирает разом все загруженные видео и картинки."""
+        if not self.video_paths:
+            return
+        n = len(self.video_paths)
+        self.video_paths = []
+        self._refresh_video_label()
+        self.log(f'Sources cleared ({n} file(s) removed)')
+
+    def clear_overlays(self):
+        """Отвязывает папку оверлеев."""
+        if not self.overlay_dir:
+            return
+        self.overlay_dir = ''
+        self._refresh_overlay_label()
+        self.log('Overlay folder cleared')
+
     def sel_video(self):
         from vpc.render.source import IMAGE_EXTS
         _vid = '*.mp4 *.mov *.mkv *.avi *.wmv *.flv *.mpg *.mpeg'
@@ -4169,19 +4323,13 @@ class MainGUI(tk.Tk):
                        ('All files', '*.*')])
         if ps:
             self.video_paths = list(ps)
-            n = len(self.video_paths)
-            label_text = (self._shorten_name(os.path.basename(self.video_paths[0]))
-                          if n == 1 else f'{n} files loaded')
-            self.lbl_video_name.configure(text=label_text)
-            tip = self.video_paths[0] if n == 1 else '\n'.join(self.video_paths)
-            Tooltip(self.lbl_video_name, tip)
-            self._video_dot.configure(fg=C_GREEN_DOT)
+            self._refresh_video_label()
 
     def sel_ov(self):
         p = filedialog.askdirectory()
         if p:
             self.overlay_dir = p
-            self.lbl_overlay_dir.configure(text=os.path.basename(p))
+            self._refresh_overlay_label()
 
     # ─── drag-and-drop ───
     def _setup_dnd(self):
@@ -4253,13 +4401,7 @@ class MainGUI(tk.Tk):
                 if v not in merged:
                     merged.append(v)
             self.video_paths = merged
-            n = len(self.video_paths)
-            label_text = (self._shorten_name(os.path.basename(self.video_paths[0]))
-                          if n == 1 else f'{n} files loaded')
-            self.lbl_video_name.configure(text=label_text)
-            Tooltip(self.lbl_video_name,
-                    self.video_paths[0] if n == 1 else '\n'.join(self.video_paths))
-            self._video_dot.configure(fg=C_GREEN_DOT)
+            self._refresh_video_label()
 
         if new_audio:
             self.audio_path = new_audio
@@ -4270,7 +4412,7 @@ class MainGUI(tk.Tk):
 
         if new_folder:
             self.overlay_dir = new_folder
-            self.lbl_overlay_dir.configure(text=os.path.basename(new_folder))
+            self._refresh_overlay_label()
 
     # ─── конфиг + I/O пресетов ───
     def get_current_config(self):
@@ -4808,6 +4950,12 @@ class MainGUI(tk.Tk):
             if not is_preview and value is not None:
                 self.after(0, self.progress_var.set, value)
 
+        # Сид: передаём только когда стоит замок. Без замка движок возьмёт
+        # свежий - это прежнее поведение, каждый прогон новый дубль.
+        from vpc.seed import parse as _parse_seed, fmt as _fmt_seed
+        cfg['render_seed'] = (_parse_seed(self.var_seed_text.get())
+                              if self.var_seed_lock.get() else None)
+
         engine = BreakcoreEngine(cfg, progress_callback=on_progress)
         # Публикуем ссылку на движок ДО engine.run(), чтобы быстрый
         # клик по Cancel между стартом потока и входом в run() всё равно сработал.
@@ -4832,6 +4980,11 @@ class MainGUI(tk.Tk):
         except Exception as e:
             self.after(0, self.log, f'ERROR: {e}')
         finally:
+            # Показываем сид, которым рендер реально прошёл - даже без замка.
+            # Это и есть ключевой жест: отрендерил, понравилось, нажал Lock.
+            used = getattr(engine, 'last_seed', None)
+            if used is not None:
+                self.after(0, self.var_seed_text.set, _fmt_seed(used))
             self.engine = None
             for btn in (self.btn_draft, self.btn_preview, self.btn_export_excerpt, self.btn_run_full):
                 self.after(0, lambda b=btn: b.configure(state='normal'))

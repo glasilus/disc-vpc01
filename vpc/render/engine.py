@@ -50,6 +50,7 @@ except Exception:
 from ..mystery import MysterySection
 from ..registry import build_chain
 from ..effects.core import FlashEffect
+from ..seed import seed_streams, new_master, derive
 
 
 @dataclass
@@ -89,6 +90,11 @@ class _RenderCtx:
     # проверки триггеров в том же порядке, получая те же события.
     # None вне passthrough.
     event_rng_seed: Optional[int] = None
+    # Мастер-сид рендера. Из него выводятся все потоки случайности
+    # (см. vpc/seed.py). None = старое недетерминированное поведение.
+    seed: Optional[int] = None
+    # Сила порчи адресации сида ручкой dO THRESH (MYSTERY/DELTA_OMEGA), 0..1.
+    seed_corrupt: float = 0.0
     frames_emitted: int = 0
     # Поканальный аудиореактор для эффектов-визуализаторов. Сэмплируется в
     # `_apply_chain` и прикрепляется к seg.live на каждом кадре. None = нет аудио.
@@ -320,15 +326,80 @@ class BreakcoreEngine:
         abs_t = frame_t + getattr(self, '_window_t0', 0.0)
         for fx in ctx.effects:
             fx.frame_time = abs_t
+            fx_id = getattr(fx, '_fx_id', type(fx).__name__)
+            # Персональный поток случайности на (эффект, кадр). Благодаря этому
+            # правка одного эффекта не сдвигает случайные значения у остальных:
+            # каждый адресуется хешем, а не позицией в общей последовательности.
+            if ctx.seed is not None:
+                seed_streams(*self._seed_addr(ctx, 'fx', fx_id, ctx.frames_emitted))
             try:
                 frame = fx.apply(frame, seg, ctx.is_draft)
             except Exception as e:
                 self._log_fx_fail(fx, e)
+        # Mystery тоже тянет случайность, и вдобавок в конце своего apply
+        # сбрасывает оба генератора в системную энтропию. Сеем её так же,
+        # как эффекты: тогда её собственные решения воспроизводимы, а её
+        # сброс безвреден - следующий эффект следующего кадра всё равно
+        # пересеет генератор перед собой.
+        if ctx.seed is not None:
+            seed_streams(*self._seed_addr(ctx, 'mystery', 'mystery', ctx.frames_emitted))
         try:
             frame = ctx.mystery.apply(frame, seg, ctx.is_draft)
         except Exception as e:
             self._log_fx_fail(ctx.mystery, e)
         return frame
+
+    @staticmethod
+    def _seed_addr(ctx: '_RenderCtx', kind: str, who, frame: int) -> tuple:
+        """Адрес потока случайности, который может быть НАМЕРЕННО испорчен.
+
+        Ручка `dO THRESH` из MYSTERY (`DELTA_OMEGA`) ломает адресацию по
+        нарастающей. Это не баг и не то, что надо "починить" - это выразительное
+        средство: сид перестаёт вести себя как сид.
+
+            0        всё как обычно, каждый эффект в своём потоке
+            > 0      номер кадра квантуется: случайность ЗАЛИПАЕТ на несколько
+                     кадров подряд и дёргается скачками, а не плавно
+            > 0.33   адреса эффектов схлопываются в узкий диапазон: разные
+                     эффекты начинают делить один поток и тянуть ОДНИ И ТЕ ЖЕ
+                     числа - глитчи синхронизируются между собой, чего при
+                     нормальной работе не бывает никогда
+            > 0.66   дрейфует сам мастер-сид: дубль мутирует по ходу ролика,
+                     и один сид перестаёт означать один устойчивый результат
+
+        При 0 возвращается ровно то же, что и до появления ручки.
+        """
+        d = ctx.seed_corrupt
+        if d <= 0.0:
+            return (ctx.seed, kind, who, frame)
+
+        # 1) залипание во времени
+        hold = 1 + int(d * 11)                     # до 12 кадров подряд
+        frame = frame - (frame % hold)
+
+        # 2) схлопывание адресов эффектов
+        if d > 0.33 and kind == 'fx':
+            span = max(1, int(round((1.0 - (d - 0.33) / 0.67) * 6)))
+            who = 'collapsed:%d' % (derive(0, who) % span)
+
+        # 3) дрейф мастер-сида
+        master = ctx.seed
+        if d > 0.66:
+            drift = int((d - 0.66) / 0.34 * 64)
+            master = (master ^ ((frame // 24) * max(1, drift))) & 0xFFFFFFFF
+
+        return (master, kind, who, frame)
+
+    @staticmethod
+    def _seed_segment(ctx: '_RenderCtx', seg_index: int) -> None:
+        """Пересеять генераторы под решения уровня сегмента.
+
+        Сюда попадает всё, что выбирается один раз на сегмент: источник,
+        позиция в нём, статтер, флэш. Отдельный поток от эффектов - чтобы
+        правка эффекта не перекраивала монтаж, и наоборот.
+        """
+        if ctx.seed is not None:
+            seed_streams(*BreakcoreEngine._seed_addr(ctx, 'cut', 'cut', seg_index))
 
     # ----- упаковка для пайпа -----
     @staticmethod
@@ -813,6 +884,20 @@ class BreakcoreEngine:
         self._render_t0 = time.perf_counter()
         self._last_progress_t = 0.0
 
+        # Сид рендера. Если пользователь его не зафиксировал - берём свежий и
+        # обязательно печатаем: иначе понравившийся дубль будет не вернуть.
+        render_seed = self.config.render_seed
+        if render_seed is None:
+            render_seed = new_master()
+        from ..seed import fmt as _fmt_seed
+        self.log(f'Seed: {_fmt_seed(render_seed)}')
+        self.last_seed = render_seed
+        # dO THRESH ломает адресацию сида (см. _seed_addr) - предупреждаем,
+        # иначе "почему один сид даёт разное" выглядит как баг.
+        seed_corrupt = float(rc.mystery.get('DELTA_OMEGA', 0.0) or 0.0)
+        if seed_corrupt > 0:
+            self.log(f'  dO THRESH {seed_corrupt:.2f} - seed addressing corrupted')
+
         ctx = _RenderCtx(
             sink=sink, pool=pool, segments=segments,
             effects=effects, mystery=mystery, flash_fx=flash_fx,
@@ -825,6 +910,8 @@ class BreakcoreEngine:
             datamosh_total_frames=datamosh_total_frames,
             passthrough_dm_cap=passthrough_dm_cap,
             event_rng_seed=event_rng_seed,
+            seed=render_seed,
+            seed_corrupt=seed_corrupt,
             reactor=AudioReactor(audio_features, fps=fps),
         )
 
@@ -874,9 +961,12 @@ class BreakcoreEngine:
         sink = ctx.sink; pool = ctx.pool
         last_frame_bytes: Optional[bytes] = None
 
-        for seg in ctx.segments:
+        for seg_index, seg in enumerate(ctx.segments):
             if self.abort:
                 break
+            # Все решения ниже (выбор источника, позиция в нём, статтер, флэш)
+            # принимаются один раз на сегмент - сеем их одним потоком.
+            self._seed_segment(ctx, seg_index)
             seg_dur = min(seg.duration, ctx.target_duration - seg.t_start)
             if seg_dur <= 0:
                 break

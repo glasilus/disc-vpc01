@@ -136,6 +136,23 @@ class RenderConfig:
         """
         return self.raw.get('video_codec', 'H.264 (MP4)')
 
+    @property
+    def render_seed(self):
+        """Мастер-сид рендера, либо None если он не задан.
+
+        None означает старое поведение: случайность берётся из системного
+        времени, и результат не воспроизводится. Движок в этом случае
+        генерирует свежий сид сам и сообщает его в лог, чтобы понравившийся
+        дубль можно было вернуть.
+        """
+        v = self.raw.get('render_seed')
+        if v in (None, '', 0, '0'):
+            return None
+        try:
+            return int(v) & 0xFFFFFFFF
+        except (TypeError, ValueError):
+            return None
+
     # ----- параметры анализа аудио -----
     @property
     def chaos(self) -> float:

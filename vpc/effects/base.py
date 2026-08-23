@@ -2,13 +2,54 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import atexit
+import os
 import random
+from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 import cv2
 import numpy as np
 
 from vpc.analyzer import Segment, SegmentType
+
+
+# ── параллелизм внутри эффектов ─────────────────────────────────────────────
+# Рендер идёт в один поток, а ядер обычно четыре. Резать ролик на куски и
+# считать их одновременно нельзя: эффекты с историей кадров (feedback, ghost,
+# семейство datamosh) на стыках порвутся, а у true_datamosh глубина истории
+# вообще не ограничена - он намеренно сцепляет подряд идущие сегменты.
+#
+# Поэтому распараллеливаем ВНУТРИ эффекта - по каналам или по полосам строк.
+# numpy и OpenCV отпускают GIL на время счёта, так что обычные потоки дают
+# настоящий параллелизм. Результат при этом не меняется вообще: те же операции
+# над теми же данными, просто на разных ядрах.
+#
+# Важно: всё, что тянет случайность, обязано делать это ДО распараллеливания -
+# порядок обращений к генератору внутри потоков недетерминирован.
+_WORKERS = max(1, min(4, (os.cpu_count() or 1)))
+_POOL: ThreadPoolExecutor | None = None
+
+
+def _parallel(fn, items: list) -> list:
+    """Считает fn по элементам параллельно, сохраняя порядок результатов.
+
+    Пул создаётся один раз и переиспользуется: создание потоков на каждый
+    кадр съедало бы весь выигрыш.
+    """
+    global _POOL
+    if len(items) < 2 or _WORKERS < 2:
+        return [fn(x) for x in items]
+    if _POOL is None:
+        _POOL = ThreadPoolExecutor(max_workers=_WORKERS,
+                                   thread_name_prefix='vpc-fx')
+    return list(_POOL.map(fn, items))
+
+
+@atexit.register
+def _shutdown_pool():
+    if _POOL is not None:
+        _POOL.shutdown(wait=False)
 
 
 class BaseEffect(ABC):

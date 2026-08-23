@@ -25,7 +25,7 @@ from vpc.analyzer import SegmentType
 from .effects.base import BaseEffect
 from .effects import (
     core, glitch, degradation, complex_fx, signal, warp, overlay, formula,
-    mosh, vhs as vhs_fx, broken as broken_fx, virus as virus_fx,
+    mosh, vhs as vhs_fx, broken as broken_fx, virus as virus_fx, video_layer,
 )
 from .effects.paint import PaintCanvasEffect
 from .effects.subtitles import SubtitleEffect
@@ -205,6 +205,21 @@ def _dvd_extras(cfg: dict) -> dict:
     from .effects.virus import _load_logo
     rgb, alpha = _load_logo(cfg.get('fx_dvd_logo_path', '') or '')
     return dict(logo_rgb=rgb, logo_alpha=alpha)
+
+
+def _video_layer_extras(cfg: dict) -> dict:
+    """Собирает ручной хромакей для видео-слоя (остальное идёт через kwarg)."""
+    from .effects.overlay import ChromaKeyEffect
+    manual_ck = None
+    if cfg.get('fx_vlayer_ck_mode') == 'manual':
+        manual_ck = ChromaKeyEffect(
+            key_color=(int(cfg.get('fx_vlayer_ck_r', 0)),
+                       int(cfg.get('fx_vlayer_ck_g', 255)),
+                       int(cfg.get('fx_vlayer_ck_b', 0))),
+            tolerance=int(cfg.get('fx_vlayer_ck_tolerance', 30)),
+            edge_softness=int(cfg.get('fx_vlayer_ck_softness', 5)),
+        )
+    return dict(chroma_key=manual_ck)
 
 
 def _overlay_extras(cfg: dict) -> dict:
@@ -1626,6 +1641,133 @@ EFFECTS: List[EffectSpec] = [
         ),
     ),
 
+    # ── Видео-слой: второй пункт группы OVERLAYS ────────────────────────
+    # Позиция в этом списке = позиция в цепочке для режима 'clean': эффекты
+    # уже отработали по источнику, а paint/субтитры лягут поверх слоя.
+    # Режимы 'both' и 'layer_only' сами переносят себя в 'pre'/'post'
+    # через chain_phases() - см. vpc/effects/video_layer.py.
+    EffectSpec(
+        id='video_layer', label='Video Layer', group='OVERLAYS',
+        cls=video_layer.VideoLayerEffect,
+        enable_key='fx_vlayer', enabled_default=False,
+        chance_key=None,                  # слой всегда на экране, не по вероятности
+        chance_scaled_by_chaos=False,
+        supports_always=False,            # always-on бессмысленно: он и так всегда
+        params=[
+            ParamSpec('fx_vlayer_path', 'Select Clip…', '', kind='file',
+                      kwarg='clip_path', indent=False,
+                      tooltip=bi(
+                          'Video or animated GIF played on top of the source. Alpha is read '
+                          'from GIF/WebP; for video use the chroma key below.',
+                          'Видео или анимированный GIF, играющий поверх источника. Альфа '
+                          'читается у GIF/WebP; для видео используйте хромакей ниже.',
+                      )),
+            ParamSpec('fx_vlayer_routing', 'Layer FX Routing', 'clean', kind='choice',
+                      choices=['clean', 'both', 'layer_only'],
+                      kwarg='routing', indent=False,
+                      tooltip=bi(
+                          'clean = effects hit only the source, the layer stays untouched; '
+                          'both = layer is composited first, so effects mangle both; '
+                          'layer_only = source stays clean, effects hit only the layer.',
+                          'clean - эффекты только по источнику, слой остаётся нетронутым; '
+                          'both - слой вклеивается до эффектов, и корёжится вместе с фоном; '
+                          'layer_only - источник чистый, эффекты только по слою.',
+                      )),
+            ParamSpec('fx_vlayer_fit', 'Fit', 'fill', kind='choice',
+                      choices=['fill', 'scaled'], kwarg='fit', indent=False,
+                      tooltip=bi(
+                          'fill covers the whole frame (aspect kept, overflow cropped); '
+                          'scaled places it like a regular overlay.',
+                          'fill - на весь кадр (пропорции сохраняются, лишнее обрезается); '
+                          'scaled - плашкой, как обычный оверлей.',
+                      )),
+            ParamSpec('fx_vlayer_transparency', 'Transparency', 'auto', kind='choice',
+                      choices=['auto', 'alpha', 'chroma', 'none'],
+                      kwarg='transparency', indent=False,
+                      tooltip=bi(
+                          'auto uses the alpha channel when the file has one, otherwise the '
+                          'chroma key. none makes the layer fully opaque.',
+                          'auto берёт альфу, если она есть в файле, иначе хромакей. '
+                          'none делает слой полностью непрозрачным.',
+                      )),
+            ParamSpec('fx_vlayer_opacity', 'Opacity', 1.0, 0.0, 1.0,
+                      kwarg='opacity', indent=False,
+                      tooltip=bi('Overall layer opacity.',
+                                 'Общая непрозрачность слоя.')),
+            ParamSpec('fx_vlayer_blend', 'Blend Mode', 'normal', kind='choice',
+                      choices=['normal', 'screen', 'multiply'],
+                      kwarg='blend_mode', indent=False,
+                      tooltip=bi('screen brightens; multiply darkens; normal replaces.',
+                                 'screen - высветляет; multiply - затемняет; normal - заменяет.')),
+            ParamSpec('fx_vlayer_playback', 'Playback', 'loop', kind='choice',
+                      choices=['loop', 'once', 'pingpong'],
+                      kwarg='playback', indent=False,
+                      tooltip=bi(
+                          'loop restarts endlessly; once plays through and disappears; '
+                          'pingpong plays forward then backward.',
+                          'loop - бесконечно с начала; once - проигрывается один раз и '
+                          'пропадает; pingpong - вперёд, затем назад.',
+                      )),
+            ParamSpec('fx_vlayer_speed', 'Speed', 1.0, 0.25, 4.0,
+                      kwarg='speed', indent=False,
+                      tooltip=bi(
+                          '1.0 = native clip speed (one second of clip per second of output), '
+                          'regardless of any fps mismatch. 2.0 = twice as fast, 0.5 = half.',
+                          '1.0 - родная скорость клипа (секунда клипа на секунду вывода) '
+                          'независимо от расхождения fps. 2.0 - вдвое быстрее, 0.5 - вдвое медленнее.',
+                      )),
+            ParamSpec('fx_vlayer_offset', 'Start Offset (sec)', 0.0, 0.0, 60.0,
+                      kwarg='start_offset', indent=False,
+                      tooltip=bi('Seconds to skip at the start of the clip.',
+                                 'Сколько секунд пропустить в начале клипа.')),
+            ParamSpec('fx_vlayer_scale', 'Scale', 0.5, 0.05, 1.0,
+                      kwarg='scale',
+                      tooltip=bi('Layer height as a fraction of the frame (Fit = scaled only).',
+                                 'Высота слоя как доля кадра (только при Fit = scaled).')),
+            ParamSpec('fx_vlayer_position', 'Position', 'center', kind='choice',
+                      choices=['center', 'random', 'random_corner'], kwarg='position',
+                      tooltip=bi('Where to place the layer (Fit = scaled only).',
+                                 'Куда ставить слой (только при Fit = scaled).')),
+            ParamSpec('fx_vlayer_ck_mode', 'Chroma Key Mode', 'none', kind='choice',
+                      choices=['none', 'dominant', 'secondary', 'manual'],
+                      kwarg='chroma_mode', indent=False,
+                      tooltip=bi(
+                          'dominant = auto-key the most common hue; secondary = the second '
+                          'most common; manual = use the RGB below.',
+                          'dominant - авто-ключ по самому частому оттенку; secondary - по '
+                          'второму по частоте; manual - по RGB ниже.',
+                      )),
+            ParamSpec('fx_vlayer_ck_tolerance', 'CK Tolerance', 30, 5, 60, kind='int',
+                      kwarg='chroma_tolerance',
+                      tooltip=bi('How wide the keyed hue range is.',
+                                 'Ширина вырезаемого диапазона по оттенку.')),
+            ParamSpec('fx_vlayer_ck_softness', 'CK Edge Softness', 5, 1, 21, kind='int',
+                      kwarg='chroma_softness',
+                      tooltip=bi('Gaussian blur applied to the key mask.',
+                                 'Гауссово размытие маски ключа.')),
+            ParamSpec('fx_vlayer_ck_r', 'Manual Key R', 0, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour red component.',
+                                 'Красная компонента ручного ключевого цвета.')),
+            ParamSpec('fx_vlayer_ck_g', 'Manual Key G', 255, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour green component.',
+                                 'Зелёная компонента ручного ключевого цвета.')),
+            ParamSpec('fx_vlayer_ck_b', 'Manual Key B', 0, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour blue component.',
+                                 'Синяя компонента ручного ключевого цвета.')),
+        ],
+        extra_factory=_video_layer_extras,
+        note='Plays a video or GIF on top of the source.',
+        tooltip=bi(
+            'Plays a clip over the video as a real moving layer (unlike Overlays, which show '
+            'one still per segment). Transparency comes from the alpha channel or the chroma '
+            'key. Layer FX Routing decides whether effects hit the layer, the source, or both.',
+            'Проигрывает клип поверх видео настоящим движущимся слоем (в отличие от Overlays, '
+            'который показывает по одному стоп-кадру на сегмент). Прозрачность - из альфа-канала '
+            'или по хромакею. Layer FX Routing решает, по чему бьют эффекты: по слою, по '
+            'источнику или по обоим.',
+        ),
+    ),
+
     # ── True Datamosh: между OVERLAYS и PAINT - мошит оверлеи (они уже
     #    в кадре), но не трогает paint/dvd, которые рисуются поверх ──
     EffectSpec(
@@ -2118,7 +2260,11 @@ def build_chain(cfg: dict) -> List[BaseEffect]:
         На остальные эффекты цепочки этот override не влияет.
     """
     chaos = float(cfg.get('chaos_level', 0.5))
-    chain: List[BaseEffect] = []
+    # Три ведра вместо одного списка. Почти все эффекты живут в 'normal' и
+    # идут в порядке объявления, как раньше. 'pre'/'post' нужны эффектам,
+    # которым важна позиция ОТНОСИТЕЛЬНО всей цепочки, а не соседей по группе:
+    # например видео-слой решает ими, бьют ли эффекты по верхнему слою.
+    buckets: dict = {'pre': [], 'normal': [], 'post': []}
 
     for spec in EFFECTS:
         if spec.cls is None or spec.chain_kind != 'normal':
@@ -2169,9 +2315,26 @@ def build_chain(cfg: dict) -> List[BaseEffect]:
         _react_val = cfg.get(spec.enable_key + '_react', 'off')
         fx.react = (_react_val is True) or (str(_react_val).lower() == 'on')
 
-        chain.append(fx)
+        # Стабильный «адрес» эффекта для детерминированной случайности:
+        # из него выводится персональный поток на каждом кадре (см. vpc/seed.py).
+        # Берём spec.id, а не имя класса: id не меняется при рефакторинге и
+        # уникален даже если один класс зарегистрирован дважды.
+        fx._fx_id = spec.id
 
-    return chain
+        # Эффект может сам объявить, куда и сколькими фазами встать в цепочку
+        # (chain_phases). Знание о маршрутизации остаётся внутри эффекта, а не
+        # растекается сюда частными случаями. Без метода - обычное поведение.
+        phases = getattr(fx, 'chain_phases', None)
+        if callable(phases):
+            for i, (slot, obj) in enumerate(phases()):
+                # Фазы одного эффекта нумеруем, иначе обе получили бы один
+                # поток случайности и тянули бы одинаковые значения.
+                obj._fx_id = '%s#%d' % (spec.id, i)
+                buckets.get(slot, buckets['normal']).append(obj)
+        else:
+            buckets['normal'].append(fx)
+
+    return buckets['pre'] + buckets['normal'] + buckets['post']
 
 
 def default_cfg() -> dict:

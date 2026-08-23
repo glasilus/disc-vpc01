@@ -314,34 +314,38 @@ class ASCIIEffect(BaseEffect):
         draw = ImageDraw.Draw(canvas)
         font = self._get_pil_font(cell_h)
 
+        # Средние по всем ячейкам считаем разом, а не вызовом .mean() на каждую:
+        # на 720p ячеек около 18 тысяч, и накладные расходы numpy на таком
+        # мелком срезе кратно больше самой арифметики.
+        # rows = h // cell_h и cols = w // cell_w, поэтому все ячейки целые -
+        # прежнее обрезание min(y0+cell_h, h) никогда не срабатывало, и reshape
+        # покрывает ровно те же области. Суммы uint8 по 50-100 элементам
+        # представимы в float64 точно, так что средние совпадают до бита.
+        gh, gw = rows * cell_h, cols * cell_w
+        cell_mean = (gray[:gh, :gw]
+                     .reshape(rows, cell_h, cols, cell_w)
+                     .mean(axis=(1, 3)))
+        idx_map = np.minimum((cell_mean.astype(np.int32) / 256 * n).astype(np.int32), n - 1)
+        need_rgb = self.color_mode in ('original', 'inverted')
+        if need_rgb:
+            rgb_mean = (frame[:gh, :gw]
+                        .reshape(rows, cell_h, cols, cell_w, 3)
+                        .mean(axis=(1, 3)))
+
         for r in range(rows):
             for c in range(cols):
-                y0 = r * cell_h
-                x0 = c * cell_w
-                y1 = min(y0 + cell_h, h)
-                x1 = min(x0 + cell_w, w)
-                brightness = int(gray[y0:y1, x0:x1].mean())
-                char_idx = min(int(brightness / 256 * n), n - 1)
-                ch = charset[char_idx]
+                ch = charset[int(idx_map[r, c])]
                 if ch == ' ':
                     continue
-                if self.color_mode == 'original':
-                    cell_rgb = frame[y0:y1, x0:x1]
-                    color = (
-                        int(cell_rgb[:, :, 0].mean()),
-                        int(cell_rgb[:, :, 1].mean()),
-                        int(cell_rgb[:, :, 2].mean()),
-                    )
-                elif self.color_mode == 'inverted':
-                    cell_rgb = frame[y0:y1, x0:x1]
-                    color = (
-                        255 - int(cell_rgb[:, :, 0].mean()),
-                        255 - int(cell_rgb[:, :, 1].mean()),
-                        255 - int(cell_rgb[:, :, 2].mean()),
-                    )
+                if need_rgb:
+                    m = rgb_mean[r, c]
+                    if self.color_mode == 'original':
+                        color = (int(m[0]), int(m[1]), int(m[2]))
+                    else:
+                        color = (255 - int(m[0]), 255 - int(m[1]), 255 - int(m[2]))
                 else:
                     color = self.fg_color
-                draw.text((x0, y0), ch, fill=color, font=font)
+                draw.text((c * cell_w, r * cell_h), ch, fill=color, font=font)
 
         out = np.array(canvas)
         if self.blend > 0:

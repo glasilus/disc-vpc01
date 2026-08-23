@@ -139,7 +139,7 @@ def load_overlay_frames(folder: str, *, max_video_samples: int = 48,
     приведением к массиву - вызывающий код менять не пришлось.
     """
     from PIL import Image as PILImage
-    img_exts = {'.png', '.jpg', '.jpeg', '.bmp', '.webp'}
+    img_exts = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif'}
     vid_exts = {'.mp4', '.avi', '.mov', '.mkv', '.flv', '.wmv', '.mpg', '.mpeg'}
     frames: list = []
     try:
@@ -151,8 +151,15 @@ def load_overlay_frames(folder: str, *, max_video_samples: int = 48,
         path = os.path.join(folder, name)
         if ext in img_exts:
             try:
-                img = PILImage.open(path).convert('RGB')
-                frames.append(np.array(img))
+                im = PILImage.open(path)
+                # Раньше здесь стоял безусловный convert('RGB'), и альфа-канал
+                # молча терялся ещё на загрузке - прозрачные PNG композились
+                # как непрозрачные прямоугольники. Держим RGBA, когда
+                # прозрачность есть, и RGB когда её нет (лишний канал на
+                # каждый оверлей - это память на ровном месте).
+                has_alpha = (im.mode in ('RGBA', 'LA', 'PA')
+                             or 'transparency' in im.info)
+                frames.append(np.array(im.convert('RGBA' if has_alpha else 'RGB')))
             except Exception:
                 pass
         elif ext in vid_exts:
@@ -274,11 +281,25 @@ class OverlayEffect(BaseEffect):
         ov_arr = np.asarray(ov_src)
         interp = cv2.INTER_AREA if draft else cv2.INTER_LINEAR
         ov = cv2.resize(ov_arr, (tw, th), interpolation=interp)
-        intensity = self.scaled_intensity(seg)
-        alpha = min(1.0, self.opacity * (0.4 + intensity * 0.6))
+
+        # Opacity означает ровно то, что написано на слайдере.
+        # Раньше тут стояло  opacity * (0.4 + intensity * 0.6): при Opacity=1.0
+        # в тихом месте оверлей всё равно выходил ~40%-прозрачным, и режим
+        # normal читался как непрошеное полупрозрачное наложение вместо
+        # "положить сверху". Реактивность к звуку никуда не делась - она
+        # управляет РАЗМЕРОМ оверлея (cur_scale выше), и дублировать её в
+        # непрозрачности, молча съедая настройку пользователя, незачем.
+        alpha = float(np.clip(self.opacity, 0.0, 1.0))
+
         result = frame.copy()
         roi = result[y0:y0 + th, x0:x0 + tw].astype(np.float32)
         ov_f = ov[:, :, :3].astype(np.float32)
+
+        # Прозрачность самого изображения: альфа файла, если она есть.
+        if ov.ndim == 3 and ov.shape[2] == 4:
+            content = ov[:, :, 3].astype(np.float32) / 255.0
+        else:
+            content = np.ones((th, tw), np.float32)
 
         ck = None
         if self.chroma_mode == 'dominant':
@@ -298,15 +319,18 @@ class OverlayEffect(BaseEffect):
         elif self.chroma_mode == 'manual' and self.chroma_key is not None:
             ck = self.chroma_key
 
+        # Хромакей домножает прозрачность содержимого, а не заменяет её:
+        # у PNG с альфой И зелёным фоном должны сработать оба.
         if ck is not None:
             mask_src = ck.get_mask(ov_arr)
             mask = cv2.resize(mask_src, (tw, th), interpolation=interp)
-            per_pixel_alpha = (mask.astype(np.float32) / 255.0) * alpha
-            ppa = per_pixel_alpha[:, :, np.newaxis]
-            blended = self._blend(roi, ov_f, 1.0)
-            blended_roi = _ensure_uint8(roi * (1.0 - ppa) + blended * ppa)
-        else:
-            blended_roi = _ensure_uint8(self._blend(roi, ov_f, alpha))
+            content = content * (mask.astype(np.float32) / 255.0)
 
-        result[y0:y0 + th, x0:x0 + tw] = blended_roi
+        # Единый путь для всех случаев: сначала чистый результат режима
+        # наложения, затем линейная смесь по попиксельной альфе. Раньше ветка
+        # без хромакея шла мимо попиксельной альфы, поэтому прозрачность
+        # изображения не учитывалась вообще.
+        ppa = (content * alpha)[:, :, np.newaxis]
+        blended = self._blend(roi, ov_f, 1.0)
+        result[y0:y0 + th, x0:x0 + tw] = _ensure_uint8(roi * (1.0 - ppa) + blended * ppa)
         return result

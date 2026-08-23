@@ -18,7 +18,7 @@ import numpy as np
 from opensimplex import noise3array
 
 from vpc.analyzer import SegmentType
-from .base import BaseEffect, _ensure_uint8
+from .base import BaseEffect, _ensure_uint8, _parallel
 
 
 _GRID_CACHE: dict = {}
@@ -213,19 +213,41 @@ class FractalNoiseWarpEffect(_Warpable):
         # Два независимых z-канала, чтобы dx и dy не двигались синхронно.
         z_x = np.asarray([t * 0.05], dtype=np.float64)
         z_y = np.asarray([t * 0.05 + 17.3], dtype=np.float64)
+        # scale упирается в нижнюю границу 2, а freq - в верхнюю 4.0, поэтому
+        # на полном разрешении последние октавы получают ОДИНАКОВЫЕ сетку и
+        # координаты и считают ровно тот же шум заново. Генерация шума - самая
+        # дорогая часть эффекта (около половины его времени), так что повтор
+        # переиспользуем. Складываем по-прежнему двумя отдельными добавлениями
+        # с прежними амплитудами - значит и результат прежний, до бита.
+        # Сначала собираем список НЕПОВТОРЯЮЩИХСЯ сеток и порядок октав.
+        plan, keys, sc = [], [], scale
         for _ in range(octaves):
-            nh = max(2, h // scale)
-            nw = max(2, w // scale)
-            freq = 4.0 / max(1, scale // 4)
+            nh = max(2, h // sc)
+            nw = max(2, w // sc)
+            freq = 4.0 / max(1, sc // 4)
+            key = (nh, nw, freq)
+            if key not in keys:
+                keys.append(key)
+            plan.append(keys.index(key))
+            sc = max(2, sc // 2)
+
+        def _octave(key):
+            nh, nw, freq = key
             xi = np.linspace(0.0, freq, nw, dtype=np.float64)
             yi = np.linspace(0.0, freq, nh, dtype=np.float64)
             nx = np.asarray(noise3array(xi, yi, z_x), dtype=np.float32)[0]
             ny = np.asarray(noise3array(xi, yi, z_y), dtype=np.float32)[0]
-            nx_up = cv2.resize(nx, (w, h), interpolation=cv2.INTER_LINEAR)
-            ny_up = cv2.resize(ny, (w, h), interpolation=cv2.INTER_LINEAR)
+            return (cv2.resize(nx, (w, h), interpolation=cv2.INTER_LINEAR),
+                    cv2.resize(ny, (w, h), interpolation=cv2.INTER_LINEAR))
+
+        # Шум октав друг от друга не зависит - считаем их на разных ядрах.
+        # Накопление ниже идёт в прежнем порядке и с прежними амплитудами,
+        # поэтому сумма получается та же.
+        fields = _parallel(_octave, keys)
+        for oi in plan:
+            nx_up, ny_up = fields[oi]
             dx += nx_up * amp
             dy += ny_up * amp
-            scale = max(2, scale // 2)
             amp *= 0.55
         return dx, dy
 

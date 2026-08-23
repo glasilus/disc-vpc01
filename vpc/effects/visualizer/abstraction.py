@@ -13,14 +13,51 @@ class PlasmaFieldEffect(VisualizerEffect):
     def __init__(self, scale=0.04, **kw):
         super().__init__(**kw)
         self.scale = float(scale)
+        self._grid_key = None
+        self._grid = None
+
+    def _phase_grids(self, h, w, s):
+        """Постоянные слагаемые под синусами, посчитанные один раз на размер.
+
+        Сетка координат, радиус от центра и умножение на scale от кадра к
+        кадру не меняются - меняется только время t, которое просто
+        прибавляется. Раньше всё это пересоздавалось каждый кадр: два
+        полнокадровых массива от mgrid, квадраты, sqrt и четыре умножения.
+        Кэш убирает их полностью, а сами синусы и порядок сложения прежние,
+        поэтому результат тот же.
+        """
+        key = (h, w, s)
+        if self._grid_key == key:
+            return self._grid
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        self._grid = (
+            xx * s,
+            yy * s,
+            (xx + yy) * s * 0.5,
+            np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2) * s,
+        )
+        self._grid_key = key
+        return self._grid
 
     def _render(self, h, w, sample):
-        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
         t = sample.t * (1.0 + sample.mid * 3.0)
         s = self.scale
-        v = (np.sin(xx * s + t) + np.sin(yy * s + t * 1.3)
-             + np.sin((xx + yy) * s * 0.5 + t * 0.7)
-             + np.sin(np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2) * s + t))
+        a1, a2, a3, a4 = self._phase_grids(h, w, s)
+        # Четыре синуса по всему кадру - самая дорогая часть. Операция
+        # попиксельная, поэтому кадр можно резать на горизонтальные полосы и
+        # считать их на разных ядрах: соседние строки друг на друга не влияют.
+        from ..base import _parallel, _WORKERS
+
+        def _band(sl):
+            return (np.sin(a1[sl] + t) + np.sin(a2[sl] + t * 1.3)
+                    + np.sin(a3[sl] + t * 0.7) + np.sin(a4[sl] + t))
+
+        if _WORKERS > 1 and h >= 4 * _WORKERS:
+            edges = [h * i // _WORKERS for i in range(_WORKERS + 1)]
+            slices = [slice(edges[i], edges[i + 1]) for i in range(_WORKERS)]
+            v = np.concatenate(_parallel(_band, slices), axis=0)
+        else:
+            v = _band(slice(None))
         v = (v + 4) / 8.0
         hue = ((v * 180 + sample.bass * 90) % 180).astype(np.uint8)
         sat = np.full((h, w), 255, np.uint8)

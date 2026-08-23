@@ -41,6 +41,7 @@ from .formula import FormulaEffect
 from .paint import PaintCanvasEffect
 
 from .overlay import OverlayEffect, ChromaKeyEffect, load_overlay_frames
+from .video_layer import VideoLayerEffect
 
 __all__ = [
     'BaseEffect', '_ensure_uint8', '_reseg',
@@ -59,4 +60,5 @@ __all__ = [
     'DerivWarpEffect', 'VortexWarpEffect', 'FractalNoiseWarpEffect', 'SelfDisplaceEffect',
     'FormulaEffect', 'PaintCanvasEffect',
     'OverlayEffect', 'ChromaKeyEffect', 'load_overlay_frames',
+    'VideoLayerEffect',
 ]
