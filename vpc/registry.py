@@ -442,6 +442,20 @@ EFFECTS: List[EffectSpec] = [
         cls=None, chain_kind='special',
         enable_key='fx_stutter', enabled_default=True,
         chance_key=None,
+        params=[
+            # Реализуется движком (chain_kind='special'), поэтому kwarg не нужен:
+            # значение читается напрямую из cfg в цикле сегментов.
+            ParamSpec('fx_stutter_pattern', 'Repeat Pattern', 'even', kind='choice',
+                      choices=['even', 'dotted', 'accel', 'decel', 'triplet'],
+                      tooltip=bi(
+                          'How the 2/4/8 repeats are laid out in time. even = the original '
+                          'flat comb; dotted, accel, decel and triplet spread the SAME '
+                          'repeats musically instead of evenly.',
+                          'Как повторы 2/4/8 раскладываются во времени. even - прежняя ровная '
+                          'гребёнка; dotted, accel, decel и triplet раскладывают ТЕ ЖЕ повторы '
+                          'музыкально, а не равномерно.',
+                      )),
+        ],
         note='IMPACT segments - repeats short hits 2/4/8× for drillcore stutter.',
         tooltip=bi(
             'The picture judders in place - a short slice freezes and machine-guns 2/4/8 '

@@ -127,7 +127,7 @@ def main() -> int:
     print()
     if failed:
         print(f'{len(failed)} encoder(s) failed. They will be hidden in the '
-              f'GUI dropdown? No — the GUI lists everything ffmpeg advertises. '
+              f'GUI dropdown? No - the GUI lists everything ffmpeg advertises. '
               f'Avoid the failing ones in renders, or stick to H.264 (MP4) '
               f'which is always safe.')
     else:

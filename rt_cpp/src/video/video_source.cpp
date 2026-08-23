@@ -17,7 +17,7 @@ extern "C" {
 #include <libavutil/log.h>
 }
 
-// Callback для stbi_write_jpg_to_func — пишет JPEG в std::vector<uint8_t>.
+// Callback для stbi_write_jpg_to_func - пишет JPEG в std::vector<uint8_t>.
 static void jpeg_write_vec(void* ctx, void* data, int size) {
     auto* v = static_cast<std::vector<uint8_t>*>(ctx);
     auto* p = static_cast<const uint8_t*>(data);

@@ -355,8 +355,7 @@ class MainGUI(tk.Tk):
             'arc_enabled': False, 'arc_amount': 0.5, 'arc_shape': 'arch',
             'novelty_enabled': False, 'novelty_amount': 0.5,
             # Словарь монтажа. Нули и 'even' = прежнее поведение.
-            'verb_reverse': 0.0, 'verb_freeze': 0.0, 'verb_ramp': 0.0,
-            'stutter_pattern': 'even',
+            'verb_reverse': 0.0, 'verb_hold': 0.0, 'verb_ramp': 0.0,
             'use_scene_detect': False, 'snap_to_beat': False, 'snap_tolerance': 0.05,
             'use_manual_bpm': False, 'manual_bpm': 120.0,
             'passthrough_mode': False,
@@ -523,8 +522,8 @@ class MainGUI(tk.Tk):
         e_start.pack(side='right')
         Tooltip(e_start, bi('Excerpt start (seconds or mm:ss).',
                             'Начало отрывка (секунды или mm:ss).'))
-        Tooltip(e_end, bi('Excerpt end — empty = to the end (seconds or mm:ss).',
-                          'Конец отрывка — пусто = до конца (секунды или mm:ss).'))
+        Tooltip(e_end, bi('Excerpt end - empty = to the end (seconds or mm:ss).',
+                          'Конец отрывка - пусто = до конца (секунды или mm:ss).'))
         self.btn_preview = ttk.Button(rf, text='PREVIEW',
                                       command=lambda: self.run('preview'),
                                       style='Preview.TButton')
@@ -546,23 +545,23 @@ class MainGUI(tk.Tk):
             'their absolute source timecodes, so only cues inside the window are burned in.',
             'То же, что PREVIEW (полное качество, отрывок [начало → конец]), но сохраняет '
             'в выбранный файл навсегда. Клип начинается с начала отрывка; субтитры сохраняют '
-            'абсолютные таймкоды источника — вшиваются только реплики внутри окна.'))
+            'абсолютные таймкоды источника - вшиваются только реплики внутри окна.'))
         self.btn_run_full = ttk.Button(rf, text='RENDER FULL VIDEO',
                                        command=lambda: self.run('final'),
                                        style='FullRender.TButton')
         self.btn_run_full.pack(fill='x', pady=(4, 2), ipady=6)
         Tooltip(self.btn_run_full, bi(
             'Render the WHOLE track at full quality and save to a file you choose. '
-            'The Excerpt fields are ignored — all subtitles appear at their timecodes.',
+            'The Excerpt fields are ignored - all subtitles appear at their timecodes.',
             'Рендерит ВЕСЬ трек в полном качестве и сохраняет в выбранный файл. '
-            'Поля отрывка игнорируются — все субтитры на своих таймкодах.'))
+            'Поля отрывка игнорируются - все субтитры на своих таймкодах.'))
 
         # Центр
         center = ttk.Frame(self, style='W95.TFrame')
         center.grid(row=0, column=1, padx=4, pady=8, sticky='nsew')
         tb_c = tk.Frame(center, bg=C_TITLE_BAR, height=28)
         tb_c.pack(fill='x')
-        tk.Label(tb_c, text='Disc VPC 01  —  Effects',
+        tk.Label(tb_c, text='Disc VPC 01  -  Effects',
                  fg=C_WHITE, bg=C_TITLE_BAR,
                  font=('MS Sans Serif', 11, 'bold')).pack(side='left', padx=6, pady=3)
         tab_strip = tk.Frame(center, bg=C_SILVER)
@@ -717,7 +716,7 @@ class MainGUI(tk.Tk):
             ar, text='Load Audio (WAV / MP3)',
             command=self.sel_audio, style='W95.TButton')
         self._audio_btn.pack(side='left', fill='x', expand=True)
-        self.lbl_audio_name = tk.Label(fp, text='— not loaded —',
+        self.lbl_audio_name = tk.Label(fp, text='- not loaded -',
                                        bg=C_SILVER, fg=C_DARK_GRAY,
                                        font=('Courier New', 9), anchor='w',
                                        wraplength=self.SIDEBAR_W - 30,
@@ -742,7 +741,7 @@ class MainGUI(tk.Tk):
         Tooltip(self._video_clear_btn,
                 'Remove all loaded sources\nУбрать все загруженные материалы')
         self._video_clear_btn.grid_remove()   # покажется, когда что-то загрузят
-        self.lbl_video_name = tk.Label(fp, text='— not loaded —',
+        self.lbl_video_name = tk.Label(fp, text='- not loaded -',
                                        bg=C_SILVER, fg=C_DARK_GRAY,
                                        font=('Courier New', 9), anchor='w',
                                        wraplength=self.SIDEBAR_W - 30,
@@ -766,7 +765,7 @@ class MainGUI(tk.Tk):
 
         row = tk.Frame(sp, bg=C_SILVER); row.pack(fill='x', padx=6, pady=(4, 2))
         row.grid_columnconfigure(0, weight=1)
-        self.var_seed_text = tk.StringVar(value='—')
+        self.var_seed_text = tk.StringVar(value='-')
         ent = ttk.Entry(row, textvariable=self.var_seed_text,
                         font=('Courier New', 10))
         ent.grid(row=0, column=0, sticky='ew')
@@ -803,7 +802,7 @@ class MainGUI(tk.Tk):
 
     def _save_seed_favourite(self):
         s = self.var_seed_text.get().strip()
-        if not s or s == '—' or s in self._seed_favourites:
+        if not s or s == '-' or s in self._seed_favourites:
             return
         self._seed_favourites.insert(0, s)
         del self._seed_favourites[12:]           # список - удобство, не архив
@@ -845,7 +844,7 @@ class MainGUI(tk.Tk):
             ttk.Button(br, text=label, style='W95.TButton', command=cmd
                        ).grid(row=0, column=col, padx=2, sticky='ew')
             br.grid_columnconfigure(col, weight=1, uniform='preset_btns')
-        self._active_preset_label = tk.Label(pp, text='Active: —',
+        self._active_preset_label = tk.Label(pp, text='Active: -',
                                              bg=C_SILVER, fg=C_DARK_GRAY,
                                              font=('MS Sans Serif', 8))
         self._active_preset_label.pack(anchor='w', padx=6, pady=(0, 4))
@@ -974,7 +973,7 @@ class MainGUI(tk.Tk):
         была у длинных всплывающих подсказок, которые это окно заменяет.
         """
         win = tk.Toplevel(self)
-        win.title(f'Help — {title}')
+        win.title(f'Help - {title}')
         win.configure(bg=C_SILVER)
         win.transient(self)
         win.geometry('600x460')
@@ -1365,9 +1364,9 @@ class MainGUI(tk.Tk):
         self.var_fx_active_only.trace_add(
             'write', lambda *_: self._recompute_block_visibility())
         Tooltip(ao,
-                'Show only effects that are currently enabled — a quick '
+                'Show only effects that are currently enabled - a quick '
                 'overview of what is on. Does not change any setting.\n──\n'
-                'Показывать только включённые сейчас эффекты — быстрый обзор '
+                'Показывать только включённые сейчас эффекты - быстрый обзор '
                 'того, что активно. Никакие настройки не меняются.')
 
         cb = ttk.Checkbutton(
@@ -1414,9 +1413,9 @@ class MainGUI(tk.Tk):
         collapse_btn.configure(command=_toggle_all)
         collapse_btn.pack(side='right', padx=4, pady=2)
         Tooltip(collapse_btn,
-                'Collapse every group at once, then expand them all again — '
+                'Collapse every group at once, then expand them all again - '
                 'tames the long scroll.\n──\n'
-                'Свернуть все группы сразу, затем снова развернуть — '
+                'Свернуть все группы сразу, затем снова развернуть - '
                 'укрощает длинную простыню.')
 
         by_group = {}
@@ -1866,7 +1865,7 @@ class MainGUI(tk.Tk):
             'Detects scene changes in the source video and prefers to start segments at those '
             'cuts. Off = uniform random sampling.',
             'Находит смены сцен в исходном видео и предпочитает стартовать сегменты с этих '
-            'точек. Выкл — равномерная случайная выборка.'))
+            'точек. Выкл - равномерная случайная выборка.'))
         scene_cb_wrap = tk.Frame(body, bg=self._parent_bg(body))
         scene_cb_wrap.pack(fill='x')
         ttk.Checkbutton(scene_cb_wrap, text='Detect scene cuts',
@@ -1881,15 +1880,15 @@ class MainGUI(tk.Tk):
                 'Master dial. Scales every effect chance by 0.3 + 0.7·CHAOS plus stutter/flash '
                 'probability. 0 = polite, 1 = unhinged.',
                 'Главная ручка. Масштабирует шанс каждого эффекта по 0.3 + 0.7·CHAOS и '
-                'вероятность stutter/flash. 0 — спокойно, 1 — без тормозов.')),
+                'вероятность stutter/flash. 0 - спокойно, 1 - без тормозов.')),
             ('Beat Threshold', 'threshold', 0.5, 2.0, bi(
                 'How loud (×rms_mean) a segment must be to count as "loud". Lower = more '
                 'impacts trigger; higher = only the punchiest beats.',
                 'Насколько громким (×rms_mean) должен быть сегмент, чтобы считаться громким. '
-                'Ниже — больше импактов; выше — только самые сильные удары.')),
+                'Ниже - больше импактов; выше - только самые сильные удары.')),
             ('Transient Sensitivity', 'transient_thresh', 0.1, 1.5, bi(
                 'How sharp an attack must be to count as IMPACT. Lower = more frequent flashes.',
-                'Насколько резкой должна быть атака, чтобы попасть в IMPACT. Ниже — чаще '
+                'Насколько резкой должна быть атака, чтобы попасть в IMPACT. Ниже - чаще '
                 'срабатывают вспышки.')),
         ]
         for lbl, key, lo, hi, tt in sliders_always:
@@ -1900,7 +1899,7 @@ class MainGUI(tk.Tk):
         sliders_cut_only = [
             ('Min Cut Duration (sec)', 'min_cut_duration', 0.0, 0.3, bi(
                 'Drops segments shorter than this. Higher = calmer pacing.',
-                'Отбрасывает сегменты короче этого значения. Больше — спокойнее темп.')),
+                'Отбрасывает сегменты короче этого значения. Больше - спокойнее темп.')),
             ('Scene Buffer Size', 'scene_buffer_size', 2, 30, bi(
                 'How many detected scene cuts to keep around as candidates.',
                 'Сколько найденных точек смены сцен держать в пуле кандидатов.')),
@@ -1925,7 +1924,7 @@ class MainGUI(tk.Tk):
             'Gives the whole piece a shape: effect density rises and falls across the '
             'track instead of staying flat. Off = every second treated the same.',
             'Задаёт форму всему ролику: плотность эффектов нарастает и спадает по ходу '
-            'трека, вместо ровного гула. Выкл — каждая секунда обрабатывается одинаково.'))
+            'трека, вместо ровного гула. Выкл - каждая секунда обрабатывается одинаково.'))
         arc_wrap = tk.Frame(body, bg=self._parent_bg(body)); arc_wrap.pack(fill='x')
         ttk.Checkbutton(arc_wrap, text='Shape the whole piece',
                         variable=self.vars['arc_enabled'],
@@ -1934,17 +1933,16 @@ class MainGUI(tk.Tk):
             'arch/rise/fall/waves - обычная драматургия. hollow - пусто в середине; '
             'steps - плато-части; spike - тишина и редкие всплески; saw - три '
             'нагнетания с обрывом; drift - плавный шум. Последние три зависят от сида.',
-            'arch — пик около 70%; rise — рост до конца; fall — наоборот; waves — накаты; '
-            'hollow — провал в середине; steps — плато-части; spike — тишина и редкие '
-            'всплески; saw — три нагнетания с обрывом; drift — плавный шум.
-'
-            'steps, spike и drift зависят от сида: перекатил дубль — другая форма.'))
+            'arch - пик около 70%; rise - рост до конца; fall - наоборот; waves - накаты; '
+            'hollow - провал в середине; steps - плато-части; spike - тишина и редкие '
+            'всплески; saw - три нагнетания с обрывом; drift - плавный шум.\n'
+            'steps, spike и drift зависят от сида: перекатил дубль - другая форма.'))
         arc_shape_w = self._combo(body, 'arc_shape',
                                    ['arch', 'rise', 'fall', 'waves', 'hollow',
                                     'steps', 'spike', 'saw', 'drift'], indent=True)
         arc_amt_row = self._row_with_help(body, 'Arc Amount', bi(
             'How far the arc pushes density away from your settings. 0 = no change at all.',
-            'Насколько сильно дуга уводит плотность от ваших настроек. 0 — ничего не меняется.'))
+            'Насколько сильно дуга уводит плотность от ваших настроек. 0 - ничего не меняется.'))
         arc_amt_w = self._slider(body, 'arc_amount', 0.0, 1.0, indent=True)
         self._bind_dep([arc_shape_row, arc_shape_w, arc_amt_row, arc_amt_w],
                        lambda: bool(self.vars['arc_enabled'].get()),
@@ -1961,12 +1959,48 @@ class MainGUI(tk.Tk):
                         style='W95.TCheckbutton').pack(anchor='w', padx=24, pady=(0, 2))
         nov_row = self._row_with_help(body, 'Novelty Amount', bi(
             'How hard to avoid material already used. 0 = plain random, as before.',
-            'Насколько настойчиво избегать уже использованного. 0 — обычный случайный выбор.'))
+            'Насколько настойчиво избегать уже использованного. 0 - обычный случайный выбор.'))
         nov_w = self._slider(body, 'novelty_amount', 0.0, 1.0, indent=True)
         self._bind_dep([nov_row, nov_w],
                        lambda: bool(self.vars['novelty_enabled'].get()),
                        [self.vars['novelty_enabled']])
         self._passthrough_cut_widgets.extend([nov_hdr, nov_wrap, nov_row, nov_w])
+
+        # ── словарь монтажа ─────────────────────────────────────────────
+        # Не новые фильтры, а новые СПОСОБЫ СОЕДИНЯТЬ. Выдаёт обычно не
+        # текстура, а грамматика: когда каждая склейка устроена одинаково,
+        # это считывается независимо от того, сколько эффектов навешано.
+        verb_hdr = self._row_with_help(body, 'Edit Vocabulary', bi(
+            'New ways to join shots, not new filters. All off = only hard cuts, as before.',
+            'Новые способы соединять кадры, а не новые фильтры. Всё на нуле - '
+            'только жёсткие склейки, как раньше.'))
+        verbs = [
+            ('Reverse', 'verb_reverse', bi(
+                'Chance a segment plays backwards. Cheap and instantly changes how rhythm reads.',
+                'Шанс, что сегмент проиграется задом наперёд. Мгновенно меняет восприятие ритма.')),
+            ('Hold Frame', 'verb_hold', bi(
+                'Chance a segment holds on a single frame for its whole length. Contrast at '
+                'the edit level: loud reads as loud only next to a pause. Not the same as '
+                'the Freeze + Corrupt effect, which damages pixels - this only holds.',
+                'Шанс, что сегмент простоит на одном кадре всю свою длину. Контраст на уровне '
+                'монтажа: громкое читается громким только рядом с паузой. Не путать с '
+                'эффектом Freeze + Corrupt - тот портит пиксели, этот просто держит кадр.')),
+            ('Speed Ramp', 'verb_ramp', bi(
+                'Chance a segment slows into the cut or races out of it. Note: at draft fps '
+                'slow motion repeats frames, so preview looks worse than the final.',
+                'Шанс, что сегмент замедлится к склейке или разгонится от неё. Учтите: на '
+                'низком fps черновика замедление повторяет кадры, и превью выглядит хуже финала.')),
+        ]
+        verb_widgets = []
+        for lbl, key, tt in verbs:
+            r = self._row_with_help(body, lbl, tt)
+            w = self._slider(body, key, 0.0, 1.0, indent=True)
+            verb_widgets.extend([r, w])
+
+        # Рисунок повторов статтера живёт рядом с самим эффектом Stutter / Drill
+        # в SOURCE FEED, а не здесь: половинки одной настройки в разных разделах
+        # расходятся друг с другом и путают.
+        self._passthrough_cut_widgets.extend([verb_hdr] + verb_widgets)
 
         snap_hdr = self._row_with_help(body, 'Snap Cuts to Beat Grid', bi(
             'After onset detection, pull each onset to the nearest beat within tolerance. '
@@ -1980,7 +2014,7 @@ class MainGUI(tk.Tk):
         tol_row = self._row_with_help(body, 'Beat Snap Tolerance (sec)', bi(
             'Maximum onset→beat distance for snapping. Larger = more onsets pulled to grid but '
             'at the cost of micro-rhythm.',
-            'Максимальное расстояние онсет→бит для снэпа. Больше — больше онсетов прилипает к '
+            'Максимальное расстояние онсет→бит для снэпа. Больше - больше онсетов прилипает к '
             'сетке, но теряется микро-ритмика.'))
         tol_slider = self._slider(body, 'snap_tolerance', 0.01, 0.15, indent=True)
 
@@ -2039,17 +2073,17 @@ class MainGUI(tk.Tk):
         # в режим замены, Optical Flow и True Datamosh - обычные эффекты
         # цепочки один-в-один.
         self._row_with_help(body, 'Passthrough Mode', bi(
-            "Process the source video 1:1 — no cuts, no resampling, native frame order. "
+            "Process the source video 1:1 - no cuts, no resampling, native frame order. "
             "Audio is taken from the video's own track and used both for analysis (effect "
             "triggers) and for the output. No external audio file is needed. Stutter / "
             "Flash / Optical Flow / True Datamosh ALL work here too: frame-inserting "
             "effects switch to replace-mode (overwrite frames in place instead of "
             "inserting new ones) so audio stays in sync.",
-            "Прогон исходного видео 1:1 — без нарезки, без рандомного семплинга, в "
+            "Прогон исходного видео 1:1 - без нарезки, без рандомного семплинга, в "
             "нативном порядке кадров. Аудио берётся из самого видео и используется и для "
             "анализа (триггеры эффектов), и в выводе. Внешний аудиофайл не нужен. "
             "Stutter / Flash / Optical Flow / True Datamosh тоже работают: вставляющие "
-            "кадры эффекты переключаются в режим замены кадров (вместо вставки новых) — "
+            "кадры эффекты переключаются в режим замены кадров (вместо вставки новых) - "
             "аудио остаётся в синхроне."))
         ttk.Checkbutton(body, text='Passthrough mode (use source video as-is)',
                         variable=self.vars['passthrough_mode'],
@@ -2122,10 +2156,10 @@ class MainGUI(tk.Tk):
 
         if spec.supports_always_for_chain():
             ao_tooltip = (
-                'When ON, this effect ignores its segment-type triggers and chance slider — '
+                'When ON, this effect ignores its segment-type triggers and chance slider - '
                 'it fires on EVERY frame at the fixed intensity below. Other effects keep '
                 'their normal audio-driven behaviour.\n──\n'
-                'Когда включено — эффект игнорирует свои триггеры по типу сегмента и слайдер '
+                'Когда включено - эффект игнорирует свои триггеры по типу сегмента и слайдер '
                 'шанса: он будет применяться на КАЖДОМ кадре с фиксированной интенсивностью. '
                 'Остальные эффекты продолжают работать в обычном аудио-реактивном режиме.'
             )
@@ -3615,7 +3649,7 @@ class MainGUI(tk.Tk):
         # Частота кадров
         self._row_with_help(wr, 'Frame Rate', bi(
             'Output FPS. Higher = smoother and bigger files.',
-            'FPS выходного видео. Выше — плавнее и тяжелее файл.'))
+            'FPS выходного видео. Выше - плавнее и тяжелее файл.'))
         fr = tk.Frame(wr, bg=C_SILVER); fr.pack(fill='x', padx=20, pady=2)
         tk.Label(fr, text='FPS:', bg=C_SILVER, width=10, anchor='w').pack(side='left')
         self.fps_combo = ttk.Combobox(fr, values=['12', '24', '30', '60'],
@@ -3640,12 +3674,12 @@ class MainGUI(tk.Tk):
 
         # Режим разрешения
         self._row_with_help(wr, 'Resolution Mode', bi(
-            'preset = pick from 240p–1080p list. '
+            'preset = pick from 240p-1080p list. '
             'source = output matches the input video pixel-for-pixel. '
             'custom = type your own width/height.',
-            'preset — выбрать из списка 240p–1080p. '
-            'source — выход совпадает с источником пиксель в пиксель. '
-            'custom — задать свои ширину/высоту.'))
+            'preset - выбрать из списка 240p-1080p. '
+            'source - выход совпадает с источником пиксель в пиксель. '
+            'custom - задать свои ширину/высоту.'))
         rmf = tk.Frame(wr, bg=C_SILVER); rmf.pack(fill='x', padx=20, pady=2)
         for val, lbl in [('preset', 'Preset'), ('source', 'Match source'), ('custom', 'Custom')]:
             tk.Radiobutton(rmf, text=lbl, variable=self.var_resolution_mode, value=val,
@@ -3678,9 +3712,9 @@ class MainGUI(tk.Tk):
             'Archive = grain-tuned archival, High = visually lossless default, '
             'Web = smaller/faster, Compact = smallest watchable.',
             'Удобный пресет: заполняет CRF, ffmpeg Preset и Tune ниже одним кликом. '
-            "'Custom' или ручное редактирование любого из полей — всё под контролем. "
-            'Archive — архив с tune=grain, High — визуально без потерь по умолчанию, '
-            'Web — меньше/быстрее, Compact — самый компактный смотрибельный.'))
+            "'Custom' или ручное редактирование любого из полей - всё под контролем. "
+            'Archive - архив с tune=grain, High - визуально без потерь по умолчанию, '
+            'Web - меньше/быстрее, Compact - самый компактный смотрибельный.'))
         qf = tk.Frame(wr, bg=C_SILVER); qf.pack(fill='x', padx=20, pady=2)
         self.quality_combo = ttk.Combobox(
             qf, values=quality_preset_names(), textvariable=self.var_quality_preset,
@@ -3692,7 +3726,7 @@ class MainGUI(tk.Tk):
         # CRF / кодек / preset (вручную)
         self._row_with_help(wr, 'Quality CRF', bi(
             '0 = lossless, 18 = visually lossless, 28 = small files, 51 = artifact art.',
-            '0 — без потерь, 18 — визуально без потерь, 28 — малый размер, 51 — арт из '
+            '0 - без потерь, 18 - визуально без потерь, 28 - малый размер, 51 - арт из '
             'артефактов.'))
         self._slider(wr, 'crf', 0, 51)
 
@@ -3700,58 +3734,58 @@ class MainGUI(tk.Tk):
             short_tip=bi(
                 'Codec / container combo. Click [?] for the full guide '
                 '(use cases, HW encoders, fallback behaviour).',
-                'Связка кодек / контейнер. Клик по [?] — полный гид '
+                'Связка кодек / контейнер. Клик по [?] - полный гид '
                 '(сценарии, аппаратные кодеры, fallback).'),
             full_text=bi(
             'Codec / container combination.\n\n'
-            'GUIDE — pick by use case:\n'
-            '• H.264 (MP4) — default. Universal compatibility, libx264 software '
+            'GUIDE - pick by use case:\n'
+            '• H.264 (MP4) - default. Universal compatibility, libx264 software '
             'encode. Always works. Use this if unsure.\n'
-            '• H.265 (MP4/MKV) — ~30% smaller files at same quality, slower CPU '
+            '• H.265 (MP4/MKV) - ~30% smaller files at same quality, slower CPU '
             'encode. Less compatible playback (older devices, web embeds).\n'
-            '• MKV variants — Matroska container. Use if MP4 muxer rejects your '
+            '• MKV variants - Matroska container. Use if MP4 muxer rejects your '
             'stream (rare; happens with some experimental codec settings).\n'
-            '• ProRes (MOV) — editing-grade master, huge files, perfect for '
+            '• ProRes (MOV) - editing-grade master, huge files, perfect for '
             'handing off to DaVinci/Premiere. Ignores CRF/preset/tune.\n'
-            '• VP9 (WebM) — open codec for web. Slow encode.\n\n'
+            '• VP9 (WebM) - open codec for web. Slow encode.\n\n'
             'HARDWARE encoders (only listed if your ffmpeg supports them):\n'
-            '• NVENC — NVIDIA GPU. Fast at 1080p+. Slight quality loss vs '
+            '• NVENC - NVIDIA GPU. Fast at 1080p+. Slight quality loss vs '
             'libx264 at the same bitrate.\n'
-            '• QSV — Intel iGPU / Arc. Similar tradeoff.\n'
-            '• AMF — AMD GPU on Windows.\n'
-            '• VideoToolbox — Apple Silicon / Intel Macs.\n\n'
+            '• QSV - Intel iGPU / Arc. Similar tradeoff.\n'
+            '• AMF - AMD GPU on Windows.\n'
+            '• VideoToolbox - Apple Silicon / Intel Macs.\n\n'
             'CAVEAT: HW encoders can be SLOWER than libx264 for sub-720p '
             'output (PCIe upload + driver init overhead). For ≤480p material, '
             'use H.264 (MP4).\n\n'
             'SAFETY: before each render the program runs a 1-second self-test '
             'against the chosen HW encoder. If the encoder hangs or errors '
             'out, the render automatically falls back to libx264 with a log '
-            'note — no action needed from you. Result is cached for the '
+            'note - no action needed from you. Result is cached for the '
             'session, so the test only fires once per HW encoder.',
 
             'Связка кодек/контейнер.\n\n'
             'ВЫБОР по сценарию:\n'
-            '• H.264 (MP4) — по умолчанию. Универсальная совместимость, '
+            '• H.264 (MP4) - по умолчанию. Универсальная совместимость, '
             'программный libx264. Работает всегда. Выбирайте если не уверены.\n'
-            '• H.265 (MP4/MKV) — ~30% меньше файл при том же качестве, '
+            '• H.265 (MP4/MKV) - ~30% меньше файл при том же качестве, '
             'медленнее на CPU. Хуже совместимость (старые устройства, веб).\n'
-            '• MKV-варианты — контейнер Matroska. Брать, если MP4 muxer '
+            '• MKV-варианты - контейнер Matroska. Брать, если MP4 muxer '
             'не пропускает поток (редко; экспериментальные настройки).\n'
-            '• ProRes (MOV) — мастер монтажного качества, огромные файлы, '
+            '• ProRes (MOV) - мастер монтажного качества, огромные файлы, '
             'для передачи в DaVinci/Premiere. Игнорирует CRF/preset/tune.\n'
-            '• VP9 (WebM) — открытый кодек для веба. Медленный.\n\n'
+            '• VP9 (WebM) - открытый кодек для веба. Медленный.\n\n'
             'АППАРАТНЫЕ кодеры (показываются только если их есть в ffmpeg):\n'
-            '• NVENC — GPU NVIDIA. Быстро на 1080p+. Чуть хуже качество '
+            '• NVENC - GPU NVIDIA. Быстро на 1080p+. Чуть хуже качество '
             'на том же битрейте, чем libx264.\n'
-            '• QSV — Intel iGPU / Arc. Похожий компромисс.\n'
-            '• AMF — AMD GPU на Windows.\n'
-            '• VideoToolbox — Apple Silicon / Intel Macs.\n\n'
+            '• QSV - Intel iGPU / Arc. Похожий компромисс.\n'
+            '• AMF - AMD GPU на Windows.\n'
+            '• VideoToolbox - Apple Silicon / Intel Macs.\n\n'
             'ВАЖНО: HW-кодеры могут быть МЕДЛЕННЕЕ libx264 на разрешениях '
             'ниже 720p (PCIe-upload + инициализация драйвера). Для ≤480p '
             'материала используйте H.264 (MP4).\n\n'
             'БЕЗОПАСНОСТЬ: перед каждым рендером программа сама прогоняет '
             '1-секундный self-test выбранного HW-кодера. Если он зависает '
-            'или ошибочный — рендер автоматически переключается на libx264 '
+            'или ошибочный - рендер автоматически переключается на libx264 '
             'с записью в лог, никаких действий от вас не требуется. '
             'Результат кешируется на сессию: тест запускается один раз '
             'на каждый HW-кодек.'))
@@ -3769,7 +3803,7 @@ class MainGUI(tk.Tk):
 
         self._row_with_help(wr, 'ffmpeg Preset', bi(
             'ultrafast = quick test, slow = best compression.',
-            'ultrafast — быстрая проверка, slow — лучшее сжатие.'))
+            'ultrafast - быстрая проверка, slow - лучшее сжатие.'))
         ef = tk.Frame(wr, bg=C_SILVER); ef.pack(fill='x', padx=20, pady=2)
         self.preset_enc_combo = ttk.Combobox(
             ef, values=['ultrafast', 'fast', 'medium', 'slow'],
@@ -3785,9 +3819,9 @@ class MainGUI(tk.Tk):
             'x264/x265 -tune hint. film = clean live action, grain = preserves '
             'noise (good for datamosh/glitch material), animation, stillimage. '
             "'none' = no -tune flag. Ignored for non-x264/x265 codecs.",
-            'Подсказка -tune для x264/x265. film — чистое видео, grain — сохраняет '
+            'Подсказка -tune для x264/x265. film - чистое видео, grain - сохраняет '
             'шум (полезно для datamosh/глитча), animation, stillimage. '
-            "'none' — флаг не передаётся. Игнорируется для других кодеков."))
+            "'none' - флаг не передаётся. Игнорируется для других кодеков."))
         tf = tk.Frame(wr, bg=C_SILVER); tf.pack(fill='x', padx=20, pady=2)
         self.tune_combo = ttk.Combobox(
             tf, values=list(TUNE_VALUES), textvariable=self.var_tune,
@@ -3937,10 +3971,10 @@ class MainGUI(tk.Tk):
                   fg=C_BSOD_ACCENT, font=MONO_B).pack(fill='x', pady=(6, 0))
         _wrap_lbl(head,
                   'Type a NumPy expression returning an HxWx3 uint8 frame. '
-                  'No NumPy experience needed — start from a snippet, '
+                  'No NumPy experience needed - start from a snippet, '
                   'then poke values. Hover any [?] for a hint.\n'
                   'Введите NumPy-выражение, возвращающее кадр HxWx3 uint8. '
-                  'NumPy знать не обязательно — начните со сниппета и '
+                  'NumPy знать не обязательно - начните со сниппета и '
                   'крутите цифры. Наведите на [?] для подсказки.',
                   fg=C_BSOD_DIM, font=MONO_S).pack(fill='x', pady=(2, 0))
 
@@ -3958,7 +3992,7 @@ class MainGUI(tk.Tk):
         en_cb.pack(side='left', padx=(2, 14))
         en_tip = ('Enable the formula effect. When off, the expression is '
                   'ignored even if it compiles cleanly.\n'
-                  'Включить эффект-формулу. Если выключено — выражение '
+                  'Включить эффект-формулу. Если выключено - выражение '
                   'игнорируется, даже если компилируется без ошибок.')
         for w in (en_lbl, en_cb):
             self._bsod_tip(w, en_tip)
@@ -3967,13 +4001,13 @@ class MainGUI(tk.Tk):
             ('chance', 'fx_formula_chance',
              'Probability of firing on each frame (0..1). 0 = never, 1 = '
              'every frame. Internally also scaled by Global Chaos.\n'
-             'Вероятность срабатывания на каждом кадре (0..1). 0 — никогда, '
-             '1 — каждый кадр. Внутри ещё масштабируется Global Chaos.'),
+             'Вероятность срабатывания на каждом кадре (0..1). 0 - никогда, '
+             '1 - каждый кадр. Внутри ещё масштабируется Global Chaos.'),
             ('blend', 'fx_formula_blend',
              'Mix between formula output (0) and original frame (1). '
              '0 = pure formula, 1 = effect invisible.\n'
              'Смесь между выходом формулы (0) и оригинальным кадром (1). '
-             '0 — чистая формула, 1 — эффект невидим.'),
+             '0 - чистая формула, 1 - эффект невидим.'),
         ]:
             lbl_w = self._bsod_label(ctl, label, fg=C_BSOD_ACCENT, font=MONO)
             lbl_w.pack(side='left', padx=(8, 2))
@@ -4006,7 +4040,7 @@ class MainGUI(tk.Tk):
             'typo never crashes the render.\n'
             'Введите любое Python-выражение, которое возвращает следующий '
             'кадр. Доступно: frame, r, g, b, x, y, t, i, a, b, c, d, np, '
-            'cv2. При ошибке возвращается оригинальный кадр — опечатка не '
+            'cv2. При ошибке возвращается оригинальный кадр - опечатка не '
             'падает рендер.')
         for w in (ed_h_lbl, ed_help):
             self._bsod_tip(w, ed_tip)
@@ -4044,16 +4078,16 @@ class MainGUI(tk.Tk):
         pbox.pack(fill='x', padx=12, pady=(2, 4))
         ph = tk.Frame(pbox, bg=C_BSOD_BG)
         ph.pack(fill='x')
-        self._bsod_label(ph, '[ LIVE PARAMS — referenced as a, b, c, d ]',
+        self._bsod_label(ph, '[ LIVE PARAMS - referenced as a, b, c, d ]',
                          fg=C_BSOD_ACCENT, font=MONO).pack(side='left')
         ph_help = tk.Label(ph, text='[?]', bg=C_BSOD_BG, fg=C_BSOD_ACCENT,
                            font=MONO_S, cursor='question_arrow')
         ph_help.pack(side='left', padx=(4, 0))
         self._bsod_tip(ph_help,
             'Four free sliders (0..1) you can wire into the expression. '
-            'Use them as "knobs" — `a` could control speed, `b` size, etc.\n'
+            'Use them as "knobs" - `a` could control speed, `b` size, etc.\n'
             'Четыре свободных слайдера (0..1), которые можно использовать '
-            'в выражении. Используйте как «ручки» — `a` для скорости, '
+            'в выражении. Используйте как «ручки» - `a` для скорости, '
             '`b` для размера и т.д.')
 
         grid = tk.Frame(pbox, bg=C_BSOD_BG)
@@ -4061,13 +4095,13 @@ class MainGUI(tk.Tk):
         # Короткие двуязычные подсказки по каждой букве.
         param_tips = {
             'fx_formula_a': 'Free knob #1. Common idiom: amplitude.\n'
-                            'Свободная ручка №1. Часто — амплитуда.',
+                            'Свободная ручка №1. Часто - амплитуда.',
             'fx_formula_b': 'Free knob #2. Common idiom: speed/frequency.\n'
-                            'Свободная ручка №2. Часто — скорость/частота.',
+                            'Свободная ручка №2. Часто - скорость/частота.',
             'fx_formula_c': 'Free knob #3. Common idiom: threshold.\n'
-                            'Свободная ручка №3. Часто — порог.',
+                            'Свободная ручка №3. Часто - порог.',
             'fx_formula_d': 'Free knob #4. Common idiom: blend/mix.\n'
-                            'Свободная ручка №4. Часто — микс/блендинг.',
+                            'Свободная ручка №4. Часто - микс/блендинг.',
         }
         for idx, (letter, key) in enumerate([
                 ('a', 'fx_formula_a'), ('b', 'fx_formula_b'),
@@ -4092,7 +4126,7 @@ class MainGUI(tk.Tk):
         sn.pack(fill='x', padx=12, pady=(8, 4))
         sn_head = tk.Frame(sn, bg=C_BSOD_BG)
         sn_head.pack(fill='x')
-        self._bsod_label(sn_head, '[ SNIPPETS — click to load ]',
+        self._bsod_label(sn_head, '[ SNIPPETS - click to load ]',
                          fg=C_BSOD_ACCENT, font=MONO).pack(side='left')
         snip_help = tk.Label(sn_head, text='[?]', bg=C_BSOD_BG,
                              fg=C_BSOD_ACCENT, font=MONO_S,
@@ -4100,10 +4134,10 @@ class MainGUI(tk.Tk):
         snip_help.pack(side='left', padx=(4, 0))
         self._bsod_tip(snip_help,
             "Each button replaces the editor with a working example. "
-            "Click one, then tweak — that's the recommended way to learn "
+            "Click one, then tweak - that's the recommended way to learn "
             "the syntax without reading any NumPy docs.\n"
             "Каждая кнопка заменяет редактор готовым примером. Нажмите, "
-            "потом поменяйте цифры — рекомендованный способ освоиться "
+            "потом поменяйте цифры - рекомендованный способ освоиться "
             "без чтения документации NumPy.")
 
         # Простые описания для каждого сниппета (EN + RU). Индекс совпадает
@@ -4112,31 +4146,31 @@ class MainGUI(tk.Tk):
             ('Pass-through. Use as a base when you want to blend a small '
              'change on top of the original frame.\n'
              'Пасс-через. База, когда хочется чуть-чуть изменить кадр.'),
-            ('Photographic negative — every colour flipped (255 - value).\n'
-             'Фотонегатив — каждый цвет инвертирован (255 - value).'),
+            ('Photographic negative - every colour flipped (255 - value).\n'
+             'Фотонегатив - каждый цвет инвертирован (255 - value).'),
             ('Brightness pulses with time. Speed grows with `a`.\n'
              'Яркость пульсирует со временем. Скорость зависит от `a`.'),
             ('Red channel slides right, blue slides left. Magnitude '
              'driven by `a`. Bigger `a` → wider chromatic split.\n'
-             'Красный канал сдвигается вправо, синий — влево. Размер '
-             'сдвига зависит от `a`. Больше — шире цветной разрыв.'),
-            ('Reduces colour depth — chunky retro palette. `a` controls '
+             'Красный канал сдвигается вправо, синий - влево. Размер '
+             'сдвига зависит от `a`. Больше - шире цветной разрыв.'),
+            ('Reduces colour depth - chunky retro palette. `a` controls '
              'how aggressive the chunking is.\n'
-             'Снижает цветовую глубину — крупная ретро-палитра. `a` '
+             'Снижает цветовую глубину - крупная ретро-палитра. `a` '
              'управляет агрессивностью.'),
             ('Every other row darkened. CRT-monitor style.\n'
              'Каждая вторая строка затемнена. Стиль CRT-монитора.'),
             ('Sinusoidal vertical wave moves through the frame. `a` = '
              'amplitude.\n'
-             'Синусоидальная вертикальная волна. `a` — амплитуда.'),
-            ('Demoscene plasma overlay — colourful waves. `a` controls '
+             'Синусоидальная вертикальная волна. `a` - амплитуда.'),
+            ('Demoscene plasma overlay - colourful waves. `a` controls '
              'intensity.\n'
-             'Demoscene-плазма поверх кадра — цветные волны. `a` — '
+             'Demoscene-плазма поверх кадра - цветные волны. `a` - '
              'интенсивность.'),
-            ('Binary threshold — pixels become pure black or pure white. '
+            ('Binary threshold - pixels become pure black or pure white. '
              'Threshold level oscillates with time, modulated by `a`.\n'
-             'Бинарный порог — пиксели становятся чисто чёрными или белыми. '
-             'Уровень порога осциллирует во времени, модуляция — `a`.'),
+             'Бинарный порог - пиксели становятся чисто чёрными или белыми. '
+             'Уровень порога осциллирует во времени, модуляция - `a`.'),
             ('Left half of the frame is mirrored on the right. Cheap, '
              'classy psychedelic look.\n'
              'Левая половина кадра отражена на правую. Дешёвый и '
@@ -4181,8 +4215,8 @@ class MainGUI(tk.Tk):
             '\n'
             'RU ── доступные переменные ──\n'
             '  frame    : (H, W, 3) uint8\n'
-            '  r, g, b  : (H, W) uint8 — каналы\n'
-            '  x, y     : (H, W) float32 — сетки\n'
+            '  r, g, b  : (H, W) uint8 - каналы\n'
+            '  x, y     : (H, W) float32 - сетки\n'
             '  t        : время сегмента, сек\n'
             '  i        : интенсивность 0..1\n'
             '  a,b,c,d  : live-слайдеры 0..1\n'
@@ -4204,9 +4238,9 @@ class MainGUI(tk.Tk):
         ft = tk.Frame(inner, bg=C_BSOD_BG)
         ft.pack(fill='x', padx=12, pady=(8, 14))
         _wrap_lbl(ft,
-                  'Save the formula via Preset — expression + a/b/c/d are '
+                  'Save the formula via Preset - expression + a/b/c/d are '
                   'stored in the preset config.\n'
-                  'Чтобы сохранить формулу, сохраните Preset — выражение '
+                  'Чтобы сохранить формулу, сохраните Preset - выражение '
                   'и a/b/c/d попадут в конфиг пресета.',
                   fg=C_BSOD_DIM, font=MONO_S).pack(fill='x')
 
@@ -4239,7 +4273,7 @@ class MainGUI(tk.Tk):
         text = self.vars['fx_formula_expr'].get() or 'frame'
         _code, err = compile_formula(text)
         if err is None:
-            self.formula_status_var.set('OK  compiled clean — formula ready')
+            self.formula_status_var.set('OK  compiled clean - formula ready')
             self.formula_status_label.configure(fg=C_BSOD_FG)
         else:
             self.formula_status_var.set(err)
@@ -4265,7 +4299,7 @@ class MainGUI(tk.Tk):
             w.destroy()
         wr = tk.Frame(parent, bg=C_SILVER)
         wr.pack(fill='both', expand=True, padx=4, pady=4)
-        tk.Label(wr, text='[ UNKNOWN PARAMETERS — USE WITH CAUTION ]',
+        tk.Label(wr, text='[ UNKNOWN PARAMETERS - USE WITH CAUTION ]',
                  bg=C_SILVER, fg=C_DARK_GRAY,
                  font=('Courier New', 8, 'italic')).pack(pady=(8, 6), padx=10, anchor='w')
         # Сопоставляем ручку → уникальную always-подпись: порядок в
@@ -4322,7 +4356,7 @@ class MainGUI(tk.Tk):
             Tooltip(lbl, self.video_paths[0] if n == 1 else '\n'.join(self.video_paths))
             self._video_dot.configure(fg=C_GREEN_DOT)
         else:
-            lbl.configure(text='— not loaded —')
+            lbl.configure(text='- not loaded -')
             Tooltip(lbl, '')            # пустой текст = подсказка не всплывает
             self._video_dot.configure(fg='#AAAAAA')
         btn = getattr(self, '_video_clear_btn', None)
@@ -4372,7 +4406,7 @@ class MainGUI(tk.Tk):
         _vid = '*.mp4 *.mov *.mkv *.avi *.wmv *.flv *.mpg *.mpeg'
         _img = ' '.join(sorted('*' + e for e in IMAGE_EXTS))
         ps = filedialog.askopenfilenames(
-            title='Select Source(s) — video or photo',
+            title='Select Source(s) - video or photo',
             filetypes=[('Media (video + photo)', f'{_vid} {_img}'),
                        ('Video', _vid),
                        ('Images', _img),
@@ -4731,7 +4765,7 @@ class MainGUI(tk.Tk):
             self._presets_listbox.selection_set(min(idx, len(self._user_presets) - 1))
         cur = self._active_preset_label.cget('text')
         if cur == f'Active: {name}':
-            self._active_preset_label.configure(text='Active: —')
+            self._active_preset_label.configure(text='Active: -')
 
     # ─── помощники лога ───
     def _clear_log(self):

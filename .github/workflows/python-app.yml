@@ -29,7 +29,7 @@ jobs:
   # 1. Windows  (priority)
   # ───────────────────────────────────────────────────────────────────────────
   build-windows:
-    name: Build — Windows
+    name: Build - Windows
     runs-on: windows-latest
 
     steps:
@@ -53,7 +53,7 @@ jobs:
         # `numpy/.libs/libopenblas...dll` to drop out of the bundle on
         # the GitHub runner specifically (worked locally). PyInstaller's
         # numpy hook calls `collect_dynamic_libs("numpy")` which picks
-        # up that DLL on the local machine but not on CI — likely due
+        # up that DLL on the local machine but not on CI - likely due
         # to a version skew between hooks-contrib and the runner's
         # numpy wheel layout that we couldn't reproduce locally to fix.
         # --splash CDDRIVE.png covers the slow extraction so users see
@@ -155,7 +155,7 @@ jobs:
   # 2. macOS
   # ───────────────────────────────────────────────────────────────────────────
   build-macos:
-    name: Build — macOS
+    name: Build - macOS
     runs-on: macos-latest
     continue-on-error: true
 
@@ -182,7 +182,7 @@ jobs:
       - name: Build DiscVPC01 (Python)
         # No --add-binary for ffmpeg: imageio-ffmpeg ships a fully
         # self-contained static ffmpeg in its wheel (called via
-        # imageio_ffmpeg.get_ffmpeg_exe()) — the old approach of
+        # imageio_ffmpeg.get_ffmpeg_exe()) - the old approach of
         # copying brew's ffmpeg dragged in a tree of homebrew dylibs
         # that broke on every clean Mac.
         # No --splash on macOS-arm64 (PyInstaller's Tk-based splash
@@ -220,12 +220,12 @@ jobs:
       - name: Bundle transitive dylibs (dylibbundler)
         # PyInstaller --windowed creates the .app shell but doesn't
         # relocate transitive dylib deps from Python C extensions
-        # (sounddevice, soundfile, librosa's audioread/soxr, etc.) — so
+        # (sounddevice, soundfile, librosa's audioread/soxr, etc.) - so
         # they stay pinned to /opt/homebrew or /usr/local and crash on
         # any other Mac. dylibbundler walks every Mach-O in the bundle
         # and rewrites all install names to @rpath, copying missing
         # libs into Contents/Frameworks/.
-        # macOS default /bin/bash is 3.2 — no `mapfile`, no process
+        # macOS default /bin/bash is 3.2 - no `mapfile`, no process
         # substitution-friendly arrays. Build the -x flag list with a
         # plain while-read loop instead.
         shell: bash
@@ -310,7 +310,7 @@ jobs:
       - name: Build distributable DMG
         # Ship as a single DMG instead of a folder of files. DMG preserves
         # the .app bundle structure, executable bits, and code signature
-        # across download — none of which a plain zip reliably does.
+        # across download - none of which a plain zip reliably does.
         # Includes a README and a one-click "Setup.command" for the rare
         # case where Gatekeeper still blocks the unsigned-by-Apple bundle.
         run: |
@@ -323,7 +323,7 @@ jobs:
           cp presets/rt_blank.json    "$STAGE/presets/" || true
           # Convenience link so users can drag-install if they prefer.
           ln -s /Applications "$STAGE/Applications"
-          # First-run helper — strips quarantine that the browser attaches
+          # First-run helper - strips quarantine that the browser attaches
           # on download. Users only need this if right-click → Open also
           # fails (rare, but happens on locked-down corporate Macs).
           cat > "$STAGE/Setup (first run).command" << 'EOF'
@@ -351,7 +351,7 @@ jobs:
   # 3. Linux  (best-effort)
   # ───────────────────────────────────────────────────────────────────────────
   build-linux:
-    name: Build — Linux
+    name: Build - Linux
     runs-on: ubuntu-22.04
     continue-on-error: true
 
@@ -391,7 +391,7 @@ jobs:
           pip install pyinstaller
 
       - name: Build DiscVPC01 (Python)
-        # PyInstaller has no meaningful --icon flag for ELF on Linux —
+        # PyInstaller has no meaningful --icon flag for ELF on Linux -
         # the window icon is set at runtime via Tk iconphoto from the
         # bundled CDDRIVE.png (resolved through sys._MEIPASS).
         run: |
@@ -506,7 +506,7 @@ jobs:
       - name: Stage release files
         run: |
           cd windows-files && zip -r ../Disc-VPC-01-windows.zip . && cd ..
-          # macOS artifact is already a single DMG — just rename into place.
+          # macOS artifact is already a single DMG - just rename into place.
           if [ -f macos-files/Disc-VPC-01-macos.dmg ]; then
             mv macos-files/Disc-VPC-01-macos.dmg ./Disc-VPC-01-macos.dmg
           fi
@@ -518,7 +518,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Disc VPC 01 — ${{ github.ref_name }}"
+          name: "Disc VPC 01 - ${{ github.ref_name }}"
           draft: false
           prerelease: false
           files: |

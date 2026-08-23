@@ -54,27 +54,27 @@ EFFECT_AUDIO_COUPLING: Dict[str, Tuple[str, DefectFn, str]] = {
         'Срез ВЧ на 6 кГц (полоса VHS HiFi) + IIR-comb-нотч около 120 Гц, '
         'дающий металлический фазовый смаз аналоговой плёнки + медленная '
         '0.6 Гц LFO детюнит питч на ~0.4 процента (wow & flutter). '
-        'В результате — полосово-ограниченный, слегка «укачанный» звук.'
+        'В результате - полосово-ограниченный, слегка «укачанный» звук.'
     ),
     'fx_vsync_roll': (
         'audio: pitch wobble',
         defect_pitch_wobble,
         'A slow 0.4 Hz LFO smoothly bends pitch up and down by ~1.2 '
-        'percent — three times deeper than VHS wow. Sounds like a tape '
+        'percent - three times deeper than VHS wow. Sounds like a tape '
         'player whose motor is unstable: pitch never sits still.\n──\n'
         'Медленная 0.4 Гц LFO плавно гнёт питч вверх-вниз на ~1.2 '
-        'процента — втрое глубже VHS wow. Звучит как магнитофон с '
+        'процента - втрое глубже VHS wow. Звучит как магнитофон с '
         'нестабильным мотором: высота тона никогда не стоит на месте.'
     ),
     'fx_pframe_lag': (
         'audio: ghost reverb',
         defect_ghost_reverb,
         'Three fixed echoes at 35 / 90 / 170 ms with fading volume '
-        '(0.40 / 0.25 / 0.15) — a poor mans early-reflection reverb. '
+        '(0.40 / 0.25 / 0.15) - a poor mans early-reflection reverb. '
         'Audio "lags behind itself" the way the picture lags behind '
         'the source frame.\n──\n'
         'Три фиксированных эха на 35 / 90 / 170 мс с затухающей '
-        'громкостью (0.40 / 0.25 / 0.15) — упрощённый early-reflection '
+        'громкостью (0.40 / 0.25 / 0.15) - упрощённый early-reflection '
         'ревер. Звук «отстаёт от самого себя» так же, как изображение '
         'отстаёт от исходного кадра.'
     ),
@@ -84,21 +84,21 @@ EFFECT_AUDIO_COUPLING: Dict[str, Tuple[str, DefectFn, str]] = {
         'Random ~60 ms windows (~4 per second) are aggressively '
         'quantised to 4-bit (16 levels). Audio briefly drops into harsh '
         '8-bit-console resolution and recovers. Outside the bursts the '
-        'sound is untouched — percussive rather than a wash.\n──\n'
+        'sound is untouched - percussive rather than a wash.\n──\n'
         'Случайные окна ~60 мс (~4 в секунду) жёстко квантуются до '
         '4 бит (16 уровней). Звук кратко проваливается в грубое разрешение '
         '8-битной консоли и восстанавливается. Вне burst-ов звук не '
-        'тронут — эффект перкуссивный, не сплошной.'
+        'тронут - эффект перкуссивный, не сплошной.'
     ),
     'fx_wrong_mvec': (
         'audio: sample swap',
         defect_sample_swap,
         'Random ~35 ms windows (~6 per second) are REPLACED with audio '
-        'copied from a different random position in the track — right '
+        'copied from a different random position in the track - right '
         'type of audio appears in the wrong place, the audio analogue '
         'of wrong macroblocks surfacing in wrong locations.\n──\n'
         'Случайные окна ~35 мс (~6 в секунду) ЗАМЕНЯЮТСЯ аудио, '
-        'скопированным из другой случайной позиции трека — правильный '
+        'скопированным из другой случайной позиции трека - правильный '
         'тип звука всплывает не на своём месте, аудио-аналог чужих '
         'макроблоков в неправильных позициях.'
     ),
@@ -107,11 +107,11 @@ EFFECT_AUDIO_COUPLING: Dict[str, Tuple[str, DefectFn, str]] = {
         defect_self_echo,
         'Single-tap delay at 220 ms with 0.45 feedback. Audio repeats '
         'at exponentially fading amplitude, then those repeats feed '
-        'back into themselves — recursive echo that "eats itself" the '
+        'back into themselves - recursive echo that "eats itself" the '
         'same way the visual rectangles do.\n──\n'
         'Одинарный delay 220 мс с feedback 0.45. Звук повторяется с '
         'экспоненциально затухающей громкостью, и эти повторы сами '
-        'подаются обратно — рекурсивное эхо, которое «жрёт себя» '
+        'подаются обратно - рекурсивное эхо, которое «жрёт себя» '
         'так же, как визуальные прямоугольники.'
     ),
     'fx_cursor_storm': (
@@ -119,22 +119,22 @@ EFFECT_AUDIO_COUPLING: Dict[str, Tuple[str, DefectFn, str]] = {
         defect_cursor_clicks,
         '~12 short bipolar 4-sample clicks per second sprinkled over '
         'the track at random positions and amplitudes. Sounds like '
-        'contact-crackle / pointer-click rain — fits the swarm of '
+        'contact-crackle / pointer-click rain - fits the swarm of '
         'crawling cursors visually.\n──\n'
         '~12 коротких биполярных кликов по 4 сэмпла в секунду, '
         'разбросанных по треку в случайных позициях и амплитудах. '
-        'Звучит как треск контакта / дождь клик-курсоров — '
+        'Звучит как треск контакта / дождь клик-курсоров - '
         'соответствует ползающему рою курсоров визуально.'
     ),
     'fx_bsod_shred': (
         'audio: static bursts',
         defect_bsod_static,
         'Random ~90 ms windows (~1.5 per second) are REPLACED with '
-        'harsh white noise — the audio is "shredded" exactly where '
+        'harsh white noise - the audio is "shredded" exactly where '
         'the bluescreen bands shred the picture. Per-burst gain is '
         'randomised so they vary in severity.\n──\n'
         'Случайные окна ~90 мс (~1.5 в секунду) ЗАМЕНЯЮТСЯ резким '
-        'белым шумом — звук «шинкуется» там же, где синеэкранные '
+        'белым шумом - звук «шинкуется» там же, где синеэкранные '
         'полосы шинкуют картинку. Громкость каждого burst рандомна, '
         'поэтому по тяжести они разные.'
     ),
@@ -214,7 +214,7 @@ def apply_passthrough_audio_defects(audio_path: str, cfg: dict,
             try:
                 samples = fn(samples, sr)
             except Exception as exc:                      # noqa: BLE001
-                log(f'Audio defect "{label}" failed ({exc!r}) — skipped.')
+                log(f'Audio defect "{label}" failed ({exc!r}) - skipped.')
 
         # Дефекты могут слегка выходить за шкалу - клампим перед записью.
         samples = np.clip(samples, -1.0, 1.0)

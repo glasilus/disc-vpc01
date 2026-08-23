@@ -1,4 +1,4 @@
-# Disc VPC 01 — User Manual
+# Disc VPC 01 - User Manual
 
 **Version:** 0.6.0
 **Offline editor:** Python 3.10.x · Windows 10/11 (macOS, Ubuntu 22.* best-effort)
@@ -8,14 +8,14 @@
 
 ## Table of Contents
 
-- [Disc VPC 01 — User Manual](#disc-vpc-01--user-manual)
+- [Disc VPC 01 - User Manual](#disc-vpc-01--user-manual)
   - [Table of Contents](#table-of-contents)
   - [1. Overview](#1-overview)
   - [2. Installation](#2-installation)
     - [Offline editor (Python)](#offline-editor-python)
     - [Real-time R-T (C++)](#real-time-r-t-c)
     - [Pre-built executables](#pre-built-executables)
-  - [3. Disc VPC 01 — Offline Editor](#3-disc-vpc-01--offline-editor)
+  - [3. Disc VPC 01 - Offline Editor](#3-disc-vpc-01--offline-editor)
     - [3.1 Interface Layout](#31-interface-layout)
     - [3.2 Loading Source Files](#32-loading-source-files)
     - [3.3 Audio Analysis Engine](#33-audio-analysis-engine)
@@ -23,19 +23,19 @@
     - [3.4a Anatomy of an Effect Block](#34a-anatomy-of-an-effect-block)
     - [3.4b Navigation Bar](#34b-navigation-bar)
     - [3.4c Audio-Reactive Controls](#34c-audio-reactive-controls)
-    - [3.5 Effects — Source Feed](#35-effects--source-feed)
-    - [3.6 Effects — Raster Fault](#36-effects--raster-fault)
-    - [3.7 Effects — Feedback Bus](#37-effects--feedback-bus)
-    - [3.8 Effects — Tape Rot](#38-effects--tape-rot)
-    - [3.8a Effects — Codec Rot](#38a-effects--codec-rot)
-    - [3.8b Effects — Malware](#38b-effects--malware)
-    - [3.8c Effects — Paint Canvas](#38c-effects--paint-canvas)
-    - [3.8d Effects — Windows Media Player](#38d-effects--windows-media-player)
-    - [3.9 Effects — Overlays and Chroma Key](#39-effects--overlays-and-chroma-key)
+    - [3.5 Effects - Source Feed](#35-effects--source-feed)
+    - [3.6 Effects - Raster Fault](#36-effects--raster-fault)
+    - [3.7 Effects - Feedback Bus](#37-effects--feedback-bus)
+    - [3.8 Effects - Tape Rot](#38-effects--tape-rot)
+    - [3.8a Effects - Codec Rot](#38a-effects--codec-rot)
+    - [3.8b Effects - Malware](#38b-effects--malware)
+    - [3.8c Effects - Paint Canvas](#38c-effects--paint-canvas)
+    - [3.8d Effects - Windows Media Player](#38d-effects--windows-media-player)
+    - [3.9 Effects - Overlays and Chroma Key](#39-effects--overlays-and-chroma-key)
     - [Chroma Key (Green Screen)](#chroma-key-green-screen)
-    - [3.10 Effects — DSP Kernel](#310-effects--dsp-kernel)
+    - [3.10 Effects - DSP Kernel](#310-effects--dsp-kernel)
     - [3.10b Hide Color-Altering Effects](#310b-hide-color-altering-effects)
-    - [3.10c Effects — Geometry Fault](#310c-effects--geometry-fault)
+    - [3.10c Effects - Geometry Fault](#310c-effects--geometry-fault)
     - [3.10d FORMULA Tab](#310d-formula-tab)
     - [3.11 Export Settings](#311-export-settings)
     - [3.12 Presets](#312-presets)
@@ -44,7 +44,7 @@
     - [3.15 Multiple Video Sources](#315-multiple-video-sources)
     - [3.16 Silence Treatment](#316-silence-treatment)
     - [3.17 Passthrough Mode](#317-passthrough-mode)
-  - [4. Disc VPC 01 R-T — Real-Time (C++)](#4-disc-vpc-01-r-t--real-time-c)
+  - [4. Disc VPC 01 R-T - Real-Time (C++)](#4-disc-vpc-01-r-t--real-time-c)
     - [4.1 Architecture](#41-architecture)
     - [4.2 Build from source](#42-build-from-source)
     - [4.3 Interface Layout](#43-interface-layout)
@@ -53,7 +53,7 @@
     - [4.6 Canvas and Aspect](#46-canvas-and-aspect)
     - [4.7 Output Window (Second Display)](#47-output-window-second-display)
     - [4.8 Frame-Selection Mode](#48-frame-selection-mode)
-    - [4.9 Active Video — Clip Slots](#49-active-video--clip-slots)
+    - [4.9 Active Video - Clip Slots](#49-active-video--clip-slots)
     - [4.10 Effects](#410-effects)
     - [4.11 Presets](#411-presets)
     - [4.12 Scenes](#412-scenes)
@@ -62,8 +62,8 @@
     - [4.15 Diagnostic Log](#415-diagnostic-log)
   - [5. Segment Types Reference](#5-segment-types-reference)
   - [6. Recommended Workflows](#6-recommended-workflows)
-    - [Disc VPC 01 — Iterative editing](#disc-vpc-01--iterative-editing)
-    - [Disc VPC 01 R-T — Live performance](#disc-vpc-01-r-t--live-performance)
+    - [Disc VPC 01 - Iterative editing](#disc-vpc-01--iterative-editing)
+    - [Disc VPC 01 R-T - Live performance](#disc-vpc-01-r-t--live-performance)
   - [7. Troubleshooting](#7-troubleshooting)
 
 ---
@@ -182,11 +182,11 @@ executable on every launch - see §4.15.
 
 ---
 
-## 3. Disc VPC 01 — Offline Editor
+## 3. Disc VPC 01 - Offline Editor
 
 **At a glance:** load a song, load a video (or several), pick a preset, click DRAFT to see a quick low-res preview, tweak, then click RENDER FULL VIDEO. That's the whole loop.
 
-> **First-launch wait.** `DiscVPC01.exe` is a self-extracting bundle: the first window can take **2–3 minutes** to appear after you double-click. Nothing is broken - Python, the bundled ffmpeg, and the analysis libraries are unpacking in the background. Later launches in the same session are faster, but never instant. Give the first start room to breathe.
+> **First-launch wait.** `DiscVPC01.exe` is a self-extracting bundle: the first window can take **2-3 minutes** to appear after you double-click. Nothing is broken - Python, the bundled ffmpeg, and the analysis libraries are unpacking in the background. Later launches in the same session are faster, but never instant. Give the first start room to breathe.
 
 ### 3.1 Interface Layout
 
@@ -204,9 +204,9 @@ The **EFFECTS** tab opens with a navigation bar (search, filters, jump-to-group,
 
 Two files need to be loaded before you can render anything:
 
-**Load Audio (WAV / MP3)** — the audio track that drives the entire analysis. The engine reads this file in full before any rendering begins. Supported formats: `.wav`, `.mp3`, and any format readable by `librosa`.
+**Load Audio (WAV / MP3)** - the audio track that drives the entire analysis. The engine reads this file in full before any rendering begins. Supported formats: `.wav`, `.mp3`, and any format readable by `librosa`.
 
-**Load Source Video** — the video clip that will be cut and processed. The engine reads random or scene-detected frames from this clip to assemble the output. Any resolution is accepted; the output resolution is determined by the export settings.
+**Load Source Video** - the video clip that will be cut and processed. The engine reads random or scene-detected frames from this clip to assemble the output. Any resolution is accepted; the output resolution is determined by the export settings.
 
 A green indicator dot (●) next to each button confirms the file has been loaded successfully.
 
@@ -218,11 +218,11 @@ Before it cuts anything, the program listens to your song from start to end and 
 
 Under the hood, this uses `librosa` and runs the following steps:
 
-1. **Onset detection** — identifies transient attacks in the waveform (drum hits, note onsets, etc.)
-2. **Beat tracking** — extracts the beat grid for snap-to-beat alignment
-3. **RMS computation** — calculates root-mean-square energy for each segment
-4. **Spectral flatness** — measures how "noise-like" the spectrum is (white noise = 1.0, pure tone ≈ 0)
-5. **Segment classification** — assigns each segment one of six types (see §5)
+1. **Onset detection** - identifies transient attacks in the waveform (drum hits, note onsets, etc.)
+2. **Beat tracking** - extracts the beat grid for snap-to-beat alignment
+3. **RMS computation** - calculates root-mean-square energy for each segment
+4. **Spectral flatness** - measures how "noise-like" the spectrum is (white noise = 1.0, pure tone ≈ 0)
+5. **Segment classification** - assigns each segment one of six types (see §5)
 
 This analysis runs once per session per audio file. Results are cached in memory for repeated renders.
 
@@ -248,13 +248,13 @@ Recommended for source material with distinct visual scenes (films, footage reel
 
 ---
 
-**Global Chaos Level** *(0.0 – 1.0)*
+**Global Chaos Level** *(0.0 - 1.0)*
 
 Controls the overall randomness of clip selection. At `0.0`, clips are chosen predictably based on scene detection or sequential order. At `1.0`, every cut selects a fully random frame regardless of scene boundaries or sequential position. Also scales the probability of most effects firing.
 
 ---
 
-**Beat Threshold** *(0.5 – 2.0)*
+**Beat Threshold** *(0.5 - 2.0)*
 
 The multiplier applied to the mean RMS to determine whether a segment is "loud." A segment is loud if:
 
@@ -265,24 +265,24 @@ segment_rms > rms_mean × threshold
 Lower values → more segments classified as loud → more cuts and effects. Higher values → only the loudest peaks trigger reactions.
 
 **Recommended starting values:**
-- Quiet or dynamic material: `0.9 – 1.1`
-- Dense/compressed material: `1.3 – 1.6`
+- Quiet or dynamic material: `0.9 - 1.1`
+- Dense/compressed material: `1.3 - 1.6`
 
 ---
 
-**Transient Sensitivity** *(0.1 – 1.5)*
+**Transient Sensitivity** *(0.1 - 1.5)*
 
 Controls the threshold for detecting a sharp attack (rapid RMS rise). Used to classify IMPACT segments. Lower values detect more transients; higher values only respond to very abrupt hits.
 
 ---
 
-**Min Cut Duration (sec)** *(0.0 – 0.3)*
+**Min Cut Duration (sec)** *(0.0 - 0.3)*
 
-Segments shorter than this value are merged with the following segment and do not produce a cut. Prevents micro-cuts and flickering on dense audio. Typical useful range: `0.04 – 0.1`.
+Segments shorter than this value are merged with the following segment and do not produce a cut. Prevents micro-cuts and flickering on dense audio. Typical useful range: `0.04 - 0.1`.
 
 ---
 
-**Scene Buffer Size** *(2 – 30)*
+**Scene Buffer Size** *(2 - 30)*
 
 The number of unique scene timestamps held in memory for random selection during high-chaos moments. A larger buffer allows more variety; a smaller buffer causes the edit to cycle through fewer scenes more rapidly.
 
@@ -292,13 +292,13 @@ The number of unique scene timestamps held in memory for random selection during
 
 When enabled, each detected onset is snapped to the nearest beat-grid position if it falls within the **Beat Snap Tolerance** window. This aligns cuts more tightly to the rhythmic pulse of the track.
 
-**Beat Snap Tolerance** *(0.01 – 0.15 sec)* — the maximum distance an onset can be moved to snap to a beat. If the onset is farther than this from the nearest beat, it is left in place. When snap is on, the detected global BPM appears in the status log next to the segment count (`Audio: 198.4s | Segments: 412 | 142.0 BPM`).
+**Beat Snap Tolerance** *(0.01 - 0.15 sec)* - the maximum distance an onset can be moved to snap to a beat. If the onset is farther than this from the nearest beat, it is left in place. When snap is on, the detected global BPM appears in the status log next to the segment count (`Audio: 198.4s | Segments: 412 | 142.0 BPM`).
 
 ---
 
-**Manual BPM** *(checkbox + numeric field, 20 – 400)*
+**Manual BPM** *(checkbox + numeric field, 20 - 400)*
 
-When the auto-detected BPM is wrong (typical with sparse drums, half-time genres, or tracks where librosa locks onto a sub-harmonic), tick **Use Manual BPM** and type the value you actually want. The engine then bypasses beat tracking and lays a uniform grid at the chosen tempo — onset detection still runs, but snap-to-beat now uses your grid instead of the detected one.
+When the auto-detected BPM is wrong (typical with sparse drums, half-time genres, or tracks where librosa locks onto a sub-harmonic), tick **Use Manual BPM** and type the value you actually want. The engine then bypasses beat tracking and lays a uniform grid at the chosen tempo - onset detection still runs, but snap-to-beat now uses your grid instead of the detected one.
 
 Use this when you know the track tempo from a DAW, label release, or any tap-tempo tool. Leave the checkbox off to keep the auto-detected value.
 
@@ -320,23 +320,23 @@ Every effect in the EFFECTS tab follows the same pattern. Learn it once and you'
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Enable checkbox** — turns the effect on. When off, the effect is silent regardless of all other controls.
+**Enable checkbox** - turns the effect on. When off, the effect is silent regardless of all other controls.
 
-**[?] icon** — hover to read a tooltip explaining what this effect does. Tooltips are in English and Russian (separated by a divider). Almost every label, slider, and checkbox in the program has one — when in doubt, hover.
+**[?] icon** - hover to read a tooltip explaining what this effect does. Tooltips are in English and Russian (separated by a divider). Almost every label, slider, and checkbox in the program has one - when in doubt, hover.
 
-**Chance** *(0.0 – 1.0)* — probability of the effect firing when a suitable audio segment passes through. `0.0` = never, `1.0` = every eligible segment. Each effect declares a list of segment types it responds to (see §5) — even at chance `1.0` it won't fire on segments outside that list. The displayed value is the user-set chance; internally it's also scaled by **Global Chaos** (the master dial), so identical chance values produce more aggressive output at high chaos.
+**Chance** *(0.0 - 1.0)* - probability of the effect firing when a suitable audio segment passes through. `0.0` = never, `1.0` = every eligible segment. Each effect declares a list of segment types it responds to (see §5) - even at chance `1.0` it won't fire on segments outside that list. The displayed value is the user-set chance; internally it's also scaled by **Global Chaos** (the master dial), so identical chance values produce more aggressive output at high chaos.
 
-Effects without a chance slider (Stutter, Feedback Loop) fire on every eligible segment when enabled — they are designed to be omnipresent rather than punctual.
+Effects without a chance slider (Stutter, Feedback Loop) fire on every eligible segment when enabled - they are designed to be omnipresent rather than punctual.
 
-**always** *(checkbox)* — bypasses the segment-type triggers and the chance slider for this one effect. When checked, the effect fires on **every frame** regardless of the audio. Use this when you want a constant base treatment (e.g. permanent scanlines or fisheye) that the audio-reactive effects layer on top of.
+**always** *(checkbox)* - bypasses the segment-type triggers and the chance slider for this one effect. When checked, the effect fires on **every frame** regardless of the audio. Use this when you want a constant base treatment (e.g. permanent scanlines or fisheye) that the audio-reactive effects layer on top of.
 
 This is per-effect: turning `always` on for *Scanlines* does not affect any other effect's audio reactivity.
 
-**Always-on intensity** *(0.0 – 1.0)* — fixed intensity used while `always` is on. The slider is **hidden** when `always` is off (no point in showing controls that have no effect). When `always` is off, the effect uses audio-derived intensity instead.
+**Always-on intensity** *(0.0 - 1.0)* - fixed intensity used while `always` is on. The slider is **hidden** when `always` is off (no point in showing controls that have no effect). When `always` is off, the effect uses audio-derived intensity instead.
 
-**Effect-specific parameters** — sliders and combos beneath the standard controls. Their meaning is described in the per-effect sections below.
+**Effect-specific parameters** - sliders and combos beneath the standard controls. Their meaning is described in the per-effect sections below.
 
-**audio: ...** *(checkbox, only on some effects, only visible in Passthrough mode)* — when ticked, the source audio is also "broken" in a way that pairs with this visual effect. The checkbox text spells out what that defect does (`audio: tape wobble + bandlimit`, `audio: bitcrush bursts`, `audio: ghost reverb`, etc.) — hover the checkbox for an exact description. Hidden when Passthrough is off, since the audio defect pipeline only runs in Passthrough mode. See §3.17 for the full list.
+**audio: ...** *(checkbox, only on some effects, only visible in Passthrough mode)* - when ticked, the source audio is also "broken" in a way that pairs with this visual effect. The checkbox text spells out what that defect does (`audio: tape wobble + bandlimit`, `audio: bitcrush bursts`, `audio: ghost reverb`, etc.) - hover the checkbox for an exact description. Hidden when Passthrough is off, since the audio defect pipeline only runs in Passthrough mode. See §3.17 for the full list.
 
 ---
 
@@ -344,16 +344,16 @@ This is per-effect: turning `always` on for *Scanlines* does not affect any othe
 
 With 50+ effects spread across a dozen accordion groups, scrolling to find one gets old fast. A sticky navigation bar sits at the top of the **EFFECTS** tab, above the effect list, so it stays in reach no matter how far down you scroll. It's purely a *view* control - nothing it does changes a single effect setting, so it can never affect what a preset saves.
 
-**Row 1 — search and filters:**
+**Row 1 - search and filters:**
 
-- **Search** — type to filter the whole list at once. It matches "like a search engine": each word you type must appear somewhere in an effect's **name OR its description** (the same text you see in the `[?]` tooltip). So `rgb` finds *RGB Shift*; `tape` finds anything whose description mentions tape; `left chroma` requires both words to match. Groups that contain a hit auto-expand; everything else is hidden until you clear the box. Press `Esc` or click `✕` to reset.
-- **Active only** — show only the effects that are currently enabled. A fast way to review "what's actually on" without scrolling past everything that's off. It updates live as you toggle effects, and changes no settings.
-- **Hide color-altering effects** — the colour-preservation toggle described in §3.10b.
+- **Search** - type to filter the whole list at once. It matches "like a search engine": each word you type must appear somewhere in an effect's **name OR its description** (the same text you see in the `[?]` tooltip). So `rgb` finds *RGB Shift*; `tape` finds anything whose description mentions tape; `left chroma` requires both words to match. Groups that contain a hit auto-expand; everything else is hidden until you clear the box. Press `Esc` or click `✕` to reset.
+- **Active only** - show only the effects that are currently enabled. A fast way to review "what's actually on" without scrolling past everything that's off. It updates live as you toggle effects, and changes no settings.
+- **Hide color-altering effects** - the colour-preservation toggle described in §3.10b.
 
-**Row 2 — jump and fold:**
+**Row 2 - jump and fold:**
 
-- **⤓ Jump to group ▾** — a dropdown listing every group; pick one to scroll straight to it and expand it. The groups are ordered as a loose signal chain, and share a vocabulary where **Fault** marks sudden-glitch families and **Rot** marks gradual-decay ones.
-- **⊟ Collapse all / ⊞ Expand all** — one toggle to fold every group shut (tames the long scroll) and to open them all again.
+- **⤓ Jump to group ▾** - a dropdown listing every group; pick one to scroll straight to it and expand it. The groups are ordered as a loose signal chain, and share a vocabulary where **Fault** marks sudden-glitch families and **Rot** marks gradual-decay ones.
+- **⊟ Collapse all / ⊞ Expand all** - one toggle to fold every group shut (tames the long scroll) and to open them all again.
 
 Every control has a hover tooltip in English and Russian.
 
@@ -363,38 +363,38 @@ Every control has a hover tooltip in English and Russian.
 
 Most effects take their intensity from the *segment* - one loudness value for the whole slice between two cuts. A handful can instead follow the music **frame by frame**, reacting to specific frequency bands or to individual beats inside a held note. These are opt-in extras: left at their defaults, every effect behaves exactly as it always has, and existing presets are untouched.
 
-Three controls show up — only on the effects that support them, as indented combos inside the effect block:
+Three controls show up - only on the effects that support them, as indented combos inside the effect block:
 
-**Audio Drive** *(segment / auto / bass / mid / high)* — chooses what drives the effect's intensity on every frame:
+**Audio Drive** *(segment / auto / bass / mid / high)* - chooses what drives the effect's intensity on every frame:
 
-- `segment` *(default)* — overall loudness of the current segment; the classic behaviour.
-- `auto` — whichever of bass / mid / high is loudest at that instant. Reacts on any track regardless of its spectral balance — the safe pick when you're unsure.
-- `bass` / `mid` / `high` — lock the effect to one band. `bass` pulses on the kick, `high` fires on hats and cymbals, `mid` rides vocals and leads.
+- `segment` *(default)* - overall loudness of the current segment; the classic behaviour.
+- `auto` - whichever of bass / mid / high is loudest at that instant. Reacts on any track regardless of its spectral balance - the safe pick when you're unsure.
+- `bass` / `mid` / `high` - lock the effect to one band. `bass` pulses on the kick, `high` fires on hats and cymbals, `mid` rides vocals and leads.
 
-Each band is normalised to its own peak across the track, so even a bass-light song still reaches full strength at its bassiest moments — a band-driven effect is never silently dead. If a band genuinely carries no energy at all, use `auto`.
+Each band is normalised to its own peak across the track, so even a bass-light song still reaches full strength at its bassiest moments - a band-driven effect is never silently dead. If a band genuinely carries no energy at all, use `auto`.
 
 Effects with Audio Drive: **RGB Shift**, **Block Glitch**, **Bad Signal**, **Bit Flip**, **Mosaic Pulse**, **Zoom Glitch**, **Feedback Loop**.
 
-**Beat Gate** *(off / beat / onset)* — restricts the effect to fire only on a beat frame *inside* a segment:
+**Beat Gate** *(off / beat / onset)* - restricts the effect to fire only on a beat frame *inside* a segment:
 
-- `off` *(default)* — no gating; the effect fires as usual.
-- `beat` — only on detected beats.
-- `onset` — on any transient.
+- `off` *(default)* - no gating; the effect fires as usual.
+- `beat` - only on detected beats.
+- `onset` - on any transient.
 
-Because cuts already land on onsets, this only adds something for effects that would otherwise run across a whole held segment — it lets them punch on the pulse instead of smearing through it (a strobing invert, a zoom that snaps on the kick). Effects with Beat Gate: **Negative**, **Zoom Glitch**.
+Because cuts already land on onsets, this only adds something for effects that would otherwise run across a whole held segment - it lets them punch on the pulse instead of smearing through it (a strobing invert, a zoom that snaps on the kick). Effects with Beat Gate: **Negative**, **Zoom Glitch**.
 
-**Audio React** *(off / on)* — a per-effect switch for effects whose *structure* changes with the sound, not just their intensity. Off keeps the plain behaviour; on wires the effect to the spectrum in a bespoke way:
+**Audio React** *(off / on)* - a per-effect switch for effects whose *structure* changes with the sound, not just their intensity. Off keeps the plain behaviour; on wires the effect to the spectrum in a bespoke way:
 
-- **Feedback Loop** — the trail buffer clears on every beat, so echoes reset on the kick instead of only on IMPACT segments.
-- **Resonant Rows** — the visual resonance tracks the music's spectral centroid: the ringing rises and falls with the pitch of the track (a rising synth lifts the resonance).
-- **FFT Phase Corrupt** — the audio spectrum is mapped onto the frame's own frequency rings, so the picture breaks up at exactly the spatial frequencies where the music currently has energy.
-- **Spatial Reverb** — the echo tail follows onset density: busy percussion gives short, tight echoes; sparse passages open into long tails.
+- **Feedback Loop** - the trail buffer clears on every beat, so echoes reset on the kick instead of only on IMPACT segments.
+- **Resonant Rows** - the visual resonance tracks the music's spectral centroid: the ringing rises and falls with the pitch of the track (a rising synth lifts the resonance).
+- **FFT Phase Corrupt** - the audio spectrum is mapped onto the frame's own frequency rings, so the picture breaks up at exactly the spatial frequencies where the music currently has energy.
+- **Spatial Reverb** - the echo tail follows onset density: busy percussion gives short, tight echoes; sparse passages open into long tails.
 
-All three are ordinary effect parameters — they carry hover tooltips in English and Russian, and presets save them like any other slider or combo.
+All three are ordinary effect parameters - they carry hover tooltips in English and Russian, and presets save them like any other slider or combo.
 
 ---
 
-### 3.5 Effects — Source Feed
+### 3.5 Effects - Source Feed
 
 These are the most-used visual treatments - flashes, stutters, ghost trails, pixel-sort, datamosh, ASCII. Each has an on/off switch and, where it makes sense, a **chance** slider, which is just "how often should this fire when a suitable moment comes up." `0.0` = never. `1.0` = every time.
 
@@ -416,7 +416,7 @@ Repeats the first micro-segment of an impact 2, 4, or 8 times in rapid successio
 
 Inserts a brief white or black frame (or a blend toward white/black) at moments of sharp energy change. The intensity of the flash scales with the segment's intensity value.
 
-**Chance** *(0.0 – 1.0)* — probability of firing on each eligible segment.
+**Chance** *(0.0 - 1.0)* - probability of firing on each eligible segment.
 
 ---
 
@@ -426,7 +426,7 @@ Inserts a brief white or black frame (or a blend toward white/black) at moments 
 
 Blends the current frame with the previous frame, creating a motion trail or ghosting effect. Suitable for slow builds and sustained sections.
 
-**Opacity** *(0.0 – 1.0)* — how strongly the previous frame bleeds through. At `0.0` the effect is invisible; at `1.0` the image is nearly frozen.
+**Opacity** *(0.0 - 1.0)* - how strongly the previous frame bleeds through. At `0.0` the effect is invisible; at `1.0` the image is nearly frozen.
 
 ---
 
@@ -436,25 +436,25 @@ Blends the current frame with the previous frame, creating a motion trail or gho
 
 Sorts pixels within selected horizontal or vertical strips by their luminance, hue, or saturation values. Produces a classic glitch art aesthetic with multiple algorithms ranging from organic block-melting to After Effects-style liquid bleeding.
 
-**Chance** *(0.0 – 1.0)* — probability per eligible segment.
+**Chance** *(0.0 - 1.0)* - probability per eligible segment.
 
-**Pixel Sort Intensity** *(0.0 – 1.0)* — controls the size (height/width) of the strips being sorted. At low values, only thin bands are affected; at high values, nearly the entire frame is sorted.
+**Pixel Sort Intensity** *(0.0 - 1.0)* - controls the size (height/width) of the strips being sorted. At low values, only thin bands are affected; at high values, nearly the entire frame is sorted.
 
-**Sort Axis** — the pixel property used as the sort key:
-- `luminance` — sorts by perceived brightness (default, most legible)
-- `hue` — sorts by colour angle in HSV space (more colourful result)
-- `saturation` — sorts by colour purity
+**Sort Axis** - the pixel property used as the sort key:
+- `luminance` - sorts by perceived brightness (default, most legible)
+- `hue` - sorts by colour angle in HSV space (more colourful result)
+- `saturation` - sorts by colour purity
 
-**Sort Mode** — the sorting algorithm to apply:
-- `block` — *(Default / original commit behavior)* flattens the entire strip and sorts all pixels globally. Reorganizes the image into crystalline, melting blocks.
-- `streaks` — *(After Effects / threshold-based)* sorts only contiguous segments of pixels exceeding the **Streaks Threshold**, leaving other pixels as barriers. Creates beautiful flowing tails that outline shapes.
-- `columns` — *(Legacy 0.1.0 behavior)* shifts entire columns/rows intact based on their average value. Gives a TV rewind/tape-slip aesthetic.
+**Sort Mode** - the sorting algorithm to apply:
+- `block` - *(Default / original commit behavior)* flattens the entire strip and sorts all pixels globally. Reorganizes the image into crystalline, melting blocks.
+- `streaks` - *(After Effects / threshold-based)* sorts only contiguous segments of pixels exceeding the **Streaks Threshold**, leaving other pixels as barriers. Creates beautiful flowing tails that outline shapes.
+- `columns` - *(Legacy 0.1.0 behavior)* shifts entire columns/rows intact based on their average value. Gives a TV rewind/tape-slip aesthetic.
 
-**Sort Direction** — the axis of sorting:
-- `horizontal` — sorts along the horizontal rows.
-- `vertical` — sorts along the vertical columns.
+**Sort Direction** - the axis of sorting:
+- `horizontal` - sorts along the horizontal rows.
+- `vertical` - sorts along the vertical columns.
 
-**Streaks Threshold** *(0.0 – 1.0)* — the minimum luminance required to include a pixel in sorting (used only in `streaks` mode). Higher values limit the effect only to the brightest highlights, leaving dark shapes intact.
+**Streaks Threshold** *(0.0 - 1.0)* - the minimum luminance required to include a pixel in sorting (used only in `streaks` mode). Higher values limit the effect only to the brightest highlights, leaving dark shapes intact.
 
 ---
 
@@ -466,7 +466,7 @@ Motion-flow smear: the previous frame is warped along the picture's own motion v
 
 For the real codec-level mosh, use **True Datamosh** below.
 
-**Chance** *(0.0 - 1.0)* — probability per eligible segment.
+**Chance** *(0.0 - 1.0)* - probability per eligible segment.
 
 ---
 
@@ -478,16 +478,16 @@ The genuine article. A real MPEG-4 encoder and decoder run inside the effect, pe
 
 Consecutive triggered segments chain into one continuous "datamix" melt. The first segment that doesn't trigger snaps the picture back clean, exactly like a moshed stream hitting a surviving keyframe.
 
-**Chance** *(0.0 - 1.0)* — probability per eligible segment.
+**Chance** *(0.0 - 1.0)* - probability per eligible segment.
 
 **Mosh Mode:**
-- `melt` — I-frame dropping at cuts (the canonical datamosh smear)
-- `bloom` — one P-frame is decoded repeatedly, so its motion field compounds and moving regions grow out of themselves (the classic P-frame-duplication bloom)
-- `hybrid` — randomly picks melt, bloom or both per event
+- `melt` - I-frame dropping at cuts (the canonical datamosh smear)
+- `bloom` - one P-frame is decoded repeatedly, so its motion field compounds and moving regions grow out of themselves (the classic P-frame-duplication bloom)
+- `hybrid` - randomly picks melt, bloom or both per event
 
-**Bloom Frames** *(2 - 24)* — maximum length of a bloom burst in frames; the actual length scales with segment loudness.
+**Bloom Frames** *(2 - 24)* - maximum length of a bloom burst in frames; the actual length scales with segment loudness.
 
-**Block Crunch** *(0.0 - 1.0)* — bitrate starvation of the internal MPEG-4 stream. Low values give a smooth, almost painterly melt; high values give coarse 16 px macroblock soup with visible DCT blocks.
+**Block Crunch** *(0.0 - 1.0)* - bitrate starvation of the internal MPEG-4 stream. Low values give a smooth, almost painterly melt; high values give coarse 16 px macroblock soup with visible DCT blocks.
 
 ---
 
@@ -497,20 +497,20 @@ Consecutive triggered segments chain into one continuous "datamix" melt. The fir
 
 Converts the frame to ASCII art rendered back as an image. Each character represents a block of pixels, with the character density mapping to the luminance of that block.
 
-**Char Size (px)** *(4 – 40)* — the size of each character block in pixels. Smaller values produce finer detail; larger values give a more blocky, abstract look.
+**Char Size (px)** *(4 - 40)* - the size of each character block in pixels. Smaller values produce finer detail; larger values give a more blocky, abstract look.
 
-**Blend (0 – 1)** — composites the ASCII output over the original frame. At `0.0` the output is pure ASCII. At `1.0` the original frame is shown unchanged (effect invisible). Intermediate values overlay ASCII onto the source image.
+**Blend (0 - 1)** - composites the ASCII output over the original frame. At `0.0` the output is pure ASCII. At `1.0` the original frame is shown unchanged (effect invisible). Intermediate values overlay ASCII onto the source image.
 
 **ASCII Color Mode:**
-- `fixed` — all characters drawn in the configured FG color on the configured BG color
-- `original` — each character takes the average color of the source pixels it represents
-- `inverted` — same as `original` but with colors inverted
+- `fixed` - all characters drawn in the configured FG color on the configured BG color
+- `original` - each character takes the average color of the source pixels it represents
+- `inverted` - same as `original` but with colors inverted
 
-**ASCII FG/BG Color** — RGB sliders (0–255) for foreground and background in `fixed` mode.
+**ASCII FG/BG Color** - RGB sliders (0-255) for foreground and background in `fixed` mode.
 
 ---
 
-### 3.6 Effects — Raster Fault
+### 3.6 Effects - Raster Fault
 
 These effects simulate signal degradation, codec artefacts, and transmission errors.
 
@@ -527,7 +527,7 @@ Each effect has a **Chance** slider controlling the probability of firing on an 
 
 ---
 
-### 3.7 Effects — Feedback Bus
+### 3.7 Effects - Feedback Bus
 
 These effects carry multi-frame state, or involve heavier transforms than the rest of the roster.
 
@@ -535,7 +535,7 @@ These effects carry multi-frame state, or involve heavier transforms than the re
 
 **Feedback Loop**
 
-*Trigger: SUSTAIN, BUILD — fires on every eligible frame when enabled, no chance*
+*Trigger: SUSTAIN, BUILD - fires on every eligible frame when enabled, no chance*
 
 Blends the current frame with a decayed copy of itself accumulated over previous frames, creating a video feedback tunnel effect. The accumulation reinforces strong signals and fades quiet ones.
 
@@ -571,7 +571,7 @@ Chains several glitch effects in sequence on a single frame, compounding their r
 
 ---
 
-### 3.8 Effects — Tape Rot
+### 3.8 Effects - Tape Rot
 
 Tape Rot effects simulate worn or low-quality recording and playback media.
 
@@ -584,20 +584,20 @@ Tape Rot effects simulate worn or low-quality recording and playback media.
 | **VHS Tape (composite)** | BUILD, SUSTAIN | Full VHS-tape look in one effect. Colour smears sideways while edges stay sharp (the canonical Y/C separation), the picture breathes side-to-side sub-pixel by sub-pixel (wow & flutter), brightness mottles in slow patches, the bottom carries the torn rainbow band of head-switch noise, and a contrast crush + grain layer adds N-th-generation copy feel. One slider tunes the whole pipeline. Optional **Dust scratches** checkbox sprinkles rare 1-pixel-wide scratch lines on top. |
 | **VHS Tracking** | NOISE, DROP | Simulates VHS tape tracking errors: horizontal displacement at the top and bottom of the frame with luminance noise. |
 | **Interlace** | SUSTAIN | Splits even and odd scan lines and offsets them by a few pixels, simulating interlaced video. |
-| **Bad Signal** | DROP, NOISE | Overlays digital signal breakup artefacts — horizontal stripes, colour shifts, and noise bands. |
+| **Bad Signal** | DROP, NOISE | Overlays digital signal breakup artefacts - horizontal stripes, colour shifts, and noise bands. |
 | **Dithering** | SILENCE, SUSTAIN | Applies an ordered dither pattern, reducing the effective colour palette while adding a structured noise texture. |
-| **Zoom Glitch** | IMPACT | Anisotropic stretch — picks one axis (X *or* Y) at random, slams it to a peak scale on the trigger frame, then eases back to normal over several frames with a cubic curve. Not a single-frame pulse anymore: it's a directional snap with a curved return. |
+| **Zoom Glitch** | IMPACT | Anisotropic stretch - picks one axis (X *or* Y) at random, slams it to a peak scale on the trigger frame, then eases back to normal over several frames with a cubic curve. Not a single-frame pulse anymore: it's a directional snap with a curved return. |
 | **Sharpen** | Any | Unsharp mask. Boosts edge contrast aggressively. Pair with grainy / soft material when you want it to feel cut from glass instead of velvet. |
 
 Each effect has a **Chance** slider.
 
-**Zoom Glitch** has one extra parameter — **Snap-back Duration (frames)** *(2 – 24)* — controlling how many frames the eased return-to-normal takes. Short values feel like a punch; long values feel like a breath.
+**Zoom Glitch** has one extra parameter - **Snap-back Duration (frames)** *(2 - 24)* - controlling how many frames the eased return-to-normal takes. Short values feel like a punch; long values feel like a breath.
 
-**Sharpen** has two extras: **Amount** *(0 – 3)* — strength of the unsharp mask kernel — and **Radius** *(1 – 9)* — Gaussian blur radius for the low-pass that gets subtracted. Higher radius = halos appear around larger features.
+**Sharpen** has two extras: **Amount** *(0 - 3)* - strength of the unsharp mask kernel - and **Radius** *(1 - 9)* - Gaussian blur radius for the low-pass that gets subtracted. Higher radius = halos appear around larger features.
 
 ---
 
-### 3.8a Effects — Codec Rot
+### 3.8a Effects - Codec Rot
 
 The **CODEC ROT** group is for "the picture is wrong" effects - they look like the video file or the decoder is failing, rather than like decorative glitch art. The distinction from **RASTER FAULT** is simple: those decorate, these damage.
 
@@ -609,7 +609,7 @@ The **CODEC ROT** group is for "the picture is wrong" effects - they look like t
 
 Random rectangles inside the frame get filled with a downscaled copy of the *whole current frame*, so the picture appears to contain miniature copies of itself in places it shouldn't. At low intensity: one or two subtle picture-in-picture inserts. At high intensity, the recursion takes over - each rectangle contains an even smaller copy of the frame, which contains an even smaller copy, and so on. Reads like memory corruption, as if the GPU is reading from the same source pointer over and over.
 
-- *Density* *(0.0 – 1.0)* — how many rectangles per frame and how deeply they nest. Low = subtle inserts. High = frame fills with nested self-similar copies.
+- *Density* *(0.0 - 1.0)* - how many rectangles per frame and how deeply they nest. Low = subtle inserts. High = frame fills with nested self-similar copies.
 
 ---
 
@@ -619,7 +619,7 @@ Random rectangles inside the frame get filled with a downscaled copy of the *who
 
 Vertical-hold loss. The frame splits horizontally and the two halves stack in the wrong order; the cut position drifts up the picture so the seam crawls. A black tear band marks the cut, the way an old CRT showed the vertical retrace pulse when it lost vsync lock.
 
-- *Roll Speed* *(0.0 – 1.0)* — how fast the seam crawls and how thick the tear band is. Low = slow gentle roll with a hairline tear. High = fast scroll with a wide black tear band.
+- *Roll Speed* *(0.0 - 1.0)* - how fast the seam crawls and how thick the tear band is. Low = slow gentle roll with a hairline tear. High = fast scroll with a wide black tear band.
 
 ---
 
@@ -629,7 +629,7 @@ Vertical-hold loss. The frame splits horizontally and the two halves stack in th
 
 Stateful motion-delta carryover. The picture only partially "catches up" each frame, so motion smears with the past - the look of a video stream where the decoder is dropping P-frames. The lag compounds across frames: fire it more, and the trail gets heavier. Most visible on motion-changing moments (hits, builds, drops), and near-invisible on static images.
 
-- *Lag Amount* *(0.0 – 1.0)* — how much the picture trails behind the source. Low = slight motion blur. High = heavy "decoder is two frames behind" smear.
+- *Lag Amount* *(0.0 - 1.0)* - how much the picture trails behind the source. Low = slight motion blur. High = heavy "decoder is two frames behind" smear.
 
 ---
 
@@ -639,7 +639,7 @@ Stateful motion-delta carryover. The picture only partially "catches up" each fr
 
 The "bit rot" of failing flash storage. A sparse boolean mask flips one bit per affected pixel, and which bit-plane gets hit (LSB through MSB) scales with the slider. Low intensity gives sparse LSB jitter - subtle dithering. High intensity gives dense MSB flips - catastrophic colour shifts in plateaus of solid colour. Quiet rot during steady passages, masked by the chaos during noisy ones.
 
-- *Corruption* *(0.0 – 1.0)* — density of bit-flips and which bit-plane is targeted. Low = subtle dither. High = SD-card-going-bad colour cliffs.
+- *Corruption* *(0.0 - 1.0)* - density of bit-flips and which bit-plane is targeted. Low = subtle dither. High = SD-card-going-bad colour cliffs.
 
 ---
 
@@ -649,11 +649,11 @@ The "bit rot" of failing flash storage. A sparse boolean mask flips one bit per 
 
 Pseudo-MPEG with lost motion vectors. Roughly 10-30% of the frame's 16×16 macroblocks (driven by intensity) get overwritten with the contents of *another* 16×16 region of the same frame, located 32-64 px away. Reads exactly like an H.264 stream where the motion-vector field is corrupt: chunks of the image surface in places they don't belong, pieces of a face appear next to the face, a fragment of background floats over the subject.
 
-- *Block Density* *(0.0 – 1.0)* — fraction of macroblocks corrupted. Low = a few stray blocks. High = up to 30 % of the grid replaced with displaced content.
+- *Block Density* *(0.0 - 1.0)* - fraction of macroblocks corrupted. Low = a few stray blocks. High = up to 30 % of the grid replaced with displaced content.
 
 ---
 
-### 3.8b Effects — Malware
+### 3.8b Effects - Malware
 
 The **MALWARE** group is the Win95-malware-aesthetic shelf - effects that look like a 90s machine under attack rather than a video glitch. Four effects live here so far.
 
@@ -665,7 +665,7 @@ The **MALWARE** group is the Win95-malware-aesthetic shelf - effects that look l
 
 A swarm of authentic 16×22 Win95 arrow cursors crawls over every frame, each pointer following its own brownian-motion path with a short fading trail. Pointer state persists across frames so motion stays continuous. Most evocative during quiet passages (an eerie silent infestation) and steady sections (a background swarm). It doesn't react to hits - this is a slow-burn dread effect, not a punch.
 
-- *Swarm Size* *(0.0 – 1.0)* — number of pointers and how wildly they move. Low = a couple of pointers drifting. High = a full infestation of 12+ cursors with jittery trails.
+- *Swarm Size* *(0.0 - 1.0)* - number of pointers and how wildly they move. Low = a couple of pointers drifting. High = a full infestation of 12+ cursors with jittery trails.
 
 ---
 
@@ -675,7 +675,7 @@ A swarm of authentic 16×22 Win95 arrow cursors crawls over every frame, each po
 
 Random horizontal bands of the frame get replaced with fragments of bluescreen text: the canonical NT-bluescreen palette (RGB 0, 0, 168) plus a vocabulary of real STOP codes, hex addresses, and dump-prose lines. Stateless per frame - every frame picks fresh bands, so the effect strobes and shreds. Pure "the system crashed at this exact moment" punctuation.
 
-- *Shred Density* *(0.0 – 1.0)* — how many bluescreen bands per fire and how tall each band is. Low = a single thin band per hit. High = 5+ thick bands of bluescreen text crowding the picture.
+- *Shred Density* *(0.0 - 1.0)* - how many bluescreen bands per fire and how tall each band is. Low = a single thin band per hit. High = 5+ thick bands of bluescreen text crowding the picture.
 
 ---
 
@@ -685,10 +685,10 @@ Random horizontal bands of the frame get replaced with fragments of bluescreen t
 
 The classic bouncing DVD logo drifts across the frame and reflects off every edge; a rare exact corner hit triggers a short glow of euphoria. Position and velocity persist across frames so motion stays continuous. The built-in logo is the real DVD Video mark (embedded as an asset), but you can swap it for your own PNG (transparency recommended) via **Select DVD Logo…**.
 
-- *Size* *(0.0 – 1.0)* — logo size relative to frame height. Low = a small travelling logo. High = a large logo filling much of the frame.
-- *Speed* *(1 – 12)* — travel speed in pixels per frame. Low = slow drift. High = fast bouncing.
-- *Color Mode* — `cycle` changes colour on every wall hit (the classic look); `mono` leaves the logo untinted (white built-in mark, or your PNG as-is); `custom` tints it a single fixed colour you choose (the *Custom R/G/B* sliders); `lag` fills the silhouette with a frozen frame snapshotted at each wall hit and refreshed on the next hit — a moving window into the past, à la the Paint canvas lag mode.
-- *Custom R/G/B* *(0 – 255)* — the fixed tint used when *Color Mode* is `custom`.
+- *Size* *(0.0 - 1.0)* - logo size relative to frame height. Low = a small travelling logo. High = a large logo filling much of the frame.
+- *Speed* *(1 - 12)* - travel speed in pixels per frame. Low = slow drift. High = fast bouncing.
+- *Color Mode* - `cycle` changes colour on every wall hit (the classic look); `mono` leaves the logo untinted (white built-in mark, or your PNG as-is); `custom` tints it a single fixed colour you choose (the *Custom R/G/B* sliders); `lag` fills the silhouette with a frozen frame snapshotted at each wall hit and refreshed on the next hit - a moving window into the past, à la the Paint canvas lag mode.
+- *Custom R/G/B* *(0 - 255)* - the fixed tint used when *Color Mode* is `custom`.
 
 ---
 
@@ -698,12 +698,12 @@ The classic bouncing DVD logo drifts across the frame and reflects off every edg
 
 A pseudo-3D pipeline in the spirit of the Windows 95 "3D Pipes" screensaver, rendered on the CPU with no 3D library. Pipes grow along a large integer lattice and are drawn as perspective-projected cylinder impostors with per-pixel diffuse and specular shading, smooth rounded elbows, and shiny ball joints at every turn. A slight camera tilt keeps it from reading as a flat grid; the whole network is composited through a z-buffer so nearer pipes correctly occlude farther ones, and distance fog dissolves the far pipes to transparency so the generation boundary is never visible. Growth speed reacts to audio; the network accumulates and resets when it fills, like the real screensaver.
 
-- *Growth* *(0.0 – 1.0)* — how fast the pipes grow and how many run at once. Low = a single slow pipe. High = several pipes racing across the frame.
-- *Thickness* *(4 – 24)* — pipe radius in pixels; also sets the grid spacing.
-- *Takeover* *(0.0 – 1.0)* — how far the source video is dimmed to black behind the pipes. 1.0 = a full black-screen screensaver. 0.0 = pipes over the untouched video, with far pipes fading transparently into it.
-- *Speed* *(1 – 8)* — base growth steps per frame before audio scaling.
+- *Growth* *(0.0 - 1.0)* - how fast the pipes grow and how many run at once. Low = a single slow pipe. High = several pipes racing across the frame.
+- *Thickness* *(4 - 24)* - pipe radius in pixels; also sets the grid spacing.
+- *Takeover* *(0.0 - 1.0)* - how far the source video is dimmed to black behind the pipes. 1.0 = a full black-screen screensaver. 0.0 = pipes over the untouched video, with far pipes fading transparently into it.
+- *Speed* *(1 - 8)* - base growth steps per frame before audio scaling.
 
-### 3.8c Effects — Paint Canvas
+### 3.8c Effects - Paint Canvas
 
 The **PAINT** group lets you draw custom masks directly inside the application, load reference images, or write text overlays using system fonts. The drawn mask then feeds color overlays, delayed frame trails (lag), coordinate distortion (warp), or a combination of both.
 
@@ -717,23 +717,23 @@ To edit the canvas, click **Open Paint Editor / Открыть холст** insi
 
 Applies drawing strokes as a mask for color overlays, frame delay (lag), or warp distortion.
 
-- **Mode** — determines how the mask is applied:
-  - `overlay` — draws a solid color overlay over the mask area.
-  - `lag` — displays delayed video frames (a history trail) inside the mask.
-  - `warp_video` — warps the current video coordinates inside the mask using a fluid sine wave.
-  - `lag_warp` — displays the delayed video frame inside wave-warped mask regions.
-- **Lag Frames** *(2 – 30)* — number of frames to delay the video inside the strokes (only applies in `lag` and `lag_warp` modes).
-- **Warp Intensity** *(0.0 – 1.0)* — strength of the distortion applied to the video coordinates inside the strokes (only applies in `warp_video` and `lag_warp` modes).
-- **Overlay Color (R, G, B)** — custom colors used for the `overlay` mode (configured via the swatches grid or palette selector in the paint editor window).
+- **Mode** - determines how the mask is applied:
+  - `overlay` - draws a solid color overlay over the mask area.
+  - `lag` - displays delayed video frames (a history trail) inside the mask.
+  - `warp_video` - warps the current video coordinates inside the mask using a fluid sine wave.
+  - `lag_warp` - displays the delayed video frame inside wave-warped mask regions.
+- **Lag Frames** *(2 - 30)* - number of frames to delay the video inside the strokes (only applies in `lag` and `lag_warp` modes).
+- **Warp Intensity** *(0.0 - 1.0)* - strength of the distortion applied to the video coordinates inside the strokes (only applies in `warp_video` and `lag_warp` modes).
+- **Overlay Color (R, G, B)** - custom colors used for the `overlay` mode (configured via the swatches grid or palette selector in the paint editor window).
 
 **Paint Editor Toolbar:**
 - **Tools**: Brush (LMB draw black strokes, RMB erase), Eraser (erase strokes to white), and Text (write text).
 - **Text / Текст**: Enter custom text, choose any system font family (dynamically queried from Windows `HKEY_LOCAL_MACHINE` and `HKEY_CURRENT_USER` hives, with safe fallbacks), and left-click on the canvas to stamp the text in the selected font.
 - **Size / Размер**: Adjust brush width or text font size.
 - **Canvas / Холст**: 
-  - `Clear` — resets the canvas to white.
-  - `Invert` — swaps black and white colors.
-  - `Load` — imports any photo and opens a popup asking whether to extract thin **Contours** (Canny edges, ideal for photos) or binarize the image into a solid **Silhouette** (Otsu threshold, ideal for logos or text graphics).
+  - `Clear` - resets the canvas to white.
+  - `Invert` - swaps black and white colors.
+  - `Load` - imports any photo and opens a popup asking whether to extract thin **Contours** (Canny edges, ideal for photos) or binarize the image into a solid **Silhouette** (Otsu threshold, ideal for logos or text graphics).
 - **Overlay Color / Цвет**: A 10-color swatch grid and a custom palette selector to define the overlay RGB values.
 
 ---
@@ -744,38 +744,38 @@ Applies drawing strokes as a mask for color overlays, frame delay (lag), or warp
 
 Timed subtitle lines placed on the canvas. Each **cue** is an independent line with its own timecodes, position, font, size, colour and mode; cues may overlap in time and be duplicated, so several lines can share the screen at once, in different places. A cue is rendered into a glyph mask and then run through the **same modes as Paint Canvas**, so subtitles inherit the whole PAINT look:
 
-- **Default Mode** — mode used by cues that don't override it: `overlay` (solid coloured text), `lag` (delayed video inside the glyphs), `warp_video` (distorted video inside the glyphs), `lag_warp` (both).
-- **Lag Frames** *(2 – 30)* — video delay inside the glyphs for `lag` / `lag_warp`.
-- **Warp Intensity** *(0.0 – 1.0)* — distortion strength for `warp_video` / `lag_warp`.
-- **Default R / G / B** — default colour for cues that don't override it (used by `overlay`).
+- **Default Mode** - mode used by cues that don't override it: `overlay` (solid coloured text), `lag` (delayed video inside the glyphs), `warp_video` (distorted video inside the glyphs), `lag_warp` (both).
+- **Lag Frames** *(2 - 30)* - video delay inside the glyphs for `lag` / `lag_warp`.
+- **Warp Intensity** *(0.0 - 1.0)* - distortion strength for `warp_video` / `lag_warp`.
+- **Default R / G / B** - default colour for cues that don't override it (used by `overlay`).
 
-These are only *defaults* — every cue can override the mode, colour, font and size individually in the editor. Font size is stored relative to a 720p reference height and scaled to the render resolution, so text looks the same in a 480p draft and a 1080p export (and adapts to vertical 9:16 frames).
+These are only *defaults* - every cue can override the mode, colour, font and size individually in the editor. Font size is stored relative to a 720p reference height and scaled to the render resolution, so text looks the same in a 480p draft and a 1080p export (and adapts to vertical 9:16 frames).
 
 Click **Open Subtitle Editor / Редактор субтитров** inside the PAINT accordion block. The editor is styled after the Windows 95 CD Player and Minesweeper:
 
-- **Canvas** — shows a real frame from your source video at the scrubber position, with the active cues drawn on top. Drag a cue directly on the canvas to reposition it. The **selected** cue is always drawn (even outside its own time window, shown ghosted), so you can move it without first fiddling with its timecodes.
-- **Green LCD** — the scrubber time (`mm:ss.s`), like a CD player display. **Red LED** — the live cue count, like the Minesweeper counter.
-- **Audio waveform** — an oscilloscope strip of the track. Click or drag it to seek. Subtitles are usually timed to *sound*, not picture, so the waveform is the primary alignment aid; the video frame underneath still helps for Passthrough.
-- **▶ Play** — plays the audio from the current position while the frame and playhead follow along, so you can place lines by ear. In normal mode the audio is your loaded song; in Passthrough it is extracted from the source video on first play.
-- **Transport** — jump to start/end, ±1 second, ±1 frame.
-- **Selected cue panel** — text, font, size, colour, mode, and Start / End timecodes. The **◉ set** buttons next to Start/End grab the current scrubber time. **+ Add** creates a cue at the playhead, **Dup** clones the selected cue (nudged slightly so it's visible), **Delete** removes it.
-- **Cues list** — every cue with its timecodes; click to select and jump to it.
-- **snap beat** — snaps typed and ◉-grabbed timecodes to the nearest musical beat (from the manual BPM if set, otherwise detected from the audio).
+- **Canvas** - shows a real frame from your source video at the scrubber position, with the active cues drawn on top. Drag a cue directly on the canvas to reposition it. The **selected** cue is always drawn (even outside its own time window, shown ghosted), so you can move it without first fiddling with its timecodes.
+- **Green LCD** - the scrubber time (`mm:ss.s`), like a CD player display. **Red LED** - the live cue count, like the Minesweeper counter.
+- **Audio waveform** - an oscilloscope strip of the track. Click or drag it to seek. Subtitles are usually timed to *sound*, not picture, so the waveform is the primary alignment aid; the video frame underneath still helps for Passthrough.
+- **▶ Play** - plays the audio from the current position while the frame and playhead follow along, so you can place lines by ear. In normal mode the audio is your loaded song; in Passthrough it is extracted from the source video on first play.
+- **Transport** - jump to start/end, ±1 second, ±1 frame.
+- **Selected cue panel** - text, font, size, colour, mode, and Start / End timecodes. The **◉ set** buttons next to Start/End grab the current scrubber time. **+ Add** creates a cue at the playhead, **Dup** clones the selected cue (nudged slightly so it's visible), **Delete** removes it.
+- **Cues list** - every cue with its timecodes; click to select and jump to it.
+- **snap beat** - snaps typed and ◉-grabbed timecodes to the nearest musical beat (from the manual BPM if set, otherwise detected from the audio).
 
-Subtitle timecodes are **absolute** on the source timeline, exactly like the Excerpt window (§3.13). In a full render every cue appears at its time. In a windowed **PREVIEW** / **EXPORT EXCERPT** only the cues whose timecodes fall inside the excerpt are shown — the sidebar log tells you how many cues land in the current window, so a line that "disappeared" is simply outside the excerpt, not mistimed.
+Subtitle timecodes are **absolute** on the source timeline, exactly like the Excerpt window (§3.13). In a full render every cue appears at its time. In a windowed **PREVIEW** / **EXPORT EXCERPT** only the cues whose timecodes fall inside the excerpt are shown - the sidebar log tells you how many cues land in the current window, so a line that "disappeared" is simply outside the excerpt, not mistimed.
 
 ---
 
-### 3.8d Effects — Windows Media Player
+### 3.8d Effects - Windows Media Player
 
 The **WINDOWS MEDIA PLAYER** group is a shelf of audio-reactive visualizers in the spirit of the classic media-player visualizations - spectrum bars, oscilloscopes, procedural abstractions that dance to the analyzed track. Each effect reads a per-frame feed of the audio spectrum (bass / mid / high bands plus a log-spaced bin array and a beat envelope), so visuals move with the music instead of pulsing as one undifferentiated blob.
 
 Every visualizer shares one decisive control, **Composite Mode**, deciding how the generated visual meets the source frame:
 
-- `replace` — the visual fills the frame (full-screen visualizer).
-- `over` — the visual is blended on top of the video (**Opacity / Amount** sets the strength).
-- `warp` — the visual's brightness is used as a displacement map, so the music literally bends the source picture (**Opacity / Amount** sets the displacement strength).
-- `mask` — the visual's brightness becomes an alpha that reveals the source against black.
+- `replace` - the visual fills the frame (full-screen visualizer).
+- `over` - the visual is blended on top of the video (**Opacity / Amount** sets the strength).
+- `warp` - the visual's brightness is used as a displacement map, so the music literally bends the source picture (**Opacity / Amount** sets the displacement strength).
+- `mask` - the visual's brightness becomes an alpha that reveals the source against black.
 
 Because of `warp` and `mask`, any view doubles as a way to drive the source material - there's no separate "warp" effect to enable. With no audio playing, or in a still preview, the visuals fall back to an intensity-driven animation, so the block is never blank.
 
@@ -787,12 +787,12 @@ Because of `warp` and `mask`, any view doubles as a way to drive the source mate
 
 The classic equalizer: per-band bars with peak-hold smoothing (fast attack, slow release).
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** — `replace` / `over` / `warp` / `mask` (see above).
-- **Opacity / Amount** *(0.0 – 1.0)* — blend strength for `over`, displacement amount for `warp`.
-- **Band Count** *(4 – 64)* — number of bars.
-- **Mirror** *(off/on)* — grow bars from the centre instead of from the bottom.
+- **Composite Mode** - `replace` / `over` / `warp` / `mask` (see above).
+- **Opacity / Amount** *(0.0 - 1.0)* - blend strength for `over`, displacement amount for `warp`.
+- **Band Count** *(4 - 64)* - number of bars.
+- **Mirror** *(off/on)* - grow bars from the centre instead of from the bottom.
 
 ---
 
@@ -802,10 +802,10 @@ The classic equalizer: per-band bars with peak-hold smoothing (fast attack, slow
 
 The equalizer wrapped around a circle: each band is a rectangular bar radiating outward from a central ring (not a thin line), its length tracking a frequency band, and the whole corona rotates slowly.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Ray Count** *(8 – 128)* — number of radial bars.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Ray Count** *(8 - 128)* - number of radial bars.
 
 ---
 
@@ -813,13 +813,13 @@ The equalizer wrapped around a circle: each band is a rectangular bar radiating 
 
 *Trigger: any segment type*
 
-A horizontal scope line drawing the **real waveform** of the audio playing at that exact moment — the raw samples of the current frame, not a shape reconstructed from the spectrum. The window is aligned to a rising zero-crossing (a **trigger**, like a real scope), so the line reacts instantly, as live as the spectrum bars, without jittering horizontally between frames. The vertical scale is fixed to the track peak: quiet passages draw a small line, loud ones fill the screen. Cleanest as an `over`-blend on top of the video. (When no raw audio is available — e.g. previewing a still frame in the GUI — it falls back to reconstructing the shape from the spectrum bins.)
+A horizontal scope line drawing the **real waveform** of the audio playing at that exact moment - the raw samples of the current frame, not a shape reconstructed from the spectrum. The window is aligned to a rising zero-crossing (a **trigger**, like a real scope), so the line reacts instantly, as live as the spectrum bars, without jittering horizontally between frames. The vertical scale is fixed to the track peak: quiet passages draw a small line, loud ones fill the screen. Cleanest as an `over`-blend on top of the video. (When no raw audio is available - e.g. previewing a still frame in the GUI - it falls back to reconstructing the shape from the spectrum bins.)
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Line Thickness** *(1 – 8)* — scope line width in pixels.
-- **Time Scale (zoom)** *(1.0 – 8.0)* — horizontal zoom. Higher shows fewer wave cycles per frame, so the line is smoother and less spiky; lower packs more of the waveform across the width. Default `2.0`.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Line Thickness** *(1 - 8)* - scope line width in pixels.
+- **Time Scale (zoom)** *(1.0 - 8.0)* - horizontal zoom. Higher shows fewer wave cycles per frame, so the line is smoother and less spiky; lower packs more of the waveform across the width. Default `2.0`.
 
 ---
 
@@ -831,10 +831,10 @@ XY oscilloscope figures: bass and high steer the two axis frequencies while time
 
 Restricted to the two segment types the analyzer defines as extended or continuous. The figure's rotation is a persistent phase accumulator that only advances on frames the effect actually renders, so sparse or short segments would make it stutter.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Frequency Ratio** *(1.0 – 8.0)* — base X:Y frequency ratio of the figure.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Frequency Ratio** *(1.0 - 8.0)* - base X:Y frequency ratio of the figure.
 
 ---
 
@@ -844,10 +844,10 @@ Restricted to the two segment types the analyzer defines as extended or continuo
 
 Demoscene plasma built from summed sine fields. Bass shifts the palette, mids drive the speed, highs the brightness. In `warp` mode it ripples the source.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Scale** *(0.01 – 0.15)* — spatial frequency of the plasma; higher = finer ripples.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Scale** *(0.01 - 0.15)* - spatial frequency of the plasma; higher = finer ripples.
 
 ---
 
@@ -859,11 +859,11 @@ A particle system emitting from the centre: each detected beat throws a burst wh
 
 Restricted to percussive-hit segment types. Its particle physics are keyed directly off the beat/onset signal, and keep running every frame regardless of gating, so it belongs on transient moments rather than sustained ones.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Particle Count** *(16 – 512)* — maximum particles in the system.
-- **Gravity** *(0.0 – 1.5)* — downward pull applied each frame.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Particle Count** *(16 - 512)* - maximum particles in the system.
+- **Gravity** *(0.0 - 1.5)* - downward pull applied each frame.
 
 ---
 
@@ -875,10 +875,10 @@ Thousands of particles are advected along a slowly evolving turbulent vector fie
 
 Restricted to the same accumulator rationale as Lissajous - its trail buffer only fades on frames it actually renders.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Flow Scale** *(0.005 – 0.08)* — spatial scale of the turbulence; higher = tighter swirls.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Flow Scale** *(0.005 - 0.08)* - spatial scale of the turbulence; higher = tighter swirls.
 
 ---
 
@@ -890,16 +890,16 @@ A WMP-style video-feedback "liquid light" field: each frame the previous image i
 
 Restricted to the same accumulator rationale - its spiral tunnel is a feedback buffer that only evolves on rendered frames.
 
-- **Chance** *(0.0 – 1.0)* — probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
+- **Chance** *(0.0 - 1.0)* - probability of firing on each eligible frame, scaled by Global Chaos like every other effect. Default `1.0`.
 
-- **Composite Mode** / **Opacity / Amount** — as above.
-- **Symmetry** *(2 – 12)* — number of petals / fold symmetry of the rose.
-- **Feedback Zoom** *(1.0 – 1.09)* — per-frame zoom of the tunnel; higher = faster outward rush.
-- **Feedback Spin** *(0 – 6)* — per-frame rotation in degrees; drives the spiral twist.
+- **Composite Mode** / **Opacity / Amount** - as above.
+- **Symmetry** *(2 - 12)* - number of petals / fold symmetry of the rose.
+- **Feedback Zoom** *(1.0 - 1.09)* - per-frame zoom of the tunnel; higher = faster outward rush.
+- **Feedback Spin** *(0 - 6)* - per-frame rotation in degrees; drives the spiral twist.
 
 ---
 
-### 3.9 Effects — Overlays and Chroma Key
+### 3.9 Effects - Overlays and Chroma Key
 
 Overlays composite external image files onto video frames. Load a folder of them via **Load Source Video → Load Overlays folder** (sidebar, below the video button), or through the Overlays tab.
 
@@ -907,21 +907,21 @@ Overlays composite external image files onto video frames. Load a folder of them
 
 The engine selects a random image from the folder on each eligible frame and composites it onto the video.
 
-**Opacity** *(0.0 – 1.0)* — transparency of the overlay image.
+**Opacity** *(0.0 - 1.0)* - transparency of the overlay image.
 
-**Scale Max** *(0.05 – 1.0)* — maximum size of the overlay as a fraction of the frame dimensions.
+**Scale Max** *(0.05 - 1.0)* - maximum size of the overlay as a fraction of the frame dimensions.
 
-**Scale Min** *(0.05 – 1.0)* — minimum size. The engine selects a random scale between Min and Max for each occurrence.
+**Scale Min** *(0.05 - 1.0)* - minimum size. The engine selects a random scale between Min and Max for each occurrence.
 
 **Blend Mode:**
-- `screen` — lightens the image (good for glows, light leaks, textures)
-- `normal` — standard alpha composite over the frame
-- `multiply` — darkens the image (good for grunge, film grain)
+- `screen` - lightens the image (good for glows, light leaks, textures)
+- `normal` - standard alpha composite over the frame
+- `multiply` - darkens the image (good for grunge, film grain)
 
 **Position:**
-- `random` — the overlay is placed at a random position within the frame bounds
-- `center` — the overlay is centered on the frame
-- `corners` — the overlay cycles through corner positions
+- `random` - the overlay is placed at a random position within the frame bounds
+- `center` - the overlay is centered on the frame
+- `corners` - the overlay cycles through corner positions
 
 Supported overlay formats: `.png`, `.jpg`, `.gif` (first frame only), `.bmp`, `.mp4`, `.avi`, `.mov`, `.mkv`, `.flv`, `.wmv`, `.mpg`, `.mpeg`
 
@@ -934,20 +934,20 @@ Video files are loaded frame-by-frame; each frame becomes an independent overlay
 Strips a background colour out of each overlay image before compositing, making that colour transparent.
 
 **Mode:**
-- `none` — chroma key disabled (default)
-- `dominant` — automatically detects and removes the most frequent colour in the overlay (e.g. green screen)
-- `secondary` — removes the second most frequent colour
-- `manual` — removes the colour specified by the R/G/B sliders below
+- `none` - chroma key disabled (default)
+- `dominant` - automatically detects and removes the most frequent colour in the overlay (e.g. green screen)
+- `secondary` - removes the second most frequent colour
+- `manual` - removes the colour specified by the R/G/B sliders below
 
-**Tolerance** *(5 – 60)* — how wide a hue range around the key colour is keyed out. Increase if green screen edges are not fully removed; decrease to avoid removing too much of the subject.
+**Tolerance** *(5 - 60)* - how wide a hue range around the key colour is keyed out. Increase if green screen edges are not fully removed; decrease to avoid removing too much of the subject.
 
-**Edge Softness** *(1 – 21)* — applies a Gaussian blur to the key mask edge, feathering the transition between keyed and non-keyed areas.
+**Edge Softness** *(1 - 21)* - applies a Gaussian blur to the key mask edge, feathering the transition between keyed and non-keyed areas.
 
-**Manual Key Color (R / G / B)** *(0 – 255 each)* — the target colour for `manual` mode. Default is pure green (0, 255, 0).
+**Manual Key Color (R / G / B)** *(0 - 255 each)* - the target colour for `manual` mode. Default is pure green (0, 255, 0).
 
 ---
 
-### 3.10 Effects — DSP Kernel
+### 3.10 Effects - DSP Kernel
 
 The **DSP KERNEL** group is the experimental shelf - stranger, more abstract effects. They borrow ideas from audio processing, file compression, even cellular automata, and apply them to pixels in ways those processes were never meant for. Results range from subtle to completely image-destroying. The descriptions below explain the underlying technique for each one, if you want to know exactly *why* it looks the way it does. If you just want a new look, flip them on and try.
 
@@ -959,8 +959,8 @@ All effects in this group are triggered by audio segment type and intensity, sam
 
 Applies an IIR bandpass filter along each pixel row, treating the row as a one-dimensional audio signal. The filter creates spatial ringing at vertical edges: not blur, not sharpening, but resonance - a narrow-frequency echo around every boundary. At high Q values the ringing overtakes the original image.
 
-- *Freq* — centre frequency of the resonance (cycles per pixel). Lower = wider horizontal features resonate. Higher = finer detail resonates.
-- *Q factor* — sharpness of the resonance peak. Low Q = gentle halo. High Q = aggressive oscillating fringe.
+- *Freq* - centre frequency of the resonance (cycles per pixel). Lower = wider horizontal features resonate. Higher = finer detail resonates.
+- *Q factor* - sharpness of the resonance peak. Low Q = gentle halo. High Q = aggressive oscillating fringe.
 
 ---
 
@@ -970,7 +970,7 @@ The three colour channels are read from different points in time. Red is always 
 
 Don't confuse this with RGB Shift, which is spatial. This is chromatic temporal aberration.
 
-- *Lag (frames)* — maximum temporal offset for the Blue channel. Scales proportionally with audio intensity.
+- *Lag (frames)* - maximum temporal offset for the Blue channel. Scales proportionally with audio intensity.
 
 ---
 
@@ -978,7 +978,7 @@ Don't confuse this with RGB Shift, which is spatial. This is chromatic temporal 
 
 Computes the 2D discrete Fourier transform of the frame, adds random noise to the phase of each frequency component while leaving the magnitude untouched, then transforms back. The image loses spatial coherence but keeps its overall brightness distribution - edges dissolve into wave interference patterns.
 
-- *Phase Noise Amount* — amount of phase randomisation (0 = no effect, 1 = full random phase = maximum scramble).
+- *Phase Noise Amount* - amount of phase randomisation (0 = no effect, 1 = full random phase = maximum scramble).
 
 ---
 
@@ -986,7 +986,7 @@ Computes the 2D discrete Fourier transform of the frame, adds random noise to th
 
 Applies a tanh soft-clipping transfer function to pixel values, identical to tube amplifier saturation in audio production. Mid-range values compress toward the centre; peaks saturate. Depending on drive level, the result reads as anything from analogue warmth to outright distortion.
 
-- *Drive* — gain before the clipping stage. Low = gentle saturation. High = hard, coloured distortion.
+- *Drive* - gain before the clipping stage. Low = gentle saturation. High = hard, coloured distortion.
 
 ---
 
@@ -994,7 +994,7 @@ Applies a tanh soft-clipping transfer function to pixel values, identical to tub
 
 Matches the colour histogram of the current frame to the histogram of a frame from N frames ago, using per-channel cumulative distribution function remapping. The image keeps its structure but borrows its colour palette from the past - when a scene change hits, the current frame takes on the colours of a completely different moment.
 
-- *Palette Lag (frames)* — how far back in time the reference palette is drawn from.
+- *Palette Lag (frames)* - how far back in time the reference palette is drawn from.
 
 ---
 
@@ -1002,7 +1002,7 @@ Matches the colour histogram of the current frame to the histogram of a frame fr
 
 Converts the frame to YCrCb colour space, downsamples the Cr and Cb chroma channels by a large factor (2× to 8×), then upsamples them back with nearest-neighbour interpolation. The result is large, blocky colour patches overlaid on sharp luminance detail - the visual signature of extreme chroma subsampling, what happens when a bad codec discards too much colour information.
 
-- *Downsample Factor* — how aggressively chroma is reduced. At 2 the effect is mild; at 8 colours appear in large rectangular blocks.
+- *Downsample Factor* - how aggressively chroma is reduced. At 2 the effect is mild; at 8 colours appear in large rectangular blocks.
 
 ---
 
@@ -1012,7 +1012,7 @@ Binarises the frame at half resolution using a luminance threshold, runs Conway'
 
 Brighter image regions tend to produce active cell populations. After several iterations the pattern develops into Conway gliders, still lifes, and oscillators - an organic, semi-predictable corruption structure tied directly to the image content.
 
-- *Iterations* — how many Game of Life generations to run per frame. More iterations = more evolved, less image-derived pattern.
+- *Iterations* - how many Game of Life generations to run per frame. More iterations = more evolved, less image-derived pattern.
 
 ---
 
@@ -1020,7 +1020,7 @@ Brighter image regions tend to produce active cell populations. After several it
 
 Re-encodes the current frame as a JPEG at fixed quality, then computes the absolute difference between the original and the re-encoded version, amplified. Regions already heavily JPEG-compressed appear dark; regions with fine detail, sharp edges, or recently edited content appear bright. Applied as a blend layer, this produces a forensic edge map revealing the spatial structure of the compression itself.
 
-- *ELA Blend* — 0 = pure ELA map (original image replaced by the error map), 1 = original only. Values between blend the two.
+- *ELA Blend* - 0 = pure ELA map (original image replaced by the error map), 1 = original only. Values between blend the two.
 
 ---
 
@@ -1030,7 +1030,7 @@ Takes the raw bytes of the frame buffer and reinterprets the first half as 16-bi
 
 The corruption isn't random - it's determined by the specific numerical patterns in the pixel data. Certain pixel value combinations produce NaN or Inf when interpreted as float16, which resolve to specific byte patterns (0 or 255 in uint8), producing structured bright and dark corruptions that are entirely content-dependent.
 
-- *Noise Amount* — standard deviation of the float16-domain noise.
+- *Noise Amount* - standard deviation of the float16-domain noise.
 
 ---
 
@@ -1038,7 +1038,7 @@ The corruption isn't random - it's determined by the specific numerical patterns
 
 Constructs a decaying impulse response (a series of diminishing echoes at fixed spatial intervals) and convolves it with each pixel row. The result is a horizontal reverberation: bright pixels trail copies of themselves to the right, decaying in amplitude. Room acoustic reverb, applied to spatial light.
 
-- *Reverb Decay* — rate at which echoes diminish. High values produce longer, louder reverb tails.
+- *Reverb Decay* - rate at which echoes diminish. High values produce longer, louder reverb tails.
 
 ---
 
@@ -1049,11 +1049,11 @@ The **EFFECTS** tab has a checkbox in the navigation bar (§3.4b): **Hide color-
 1. Force-disables the listed effects (their checkboxes go off).
 2. Hides their accordion blocks entirely so they can't be re-enabled by accident while the toggle is on.
 3. If `Silence Treatment` was set to `Dim`, switches it to `None` and hides the `Dim` radio button.
-4. Locks `ASCII Filter`'s colour-mode dropdown to `original` only — its `fixed` and `inverted` modes recolour the frame, so they're removed from the dropdown while the toggle is on.
+4. Locks `ASCII Filter`'s colour-mode dropdown to `original` only - its `fixed` and `inverted` modes recolour the frame, so they're removed from the dropdown while the toggle is on.
 
 Uncheck it and the previous state of every affected effect - including the `Dim` choice and the ASCII colour mode, if they were active - gets restored from a snapshot taken the moment you ticked it. Flip back and forth as much as you like without losing your settings.
 
-Effects classified as "color-altering" — every effect whose **primary action is to change the palette** and that has no built-in mode to preserve source colours. The list is grouped by *how* the colour is changed:
+Effects classified as "color-altering" - every effect whose **primary action is to change the palette** and that has no built-in mode to preserve source colours. The list is grouped by *how* the colour is changed:
 
 - **Direct overwrites / inversions / quantisations:** `Flash Frame`, `Negative`, `Bitcrush / Posterize`, `Dithering`, `BSOD Shred`.
 - **Hue / chroma transforms:** `RGB Shift`, `Color Bleed / VHS Smear`, `Temporal RGB Shift`, `Echo Compound (hue shift)`, `Kali Mirror`, `Wrong Chroma Sub (4:1:N)`.
@@ -1061,12 +1061,12 @@ Effects classified as "color-altering" — every effect whose **primary action i
 - **Forensic / acoustic mappings that replace the source palette:** `ELA`, `Spatial Reverb`.
 - **Compound chain that rolls any of the above:** `Glitch Cascade`.
 
-Effects intentionally **NOT** in the list — either their primary action isn't colour, or they have a mode that preserves it:
+Effects intentionally **NOT** in the list - either their primary action isn't colour, or they have a mode that preserves it:
 
 - **Has a palette-preserving mode** (you decide via the effect's own controls): `ASCII Filter` (`original` colour mode samples source pixels).
-- **Primary action is texture / noise / motion, not colour** — even though minor colour drift can occur: `VHS Tape (composite)` (chroma blur + grain), `Histogram Lag` (palette borrowing is subtle at low values), `Bit Flip` (data corruption first, colour shifts are an artefact), `JPEG Crush` (block artefacts first, hue drift is incidental).
-- **Pure geometric** — palette is preserved: `Pixel Sort`, `Pixel Drift`, `Phase Shift`, `Mosaic Pulse`, `Zoom Glitch`, `Fisheye / Barrel`, all `Geometry Fault` effects, `VSync Roll`, `Wrong Motion Vector`.
-- **Frame-blending** — averages source colours, doesn't introduce new ones: `Ghost Trails`, `Optical Flow`, `True Datamosh`, `Freeze + Corrupt`, `P-Frame Lag`, `Self Cannibalize`, `Interlace`, `Feedback Loop`.
+- **Primary action is texture / noise / motion, not colour** - even though minor colour drift can occur: `VHS Tape (composite)` (chroma blur + grain), `Histogram Lag` (palette borrowing is subtle at low values), `Bit Flip` (data corruption first, colour shifts are an artefact), `JPEG Crush` (block artefacts first, hue drift is incidental).
+- **Pure geometric** - palette is preserved: `Pixel Sort`, `Pixel Drift`, `Phase Shift`, `Mosaic Pulse`, `Zoom Glitch`, `Fisheye / Barrel`, all `Geometry Fault` effects, `VSync Roll`, `Wrong Motion Vector`.
+- **Frame-blending** - averages source colours, doesn't introduce new ones: `Ghost Trails`, `Optical Flow`, `True Datamosh`, `Freeze + Corrupt`, `P-Frame Lag`, `Self Cannibalize`, `Interlace`, `Feedback Loop`.
 - **Subtle modulation / small area**: `Scan Lines`, `Sharpen`, `Resonant Rows`, `Game of Life Mask`, `VHS Tracking`, `Block Glitch`, `Cursor Storm`, `Stutter`.
 - **User-controlled content**: `Overlays`, `Formula`.
 
@@ -1074,7 +1074,7 @@ Use this when the source video's original colour grading matters - footage from 
 
 ---
 
-### 3.10c Effects — Geometry Fault
+### 3.10c Effects - Geometry Fault
 
 The **GEOMETRY FAULT** group bends pixels through displacement maps. Where Raster Fault and Tape Rot effects work locally, per-pixel or per-row, Geometry Fault effects move whole regions of the image around - closer to optical flow than to corruption. Subtle at low intensity, image-destroying at high.
 
@@ -1088,7 +1088,7 @@ All four effects in this group support `always`-on for permanent baseline warpin
 
 The closest CPU analogue to true datamosh. The previous frame's spatial gradient becomes a displacement field for the current frame, so motion in the source seeds smearing in the same direction. Enable **Feedback Loop** alongside it, and the warp accumulates into datamosh-grade dragging.
 
-- *Prev Blend* *(0.0 – 0.6)* — how much of the previous frame ghosts through. `0` = pure displacement, `0.6` = heavy persistent smear.
+- *Prev Blend* *(0.0 - 0.6)* - how much of the previous frame ghosts through. `0` = pure displacement, `0.6` = heavy persistent smear.
 
 ---
 
@@ -1108,7 +1108,7 @@ No params - strength is purely audio-driven, or fixed via the always-on intensit
 
 Builds a multi-octave Simplex noise field and uses it as XY displacement. The field reseeds on every audio segment, so the distortion shape keeps evolving instead of locking to one pattern. The result is an organic, "melting" warp.
 
-- *Octaves* *(2 – 5)* — number of noise scales summed. `2` = smooth blobs, `5` = jagged fractal.
+- *Octaves* *(2 - 5)* - number of noise scales summed. `2` = smooth blobs, `5` = jagged fractal.
 
 ---
 
@@ -1118,7 +1118,7 @@ Builds a multi-octave Simplex noise field and uses it as XY displacement. The fi
 
 A past frame's R channel becomes the X-displacement, its G channel becomes the Y-displacement. The image literally tears itself apart using its own colour values. Combine it with `Feedback` and it cascades into datamosh-grade smear that reacts to scene structure rather than random noise.
 
-- *Depth (frames back)* *(1 – 8)* — how far back the displacement source is taken from. Larger = more pronounced lag-induced tearing.
+- *Depth (frames back)* *(1 - 8)* - how far back the displacement source is taken from. Larger = more pronounced lag-induced tearing.
 
 ---
 
@@ -1128,21 +1128,21 @@ The **FORMULA** tab (third tab in the centre panel, BSOD-blue palette) is a free
 
 It's a single effect - it sits in the effect chain alongside everything else - but its dedicated tab gives it more room than a normal accordion block: a status line, snippet shortcuts, four live parameter sliders.
 
-**Enable checkbox + Chance + Blend** — top row.
+**Enable checkbox + Chance + Blend** - top row.
 - `enable` toggles the effect.
-- `chance` (0–1) — probability per eligible frame. The formula effect listens to every segment type, so chance gates everything.
-- `blend` (0–1) — composites the formula output with the original frame. `0.0` = pure formula, `1.0` = original frame visible only (effect invisible).
+- `chance` (0-1) - probability per eligible frame. The formula effect listens to every segment type, so chance gates everything.
+- `blend` (0-1) - composites the formula output with the original frame. `0.0` = pure formula, `1.0` = original frame visible only (effect invisible).
 
-**Editor** — multi-line text box. Type any NumPy expression that returns an `H×W×3 uint8` array. The expression is recompiled on every keystroke; the status line below shows `OK compiled clean — formula ready` on success or the syntax error on failure. A failed compile or runtime error silently falls back to the original frame, so a typo never crashes the render — but no effect is applied.
+**Editor** - multi-line text box. Type any NumPy expression that returns an `H×W×3 uint8` array. The expression is recompiled on every keystroke; the status line below shows `OK compiled clean - formula ready` on success or the syntax error on failure. A failed compile or runtime error silently falls back to the original frame, so a typo never crashes the render - but no effect is applied.
 
-**Live params a / b / c / d** — four sliders (0.0–1.0) you can wire into the expression. Use them when you want to "play" the formula in real time across a render — a single formula can take very different shapes at `(a=0.1, b=0.7)` vs `(a=0.9, b=0.1)`.
+**Live params a / b / c / d** - four sliders (0.0-1.0) you can wire into the expression. Use them when you want to "play" the formula in real time across a render - a single formula can take very different shapes at `(a=0.1, b=0.7)` vs `(a=0.9, b=0.1)`.
 
-**Snippets** — clickable starting points. Clicking replaces the editor contents with the snippet. Available:
+**Snippets** - clickable starting points. Clicking replaces the editor contents with the snippet. Available:
 
 | Snippet | What it does |
 |---|---|
-| Identity | `frame` — passthrough; useful base for blends |
-| Invert | `255 - frame` — colour negative |
+| Identity | `frame` - passthrough; useful base for blends |
+| Invert | `255 - frame` - colour negative |
 | Pulse | brightness pulses in time with `t` |
 | Channel sweep | Red channel rolls right, Blue rolls left, magnitude driven by `a · sin(t·3)` |
 | Posterize | quantize colour depth, depth driven by `a` |
@@ -1185,39 +1185,39 @@ Saving formulas: the expression and the four `a/b/c/d` values live in the cfg, s
 
 Located in the **EXPORT** tab.
 
-**Frame Rate (FPS)** — `12 / 24 / 30 / 60`, default `24`. Does not affect source audio timing; only controls how many video frames are generated per second of output.
+**Frame Rate (FPS)** - `12 / 24 / 30 / 60`, default `24`. Does not affect source audio timing; only controls how many video frames are generated per second of output.
 
-Next to the FPS dropdown is a **Match Source FPS** button. Click it and the program probes the first loaded source video and snaps the FPS field to that file's native frame rate (rounded to the nearest integer). Useful for both regular and Passthrough renders — in Passthrough mode (§3.17) it's how you make sure the output runs at exactly the source's pace, with no resampling.
+Next to the FPS dropdown is a **Match Source FPS** button. Click it and the program probes the first loaded source video and snaps the FPS field to that file's native frame rate (rounded to the nearest integer). Useful for both regular and Passthrough renders - in Passthrough mode (§3.17) it's how you make sure the output runs at exactly the source's pace, with no resampling.
 
-**Resolution Mode** — three policies for the output dimensions:
+**Resolution Mode** - three policies for the output dimensions:
 
 | Mode | Behavior |
 |---|---|
 | **Preset** | Pick from `240p / 360p / 480p / 720p / 1080p`. Default `720p`. |
 | **Match source** | Output dimensions match the first loaded source video pixel-for-pixel. |
-| **Custom** | Type any width/height in the spinboxes (`64 – 7680` × `64 – 4320`). |
+| **Custom** | Type any width/height in the spinboxes (`64 - 7680` × `64 - 4320`). |
 
 In all three modes, dimensions get silently rounded down to the nearest **even** number - `yuv420p` (and ProRes 422) require chroma subsampling on even axes, and odd numbers would crash the ffmpeg pipe. So `1281 × 721 → 1280 × 720`. This applies to `Match source` too, when the source itself has an odd dimension.
 
-**Quality** *(dropdown — Custom / Archive / High / Web / Compact)* — convenience preset that fills CRF / ffmpeg Preset / Tune below in one click. Manual edits flip this dropdown to `Custom`; the manual fields are **never disabled** by the preset — pick what you want.
+**Quality** *(dropdown - Custom / Archive / High / Web / Compact)* - convenience preset that fills CRF / ffmpeg Preset / Tune below in one click. Manual edits flip this dropdown to `Custom`; the manual fields are **never disabled** by the preset - pick what you want.
 
 | Preset | CRF | ffmpeg Preset | Tune | Use case |
 |---|---|---|---|---|
-| **Custom** | — | — | — | Marker; doesn't mutate anything. Shown when manual values don't match any preset. |
+| **Custom** | - | - | - | Marker; doesn't mutate anything. Shown when manual values don't match any preset. |
 | **Archive** | 17 | slow | grain | Highest fidelity. `tune=grain` keeps datamosh / glitch noise crisp instead of smoothing it. Largest file. |
 | **High** | 20 | medium | none | Default. Visually near-lossless at sensible speed. |
 | **Web** | 23 | fast | none | Smaller / faster, fine for sharing. |
 | **Compact** | 26 | fast | none | Smallest reasonable file that's still watchable. |
 
-**Quality CRF** *(0 – 51, default 18)* — Constant Rate Factor for H.264 / H.265 / VP9 encoding. Lower = higher quality + larger file. `0` lossless, `18` visually near-lossless, `28` small file. HW encoders (NVENC / QSV / AMF / VideoToolbox) interpret the same value through their own constant-quality knob.
+**Quality CRF** *(0 - 51, default 18)* - Constant Rate Factor for H.264 / H.265 / VP9 encoding. Lower = higher quality + larger file. `0` lossless, `18` visually near-lossless, `28` small file. HW encoders (NVENC / QSV / AMF / VideoToolbox) interpret the same value through their own constant-quality knob.
 
-**Codec / Container** — pick a codec/container combination from the dropdown. The list is **filtered at startup** against `ffmpeg -encoders` — hardware variants only show up when the local ffmpeg build supports them. If the chosen HW encoder fails at init (no driver, GPU busy), the engine logs the error and **automatically falls back to libx264** without aborting the render.
+**Codec / Container** - pick a codec/container combination from the dropdown. The list is **filtered at startup** against `ffmpeg -encoders` - hardware variants only show up when the local ffmpeg build supports them. If the chosen HW encoder fails at init (no driver, GPU busy), the engine logs the error and **automatically falls back to libx264** without aborting the render.
 
 | Choice | Container | Video codec | Audio codec | Notes |
 |---|---|---|---|---|
 | **H.264 (MP4)** | `.mp4` | `libx264` | AAC | Universal compatibility. Always available. |
 | **H.265 (MP4)** | `.mp4` | `libx265` (`hvc1` tag) | AAC | Smaller files, slower encode, less compatible playback. |
-| **H.264 (MKV)** | `.mkv` | `libx264` | AAC | Matroska — accepts almost any codec, useful when MP4's strict moov layout is a problem. |
+| **H.264 (MKV)** | `.mkv` | `libx264` | AAC | Matroska - accepts almost any codec, useful when MP4's strict moov layout is a problem. |
 | **H.265 (MKV)** | `.mkv` | `libx265` | AAC | |
 | **H.264 (MOV)** | `.mov` | `libx264` | AAC | QuickTime container. |
 | **ProRes (MOV)** | `.mov` | `prores_ks` (profile 3 = 422 HQ) | PCM 16-bit | Editing-grade master, very large files. |
@@ -1229,21 +1229,21 @@ In all three modes, dimensions get silently rounded down to the nearest **even**
 
 The Save dialog auto-uses the matching extension. If you type a different one, the program logs a warning and respects your choice.
 
-**ffmpeg Preset** *(ultrafast / fast / medium / slow)* — encoder speed/efficiency trade-off. For libx264 / libx265 passed through directly. For HW encoders mapped to that encoder's native preset (e.g. NVENC `p1..p7`, AMF `speed/balanced/quality`).
+**ffmpeg Preset** *(ultrafast / fast / medium / slow)* - encoder speed/efficiency trade-off. For libx264 / libx265 passed through directly. For HW encoders mapped to that encoder's native preset (e.g. NVENC `p1..p7`, AMF `speed/balanced/quality`).
 
-**Tune** *(none / film / grain / animation / stillimage)* — `-tune` hint for libx264 / libx265 only; ignored for other codecs. `none` means the flag is omitted entirely. `grain` is the right choice for datamosh / heavy noise material.
+**Tune** *(none / film / grain / animation / stillimage)* - `-tune` hint for libx264 / libx265 only; ignored for other codecs. `none` means the flag is omitted entirely. `grain` is the right choice for datamosh / heavy noise material.
 
-**Pipe pixel format** — when the output codec is `yuv420p` (everything except ProRes), frames are converted from RGB to planar I420 *on the Python side* before being piped to ffmpeg, halving inter-process bandwidth. ProRes 4:2:2 10-bit stays on rgb24 to preserve chroma precision. Invisible to the user.
+**Pipe pixel format** - when the output codec is `yuv420p` (everything except ProRes), frames are converted from RGB to planar I420 *on the Python side* before being piped to ffmpeg, halving inter-process bandwidth. ProRes 4:2:2 10-bit stays on rgb24 to preserve chroma precision. Invisible to the user.
 
-**HW encoder caveat (low resolutions)** — for very small outputs (≤480p), GPU encoders sometimes pay more in PCIe upload and HWFrame init than they save on the encode itself. If a short 480p render feels slower with NVENC/QSV/AMF than with libx264, that's expected - switch to `H.264 (MP4)` (libx264) for sub-720p material. HW encoders shine at 1080p and above.
+**HW encoder caveat (low resolutions)** - for very small outputs (≤480p), GPU encoders sometimes pay more in PCIe upload and HWFrame init than they save on the encode itself. If a short 480p render feels slower with NVENC/QSV/AMF than with libx264, that's expected - switch to `H.264 (MP4)` (libx264) for sub-720p material. HW encoders shine at 1080p and above.
 
-**HW encoder safety net** — `available_specs()` lists every encoder ffmpeg *advertises*, but advertised doesn't mean working. NVENC, QSV, and AMF can all show up in the list and still hang on init - missing or broken driver, GPU locked by another process, sandboxed VM. To keep a render from sitting at 0% forever, the engine runs a **1-second self-probe** against the chosen HW encoder before each render, with a hard 8-second timeout. If the probe fails or times out, the render **automatically falls back to libx264** and logs the reason, no user intervention needed. The result is cached per-process, so the cost is paid once per session.
+**HW encoder safety net** - `available_specs()` lists every encoder ffmpeg *advertises*, but advertised doesn't mean working. NVENC, QSV, and AMF can all show up in the list and still hang on init - missing or broken driver, GPU locked by another process, sandboxed VM. To keep a render from sitting at 0% forever, the engine runs a **1-second self-probe** against the chosen HW encoder before each render, with a hard 8-second timeout. If the probe fails or times out, the render **automatically falls back to libx264** and logs the reason, no user intervention needed. The result is cached per-process, so the cost is paid once per session.
 
 That's what makes the EXE distribution safe: even a user with no Python installed, unable to run diagnostic scripts, can pick a broken HW encoder from the dropdown without locking up the program.
 
 Developers running from source get `python tools/check_hw_encoders.py`, which runs the same probe across every advertised HW encoder at once and prints a status table - useful for validating a new machine or chasing down a failing GPU.
 
-**Progress + ETA** — during render the status line updates about twice a second with current percentage, ETA estimate, and the actual encoded fps. The final log line shows total time and an `Nx realtime` factor.
+**Progress + ETA** - during render the status line updates about twice a second with current percentage, ETA estimate, and the actual encoded fps. The final log line shows total time and an `Nx realtime` factor.
 
 ---
 
@@ -1263,16 +1263,16 @@ If you upgrade from an older release that wrote those built-ins into your `prese
 
 **Working with presets:**
 
-- **Double-click** or select + **Load** — applies the stored parameter values to the entire UI (effects, sliders, mystery, export, formula, silence mode, custom resolution).
-- **Save Current** — prompts for a name and writes the current state to `presets.json` as a non-builtin entry.
-- **Delete** — removes the selected preset (the `Empty` builtin is regenerated if you delete it).
+- **Double-click** or select + **Load** - applies the stored parameter values to the entire UI (effects, sliders, mystery, export, formula, silence mode, custom resolution).
+- **Save Current** - prompts for a name and writes the current state to `presets.json` as a non-builtin entry.
+- **Delete** - removes the selected preset (the `Empty` builtin is regenerated if you delete it).
 - Active preset name shows below the list.
 
 ---
 
 ### 3.13 Render Modes
 
-Four render buttons are pinned to the bottom of the sidebar. Three of them (DRAFT, PREVIEW, EXPORT EXCERPT) act on an **Excerpt window** — two small **Start → End** fields sitting just above the buttons. Enter times as seconds (`12.5`) or `mm:ss` (`1:05`); an empty End means "to the end". The excerpt lets you preview or export any slice of the timeline instead of always starting from zero.
+Four render buttons are pinned to the bottom of the sidebar. Three of them (DRAFT, PREVIEW, EXPORT EXCERPT) act on an **Excerpt window** - two small **Start → End** fields sitting just above the buttons. Enter times as seconds (`12.5`) or `mm:ss` (`1:05`); an empty End means "to the end". The excerpt lets you preview or export any slice of the timeline instead of always starting from zero.
 
 In normal mode the excerpt is a window on the **music** (the video is sampled per cut, so only the audio timeline is anchored); in Passthrough it is a window on the **video**. Either way it is the same absolute source timeline the Subtitle editor uses.
 
@@ -1286,13 +1286,13 @@ Renders 5 seconds from the Excerpt start at 480p resolution. Computationally exp
 
 **PREVIEW**
 
-Renders the Excerpt `[Start → End]` at the **full configured resolution and quality** (this is not a low-res proxy — what you see is what EXPORT/RENDER produces) and plays it back in the loop player. It is not saved to disk. All effects run at full fidelity. Use this to validate the visual result before committing.
+Renders the Excerpt `[Start → End]` at the **full configured resolution and quality** (this is not a low-res proxy - what you see is what EXPORT/RENDER produces) and plays it back in the loop player. It is not saved to disk. All effects run at full fidelity. Use this to validate the visual result before committing.
 
 ---
 
 **EXPORT EXCERPT**
 
-Same render as PREVIEW — full quality, the same `[Start → End]` window — but saved **permanently** to a file you choose (a native Save dialog opens; suggested name `excerpt_XXXX.<ext>`). Use it to cut a finished clip out of the middle of a track without rendering the whole thing. The exported clip starts at the excerpt start; subtitle cues keep their absolute source timecodes, so only cues inside the window are burned in.
+Same render as PREVIEW - full quality, the same `[Start → End]` window - but saved **permanently** to a file you choose (a native Save dialog opens; suggested name `excerpt_XXXX.<ext>`). Use it to cut a finished clip out of the middle of a track without rendering the whole thing. The exported clip starts at the excerpt start; subtitle cues keep their absolute source timecodes, so only cues inside the window are burned in.
 
 ---
 
@@ -1373,7 +1373,7 @@ Located in the **Cut Logic** section, under *Silence Treatment*. Default: **None
 | **None** *(default)* | No treatment. Silent segments are rendered identically to active ones. Use when silence is compositionally intentional and should not be visually marked. |
 | **Dim** | Multiplies all pixel values by 0.6, reducing brightness. Good for maintaining visual contrast between active and quiet moments. (Hidden when *Hide color-altering effects* is on.) |
 | **Blur** | Applies a Gaussian blur (15×15 kernel). The image stays full brightness but loses sharpness, creating a dreamlike soft-focus look during quiet passages. |
-| **Both** | A lighter blur (11×11) combined with a 0.7 brightness multiplier. The strongest treatment — defocused and darkened simultaneously. |
+| **Both** | A lighter blur (11×11) combined with a 0.7 brightness multiplier. The strongest treatment - defocused and darkened simultaneously. |
 
 ---
 
@@ -1383,28 +1383,28 @@ Located in the **Cut Logic** section, under *Silence Treatment*. Default: **None
 
 Use it when you want every effect in the program - warps, glitches, mystery, formula, overlays - to react to a video clip's own audio without re-cutting the footage. Music videos, performance captures, full DJ-set recordings: anything where the picture and sound already belong together.
 
-**Where:** the **Cut Logic** section, top of the EFFECTS tab — checkbox **Passthrough Mode**.
+**Where:** the **Cut Logic** section, top of the EFFECTS tab - checkbox **Passthrough Mode**.
 
 **What it changes when ticked:**
 
 - The video plays sequentially from frame 0 to its last frame at its native frame rate. No random seeks, no scene-detection jumping, no cuts.
-- The audio is **extracted from the video** itself — internally via ffmpeg into a temporary WAV — and used both for analysis (segment classification, beat tracking, intensity) and as the muxed output track. **No external audio file is required**, and the **Load Audio** button is disabled while Passthrough is on.
+- The audio is **extracted from the video** itself - internally via ffmpeg into a temporary WAV - and used both for analysis (segment classification, beat tracking, intensity) and as the muxed output track. **No external audio file is required**, and the **Load Audio** button is disabled while Passthrough is on.
 - The output FPS is auto-locked to the source video's native FPS, so the picture and sound stay in sync.
-- No effects are hidden in this mode: `Stutter` and `Flash Frame` switch to replace-mode (they overwrite frames in place instead of inserting new ones), and both `Optical Flow` and `True Datamosh` are ordinary one-in-one-out chain effects, so the 1:1 frame mapping — and therefore audio sync — is always preserved.
-- Cut-logic widgets that don't apply (`Min Cut Duration`, `Scene Buffer Size`, `Smart Scene Detection`) are also hidden. Snap to beat, manual BPM, chaos and beat threshold all still work — they shape effect intensity, just not cut points.
+- No effects are hidden in this mode: `Stutter` and `Flash Frame` switch to replace-mode (they overwrite frames in place instead of inserting new ones), and both `Optical Flow` and `True Datamosh` are ordinary one-in-one-out chain effects, so the 1:1 frame mapping - and therefore audio sync - is always preserved.
+- Cut-logic widgets that don't apply (`Min Cut Duration`, `Scene Buffer Size`, `Smart Scene Detection`) are also hidden. Snap to beat, manual BPM, chaos and beat threshold all still work - they shape effect intensity, just not cut points.
 
-**What it does *not* change:** every other effect — warps, signal domain, degradation, sharpen, ASCII, formula, mystery, overlays, chroma key, silence treatment — runs exactly as it does in normal mode. The intensity model, segment types, snap-to-beat, and chaos all behave identically.
+**What it does *not* change:** every other effect - warps, signal domain, degradation, sharpen, ASCII, formula, mystery, overlays, chroma key, silence treatment - runs exactly as it does in normal mode. The intensity model, segment types, snap-to-beat, and chaos all behave identically.
 
 **Workflow:**
 
 1. Tick **Passthrough Mode**.
-2. Load one or more source videos (multi-source still works — the engine concatenates them as a single stream and uses the first one's audio).
+2. Load one or more source videos (multi-source still works - the engine concatenates them as a single stream and uses the first one's audio).
 3. Use **Match Source FPS** (§3.11) to pick a sane preview/draft FPS (the final render will lock to the source's native FPS regardless).
 4. Pick effects, click DRAFT or PREVIEW to dial them in, then RENDER FULL VIDEO.
 
 The output file is a 1:1 re-encode of the source's runtime with effects applied per-frame and the original audio re-muxed.
 
-**Audio coupling — when "the picture breaks, the sound breaks too":**
+**Audio coupling - when "the picture breaks, the sound breaks too":**
 
 In Passthrough mode, certain visual effects gain a small `audio: ...` checkbox inside their block, right under the parameters. Tick it, and the program also "breaks" the source audio in a way that pairs with that visual effect - applied to the entire track once before rendering. The checkbox disappears when Passthrough is off.
 
@@ -1413,13 +1413,13 @@ What each pairing actually does to the audio:
 | Visual effect | Audio defect | What you'll hear |
 |---|---|---|
 | **VHS Tape** | tape wobble + bandlimit | Highs cut at 6 kHz (VHS HiFi bandwidth) + a metallic phase-smear comb resonance + a slow ~0.4 % wow & flutter pitch detune. Sounds like an old tape player. |
-| **VSync Roll** | pitch wobble | A slow ~0.4 Hz LFO bends pitch up and down by ~1.2 % — three times deeper than the VHS wow above. Sounds like an unstable motor — pitch never sits still. |
-| **P-Frame Lag** | ghost reverb | Three short echoes at 35 / 90 / 170 ms with fading volume (0.40 / 0.25 / 0.15) — a poor man's early-reflection reverb. Audio "lags behind itself" the same way the picture lags behind. |
-| **Bit Flip** | bitcrush bursts | Random ~60 ms windows (~4 per second) drop into harsh 4-bit (16-level) quantisation, then snap back to clean. Outside the bursts the sound is untouched — percussive, not a wash. |
-| **Wrong Motion Vector** | sample swap | Random ~35 ms windows (~6 per second) are *replaced* with audio copied from a different position in the track. Right kind of audio appears in the wrong place — the audio analogue of wrong macroblocks. |
-| **Self Cannibalize** | feedback echo | A 220 ms delay with 0.45 feedback. The audio repeats itself at fading amplitude, and those repeats feed back into themselves — recursive echo that "eats itself" the same way the visual rectangles do. |
+| **VSync Roll** | pitch wobble | A slow ~0.4 Hz LFO bends pitch up and down by ~1.2 % - three times deeper than the VHS wow above. Sounds like an unstable motor - pitch never sits still. |
+| **P-Frame Lag** | ghost reverb | Three short echoes at 35 / 90 / 170 ms with fading volume (0.40 / 0.25 / 0.15) - a poor man's early-reflection reverb. Audio "lags behind itself" the same way the picture lags behind. |
+| **Bit Flip** | bitcrush bursts | Random ~60 ms windows (~4 per second) drop into harsh 4-bit (16-level) quantisation, then snap back to clean. Outside the bursts the sound is untouched - percussive, not a wash. |
+| **Wrong Motion Vector** | sample swap | Random ~35 ms windows (~6 per second) are *replaced* with audio copied from a different position in the track. Right kind of audio appears in the wrong place - the audio analogue of wrong macroblocks. |
+| **Self Cannibalize** | feedback echo | A 220 ms delay with 0.45 feedback. The audio repeats itself at fading amplitude, and those repeats feed back into themselves - recursive echo that "eats itself" the same way the visual rectangles do. |
 | **Cursor Storm** | click crackle | ~12 short bipolar clicks per second sprinkled at random positions and amplitudes. Sounds like contact crackle / pointer-click rain. |
-| **BSOD Shred** | static bursts | Random ~90 ms windows (~1.5 per second) are *replaced* with harsh white noise — audio is shredded the same way the bluescreen bands shred the picture. |
+| **BSOD Shred** | static bursts | Random ~90 ms windows (~1.5 per second) are *replaced* with harsh white noise - audio is shredded the same way the bluescreen bands shred the picture. |
 
 You can tick more than one - the defects layer on top of each other (Bit Flip's bitcrush bursts will themselves get echoed if Self Cannibalize's audio link is also on). None of them cost anything at render time: the WAV is mangled once before rendering starts, then ffmpeg muxes the mangled WAV back as the output audio.
 
@@ -1427,7 +1427,7 @@ Leave every audio link unticked and the source audio plays back unchanged - Pass
 
 ---
 
-## 4. Disc VPC 01 R-T — Real-Time (C++)
+## 4. Disc VPC 01 R-T - Real-Time (C++)
 
 This is the live VJ version. Point it at whatever audio is playing - a microphone in front of the speakers, a "what's playing on this PC" loopback, the line-out of a mixer - and it runs video and effects on a screen, in time with the music, as it happens.
 
@@ -1444,7 +1444,7 @@ This is the live VJ version. Point it at whatever audio is playing - a microphon
    │  Control Window    │         │  Output Window     │   (optional, on
    │  (GUI + thumbnail) │         │  (clean canvas)    │    chosen monitor,
    └──────────┬─────────┘         └──────────┬─────────┘    borderless fullscreen)
-              │     shared OpenGL context — zero-copy      │
+              │     shared OpenGL context - zero-copy      │
               └─────────────────────┬───────────────────────┘
                                     ▼
                     ┌──────────────────────────────┐
@@ -1487,11 +1487,11 @@ Select the desired device before starting. The **↺** button refreshes the devi
 
 **Changing the device while running:** Select a new device from the dropdown while the engine is active. The audio stream switches immediately and recalibration begins automatically.
 
-**Video** — load one or more video files to be played and processed. Supported formats: `.mp4`, `.avi`, `.mov`, `.mkv`, `.flv`, `.wmv`, `.mpg`, `.mpeg`. Hold `Ctrl` or `Shift` to select multiple files at once.
+**Video** - load one or more video files to be played and processed. Supported formats: `.mp4`, `.avi`, `.mov`, `.mkv`, `.flv`, `.wmv`, `.mpg`, `.mpeg`. Hold `Ctrl` or `Shift` to select multiple files at once.
 
 When multiple files are loaded, the engine keeps a separate sequential reader for each. Random cuts (triggered by audio events) jump to a random frame from a randomly selected source. Sequential playback stays within the current source until its end, then continues from the next source on the following call. Pre-caching runs on all sources in parallel on startup. The label shows `N videos loaded` when more than one file is active.
 
-**Overlays** — load a folder of overlay images (same formats as §3.9).
+**Overlays** - load a folder of overlay images (same formats as §3.9).
 
 ---
 
@@ -1540,17 +1540,17 @@ Supported overlay image extensions:
 On Windows, **Add Videos** in the *Video / Audio* panel opens a native file
 dialog. macOS / Linux rely on drag-and-drop only.
 
-**Three kinds of source can share one pool.** Everything downstream — cuts,
-clip slots, effects — treats them identically, so you can mix a camera feed
+**Three kinds of source can share one pool.** Everything downstream - cuts,
+clip slots, effects - treats them identically, so you can mix a camera feed
 with clips and stills and cut between them on the beat:
 
-- **Add Videos** — clips, as above.
-- **Add Images** — stills (`.png .jpg .jpeg .bmp .tga`). A still behaves like a
+- **Add Videos** - clips, as above.
+- **Add Images** - stills (`.png .jpg .jpeg .bmp .tga`). A still behaves like a
   one-frame clip: it holds on screen and effects run over it. Useful as a logo
   card or a title slate you can cut to.
-- **Add Camera…** — a dropdown of every webcam the system reports. Pick one and
+- **Add Camera…** - a dropdown of every webcam the system reports. Pick one and
   it joins the pool as a live source. **Scan** re-probes for devices you plugged
-  in after launch — the list is cached, so a camera connected mid-set won't
+  in after launch - the list is cached, so a camera connected mid-set won't
   appear until you press it.
 
 If the camera dropdown is missing entirely, no capture device was found at all.
@@ -1566,7 +1566,7 @@ shortcut is visible at a glance.
 
 This is where you tell the program *what to listen to*. Pick a mic, a line-in, or a "loopback" device that captures whatever your computer is playing, then start. For the first ~1.5 seconds the program quietly listens to the room and decides what counts as silence; after that, every louder sound is a potential trigger.
 
-If meters stay flat after START, see §7 — most of the time it's the device pick.
+If meters stay flat after START, see §7 - most of the time it's the device pick.
 
 **Device list**
 
@@ -1577,7 +1577,7 @@ appear once per host API. WASAPI loopback devices (system-audio capture for VJ
 sets driven by a DAW or media player) appear at the bottom.
 
 If no device is selected when **START** is pressed, the engine auto-picks the
-platform default input — you can leave the dropdown alone unless you need a
+platform default input - you can leave the dropdown alone unless you need a
 specific device.
 
 **Sample rate & channels**
@@ -1589,7 +1589,7 @@ the OS is shown in the Transport panel:  `sr=48000 Hz`.
 
 **Frequency analysis & beat detection.** Incoming audio feeds a sliding
 analysis window (1024-sample FFT with a Hann window, updated every 256 samples),
-decoupled from the driver's buffer size — this gives solid bass resolution and a
+decoupled from the driver's buffer size - this gives solid bass resolution and a
 steady analysis rate. Beats are detected by **spectral flux** in the low band
 (a rise in low-frequency energy above an adaptive threshold), which tracks kicks
 reliably even under a sustained bassline. A 16-band, auto-gained spectrum is
@@ -1599,20 +1599,20 @@ also derived from the same window and feeds the visualizer effects.
 
 For roughly 1.5 seconds after START, the engine measures the ambient noise
 floor and sets the segment-classification gate to `4 ×` that value. During
-calibration, segments are classified as SILENCE — effects do not fire.
+calibration, segments are classified as SILENCE - effects do not fire.
 
 **Live diagnostics**
 
 The Transport panel shows:
 
-- `Audio cb: N` — total audio callbacks received since START. Should grow
+- `Audio cb: N` - total audio callbacks received since START. Should grow
   rapidly (≈ sample_rate / buffer_size per second). If it stays at zero, the
-  stream is open but the OS isn't delivering samples — typical sign of a
+  stream is open but the OS isn't delivering samples - typical sign of a
   misconfigured loopback or muted exclusive-mode device.
 - Live `Bass / Mid / Treble` bars and `Segment` readout.
 - `BEAT` indicator that flashes on detected beats.
 
-**Sensitivity** *(slider, 0.1 – 3.0)* — multiplier applied to the calibrated
+**Sensitivity** *(slider, 0.1 - 3.0)* - multiplier applied to the calibrated
 gate. Higher = engine demands louder signal before reacting. Lower = engine
 reacts to quieter passages.
 
@@ -1640,7 +1640,7 @@ modes:
 | **Stretch** | Video is stretched to fill the canvas, ignoring aspect. |
 | **Native 1:1** | Video is drawn at one canvas pixel per video pixel, centered, with black around it. |
 
-All effect passes operate at canvas resolution — picking a smaller canvas
+All effect passes operate at canvas resolution - picking a smaller canvas
 (e.g. 1024×768) gives a noticeable FPS boost on weaker GPUs without affecting
 the audio pipeline.
 
@@ -1652,12 +1652,12 @@ The control window is for you - buttons, sliders, the small preview thumbnail. T
 
 In the *Overlays / Presets / Output* panel:
 
-1. **Monitor** — drop down listing every connected monitor with its native
+1. **Monitor** - drop down listing every connected monitor with its native
    resolution and OS-reported name. Default selection is monitor 0 (primary).
-2. **Open Output** — opens a borderless fullscreen window on the chosen
-   monitor. The window has no decorations, no title bar, no controls — only
+2. **Open Output** - opens a borderless fullscreen window on the chosen
+   monitor. The window has no decorations, no title bar, no controls - only
    the canvas, letterboxed to fit the monitor's aspect.
-3. **Close Output** — closes it. So does **Esc** while focus is on the output
+3. **Close Output** - closes it. So does **Esc** while focus is on the output
    window, or **Shift+O** anywhere.
 
 The two windows share the OpenGL context, so the canvas texture renders
@@ -1673,40 +1673,40 @@ on monitor 0 and toggle the control window with **Tab**.
 
 The **Mode** combo in the Transport panel cycles three frame-picking policies:
 
-**Continuous** — linear playback through whichever video is active (or
+**Continuous** - linear playback through whichever video is active (or
 round-robin across the pool if no video is focused). Effects still react to
 audio. Use for steady visual beds where the audio doesn't have a clear pulse.
 
-**Cut on beat** *(default)* — random frames on hard triggers (`IMPACT`,
+**Cut on beat** *(default)* - random frames on hard triggers (`IMPACT`,
 `DROP`, or any detected beat) with a 30 ms anti-spam floor; soft triggers
 (`BUILD`, sustained beat) gated by the **Cut Interval** slider. Between
 triggers, playback continues sequentially from wherever the cut landed.
 
-**Scrub** — the video doesn't cut at all. It *breathes along its own length in
+**Scrub** - the video doesn't cut at all. It *breathes along its own length in
 time with the music*, like a hand on a jog wheel. The clip has a **start point**
 and stays anchored to it: in silence it winds back and rests at the beginning,
 sound pushes it forward, and the quieter the sound gets the further it rewinds.
 It never wraps around to the end.
 
-The speed is a continuous function of loudness, not an on/off switch — around
+The speed is a continuous function of loudness, not an on/off switch - around
 the track's average level it runs at roughly normal speed, peaks throw it
 forward several times faster, and dips drag it back. So the picture rocks with
 the music instead of being chopped up by it. Good for a single strong clip you
 want to feel welded to the track.
 
 Scrub plays the **whole clip**, not a window of it, and it never skips a frame
-in either direction — no seeking is involved, so there's no keyframe stutter
+in either direction - no seeking is involved, so there's no keyframe stutter
 even on datamoshed footage with no clean keyframes.
 
 To do that it needs the clip held in memory, which it builds in the background
 the first time you switch to Scrub. A **`Scrub buf: N fr`** readout appears next
 to the Mode combo showing how many frames are ready. While it fills, scrubbing
-already works — just over the portion decoded so far, so the travel gets longer
+already works - just over the portion decoded so far, so the travel gets longer
 as the number climbs. Notes worth knowing:
 
 - The cache is built **only on demand**. Loading ten clips costs nothing until
   you actually use Scrub.
-- Frames are held compressed, capped at 720p — roughly 120 MB for 30 seconds of
+- Frames are held compressed, capped at 720p - roughly 120 MB for 30 seconds of
   footage. On a machine with little RAM, prefer short clips here.
 - It follows the **focused clip slot** (§4.9). Focus a different clip and Scrub
   switches to that one, building its cache on first use.
@@ -1715,22 +1715,22 @@ Switch modes live with the **M** key (it cycles Continuous → Cut → Scrub).
 
 ---
 
-### 4.9 Active Video — Clip Slots
+### 4.9 Active Video - Clip Slots
 
 Think of the videos you loaded as numbered cards in your hand. By default the program shuffles through all of them. Lock onto one card, though - say the third one - and every cut pulls from that source until you let go. That's the "clip slot" idea, and it's how most VJs play live: load some footage before the set, then trigger pieces of it with number keys as the music moves.
 
 The video pool can be in one of two focus states:
 
-- **Pool** *(default)* — every video in the list participates: random cuts
+- **Pool** *(default)* - every video in the list participates: random cuts
   pick from any source, sequential rotates through them.
-- **Focused** — exactly one video is on stage. Both cut and continuous modes
+- **Focused** - exactly one video is on stage. Both cut and continuous modes
   serve all frames from that source.
 
 Focusing a clip slot:
 
 | Method | Action |
 |---|---|
-| Press `1`–`9` | Focus video at that slot (1 = first loaded, 9 = ninth) |
+| Press `1`-`9` | Focus video at that slot (1 = first loaded, 9 = ninth) |
 | Press `0` | Focus the tenth video |
 | Press the same number again | Release focus, return to pool |
 | Press `` ` `` (grave / backtick) | Release focus explicitly |
@@ -1751,7 +1751,7 @@ small buttons on its left:
 
 | Button | Action |
 |---|---|
-| **M** | Mute / unmute this source. Muted rows go grey and are skipped by every cut and by round-robin — the clip stays loaded and instantly available again. |
+| **M** | Mute / unmute this source. Muted rows go grey and are skipped by every cut and by round-robin - the clip stays loaded and instantly available again. |
 | **X** | Remove this source from the pool for good. |
 
 Mute is the one you want mid-set. It's the DAW gesture applied to footage: park
@@ -1759,7 +1759,7 @@ half your clips, play the other half, then swap which half is live without
 touching the file list. Muting also stops that source decoding, so parking
 clips you aren't using buys back CPU.
 
-A focused clip slot overrides mute — if you explicitly focus a muted source, it
+A focused clip slot overrides mute - if you explicitly focus a muted source, it
 plays. Mute governs which clips the *pool* draws from, not what you force on
 stage by hand. And if you mute every source, the canvas goes black rather than
 falling back to something you silenced.
@@ -1778,16 +1778,16 @@ on and off frame-by-frame (the old behaviour, which strobed), an effect now
 *attacks* on a musical event and then *decays* smoothly, so it swells and fades
 with the track. Three per-effect controls shape this:
 
-- **Strength** *(S, 0–1)* — how strong the effect looks at full envelope.
-- **Mode** — how the envelope is driven:
-  - **Auto** — attacks on a musical accent (a beat, or a segment change into
+- **Strength** *(S, 0-1)* - how strong the effect looks at full envelope.
+- **Mode** - how the envelope is driven:
+  - **Auto** - attacks on a musical accent (a beat, or a segment change into
     Impact / Drop / Build), then decays. Default for punchy glitches.
-  - **Beat** — attacks strictly on detected beats, then decays.
-  - **Sustain** — the envelope continuously tracks loudness, no strobe. Default
+  - **Beat** - attacks strictly on detected beats, then decays.
+  - **Sustain** - the envelope continuously tracks loudness, no strobe. Default
     for "look" filters (scanlines, VHS, kaleidoscope…) and the datamosh family.
-  - **Manual** — always full-on while enabled, ignores audio. Default for the
+  - **Manual** - always full-on while enabled, ignores audio. Default for the
     visualizers.
-- **Chance** *(C, 0–1; Auto/Beat only)* — probability the effect fires on each
+- **Chance** *(C, 0-1; Auto/Beat only)* - probability the effect fires on each
   eligible accent/beat. Lower = sparser, more selective hits.
 
 At the top of the **Master** panel, **Chaos** scales how hard triggered effects
@@ -1799,7 +1799,7 @@ right the moment you enable them.
 > rarely need to touch Mode/Chance unless you want a specific feel.
 
 **Keyboard banks.** The `Q W E R T Y U I O P` row toggles ten effects at a time.
-Because there are more than ten, `\` cycles the *bank* — the ten effects the row
+Because there are more than ten, `\` cycles the *bank* - the ten effects the row
 currently controls. The panel highlights the active bank in blue and prints its
 range (e.g. `Q-P: #11-20`).
 
@@ -1823,32 +1823,32 @@ marks sudden-glitch families, **Rot** marks gradual-decay ones.
 
 Notable behaviours:
 
-- **Datamosh family** — temporal corruption that *compounds over time*, since
+- **Datamosh family** - temporal corruption that *compounds over time*, since
   each effect reads the engine's previous output. **P-Frame Lag** freezes static
   macroblocks so movement smears the background into a stuck mosaic; **MVec
   Bloom** drags blocks along bogus motion vectors into swimming streaks;
   **Self Cannibalize** warps the image by its own content so it flows and eats
   itself. Best left on **Sustain** so the melt has room to build.
-- **Visualizers** — draw imagery *from the audio*, over (or instead of) the
+- **Visualizers** - draw imagery *from the audio*, over (or instead of) the
   video, and work even with no clip loaded. **Plasma** (liquid colour field),
   **Radial Spectrum** (polar "audio sun"), **Spectrum Bars** (16-band bars with
   reflection), **Alchemy** (kaleidoscopic mandala). Default is **Manual** (stay
   on while enabled).
-- **Kaleidoscope, Fisheye, RGB Shift, VHS Tracking, Pixel Drift** — classic
+- **Kaleidoscope, Fisheye, RGB Shift, VHS Tracking, Pixel Drift** - classic
   geometric / channel effects; default **Sustain**.
-- **Deriv Warp / Self Displace / Fractal Noise** — datamosh-adjacent warps that
+- **Deriv Warp / Self Displace / Fractal Noise** - datamosh-adjacent warps that
   use frame history.
-- **FFT Phase Corrupt** *(RASTER FAULT)* — the holographic break-up ported from the
+- **FFT Phase Corrupt** *(RASTER FAULT)* - the holographic break-up ported from the
   offline editor: the picture separates into shifting coloured ghosts at several
   scales at once, from whole regions sliding to fine grain, as though the frame
   were being reassembled from bad frequency data. Reads as a shimmering
   hologram rather than a sharp glitch, so it suits held passages.
-- **Echo Compound** *(DSP KERNEL)* — layered temporal echo. Several past frames stack
+- **Echo Compound** *(DSP KERNEL)* - layered temporal echo. Several past frames stack
   onto the present one with their hues rotated, so motion drags a tail of
   coloured ghosts behind it. Sits well on **Sustain**.
-- **Cursor Storm** *(MALWARE)* — a swarm of Win98 arrow cursors crawls over the
+- **Cursor Storm** *(MALWARE)* - a swarm of Win98 arrow cursors crawls over the
   picture, each on its own wandering path with a short fading trail. Deliberately
-  hard-edged and pixel-crisp — no smoothing — so it reads as a screenshot of an
+  hard-edged and pixel-crisp - no smoothing - so it reads as a screenshot of an
   infected desktop rather than as an overlay. **Strength** sets how many
   pointers appear (up to 12) and how wildly they move. This is a slow-burn
   dread effect: leave it on **Manual** and let it sit under the picture.
@@ -1856,16 +1856,16 @@ Notable behaviours:
 *(Waveshaper from earlier builds was removed; its old preset key is ignored on
 load.)*
 
-**Overlays** — load an image folder by dragging it onto the window or via
+**Overlays** - load an image folder by dragging it onto the window or via
 *Load Folder* in the *Overlays* panel. Three controls shape how they land:
 
-- **OvIntensity** *(0 – 1)* — how often a random overlay image gets composited
+- **OvIntensity** *(0 - 1)* - how often a random overlay image gets composited
   on top of the canvas. A new one is picked on each cut (in Cut mode) or on
   beats (in Continuous and Scrub).
-- **OvScale** *(0.1 – 1)* — how big the overlay is relative to the canvas. Each
+- **OvScale** *(0.1 - 1)* - how big the overlay is relative to the canvas. Each
   appearance still varies a little around this value, so repeated images don't
   look stamped.
-- **Position** — `Random` (anywhere in frame), `Random Corner` (snaps to one of
+- **Position** - `Random` (anywhere in frame), `Random Corner` (snaps to one of
   the four corners), or `Center`. Corners read as deliberate framing; Center is
   for logos and title cards.
 
@@ -1881,7 +1881,7 @@ and neither one switches the other on.
 **FX Region** has three settings: `Everywhere` *(default)*, `Foreground only`
 (effects hit the subject, the keyed backdrop stays clean), and `Background only`
 (the backdrop gets mangled, the subject stays clean). Pick either of the last
-two and its own key controls appear beneath — **Gate Key** (`None / Dominant /
+two and its own key controls appear beneath - **Gate Key** (`None / Dominant /
 Secondary / Manual`), **Tolerance**, **Softness**, and an RGB picker in Manual
 mode.
 
@@ -1893,14 +1893,14 @@ all. See §3.9 for what the key modes mean.
 
 ### 4.11 Presets
 
-Presets save the entire `EngineSettings` snapshot — chaos, intensity,
+Presets save the entire `EngineSettings` snapshot - chaos, intensity,
 threshold, cut interval, frame-selection mode, canvas aspect mode, both
 chroma-key configurations (overlay key and FX-region gate), overlay intensity,
 scale and position, and for **every effect** its enable state plus **strength,
 mode and chance**. They are JSON files in the `presets/` folder next to the
 executable.
 
-Presets do **not** carry your loaded clips, mute states or focused slot — those
+Presets do **not** carry your loaded clips, mute states or focused slot - those
 live in scenes (§4.12). A preset is a *look*; a scene is a *moment in the set*.
 
 Loading a preset first **resets everything to defaults**, then applies the
@@ -1914,10 +1914,10 @@ several stylistic presets.
 
 In the *Overlays / Presets / Output* panel:
 
-- **Combo box** — lists every `*.json` in `presets/`, selects the active one.
-- **Load** — applies the selected preset.
-- **Save As…** — prompts for a name, writes `presets/rt_<name>.json`.
-- **Refresh** — re-scans the folder (useful if you dropped new presets in).
+- **Combo box** - lists every `*.json` in `presets/`, selects the active one.
+- **Load** - applies the selected preset.
+- **Save As…** - prompts for a name, writes `presets/rt_<name>.json`.
+- **Refresh** - re-scans the folder (useful if you dropped new presets in).
 
 To load presets via keyboard, hold **Shift** while pressing a number:
 `Shift+1` loads the first preset, ..., `Shift+0` loads the tenth.
@@ -1926,8 +1926,8 @@ To load presets via keyboard, hold **Shift** while pressing a number:
 
 ### 4.12 Scenes
 
-Eight slots on the `F1`–`F8` keys, each holding a complete snapshot of how the
-program is set up right now. Hit a key and everything jumps at once — no
+Eight slots on the `F1`-`F8` keys, each holding a complete snapshot of how the
+program is set up right now. Hit a key and everything jumps at once - no
 fade, no loading pause.
 
 A scene stores more than a preset does. Alongside every setting a preset holds,
@@ -1937,13 +1937,13 @@ clips 2 and 4 parked" to "clip 3 alone, clean, scrubbing" in a single press.
 
 | Action | How |
 |---|---|
-| **Recall** a scene | Press `F1`–`F8`, or click its numbered button in the *Scenes* panel |
-| **Store** the current state | `Shift` + `F1`–`F8`, or `Shift` + click the button |
+| **Recall** a scene | Press `F1`-`F8`, or click its numbered button in the *Scenes* panel |
+| **Store** the current state | `Shift` + `F1`-`F8`, or `Shift` + click the button |
 
 The buttons colour-code themselves so you can read the bank at a glance: blue
 for the scene you're currently in, grey-blue for a stored one, dark for empty.
 
-**How to work with them.** Build your looks first — get a state you like, store
+**How to work with them.** Build your looks first - get a state you like, store
 it, move on. Eight slots covers a set: an intro, a couple of builds, a drop, a
 breakdown, an outro. Then play the set on the function keys and leave the
 sliders alone.
@@ -1953,7 +1953,7 @@ Two things worth knowing:
 - Scenes live for the session only. They aren't written to disk, so they're gone
   when you close the program. Anything you want to keep between sets belongs in
   a preset.
-- If you remove sources after storing a scene, recalling it still works — the
+- If you remove sources after storing a scene, recalling it still works - the
   mute pattern is applied to whatever sources are loaded now, and a focused slot
   that no longer exists simply releases back to the pool.
 
@@ -1970,7 +1970,7 @@ inside an ImGui text-input field.
 |---|---|
 | `Space` | Start / Stop audio |
 | `B` | Blackout toggle |
-| `F` | Freeze toggle (also stops the GPU upload pump — frame stays still) |
+| `F` | Freeze toggle (also stops the GPU upload pump - frame stays still) |
 | `M` | Cycle frame mode: Continuous → Cut on beat → Scrub |
 | `Tab` | Hide / show GUI overlay (canvas fills the control window when hidden) |
 | `F11` | Fullscreen the control window |
@@ -1980,7 +1980,7 @@ inside an ImGui text-input field.
 
 | Key | Action |
 |---|---|
-| `1` – `9` | Focus video slot 1..9 |
+| `1` - `9` | Focus video slot 1..9 |
 | `0` | Focus video slot 10 |
 | Same digit again | Release focus to the pool |
 | `` ` `` (grave) | Release focus explicitly |
@@ -1998,17 +1998,17 @@ inside an ImGui text-input field.
 |---|---|
 | `[` / `]` | Decrease / increase **Chaos** by 0.02 |
 | `,` / `.` | Decrease / increase **Cut Interval** by 0.02 |
-| `Enter` | Tap tempo (arms the metronome — see §4.14) |
+| `Enter` | Tap tempo (arms the metronome - see §4.14) |
 
 **Scenes**
 
 | Key | Action |
 |---|---|
-| `F1` – `F8` | Recall scene 1..8 |
+| `F1` - `F8` | Recall scene 1..8 |
 | `Shift + F1`…`Shift + F8` | Store the current state into that scene |
 
 > **macOS note:** the function keys are claimed by the system by default
-> (brightness, Mission Control), so `F1`–`F8` may not reach the program. Either
+> (brightness, Mission Control), so `F1`-`F8` may not reach the program. Either
 > turn on *"Use F1, F2, etc. keys as standard function keys"* in System
 > Settings → Keyboard, or use the buttons in the *Scenes* panel instead.
 
@@ -2036,8 +2036,8 @@ Output* column) maps a hardware controller onto the program. It's entirely
 optional - with no MIDI device connected, the panel just shows *(no device)*
 and nothing else changes.
 
-- **Port** — pick your controller from the dropdown; **Rescan** re-probes.
-- **Learn** — click **Learn** next to a control, then move a knob/fader (for a
+- **Port** - pick your controller from the dropdown; **Rescan** re-probes.
+- **Learn** - click **Learn** next to a control, then move a knob/fader (for a
   continuous parameter) or hit a pad (for an action). That control is now bound.
   **X** clears a binding.
 - Mappable **parameters** (knobs/faders → value): Chaos, Intensity, Cut
@@ -2046,7 +2046,7 @@ and nothing else changes.
 - **Save Map** writes the bindings to `midi.json` next to the executable; they
   reload automatically on the next launch.
 
-CC values map 0–127 → 0–1; Note-On fires an action. Bindings survive a restart,
+CC values map 0-127 → 0-1; Note-On fires an action. Bindings survive a restart,
 and the app never blocks or crashes if the device gets unplugged mid-set - it
 just drops to a closed state and you can re-pick the port.
 
@@ -2092,7 +2092,7 @@ Effects declare which segment types they respond to. An effect will not fire on 
 
 ## 6. Recommended Workflows
 
-### Disc VPC 01 — Iterative editing
+### Disc VPC 01 - Iterative editing
 
 1. Load audio and video source files
 2. Select a built-in preset matching your intended style
@@ -2100,33 +2100,33 @@ Effects declare which segment types they respond to. An effect will not fire on 
 4. Review in the preview monitor. Adjust Beat Threshold if cuts feel too frequent or too sparse
 5. Toggle specific effects on/off and adjust their chance sliders
 6. Click **PREVIEW** to verify at full quality
-7. Repeat steps 4–6 until satisfied
+7. Repeat steps 4-6 until satisfied
 8. Click **RENDER FULL VIDEO**
 
-### Disc VPC 01 R-T — Live performance
+### Disc VPC 01 R-T - Live performance
 
 1. Drag-and-drop a handful of video files (or a folder) onto the control
-   window — these become your clip slots
+   window - these become your clip slots
 2. Open the **Output** panel (right column), pick the projector / second
    monitor, click **Open Output** for borderless fullscreen
 3. Optionally drop an image folder for overlays
 4. Pick an audio device or leave the dropdown empty for the platform default
-   — WASAPI loopback is the right pick when reacting to a DAW or media
+   - WASAPI loopback is the right pick when reacting to a DAW or media
    player
 5. Press **Space** (or click START). Calibration runs ~1.5 sec
 6. Watch `Audio cb` in the Transport panel: it should grow rapidly. If it
-   stays at 0, the device is open but the OS isn't delivering samples — try
+   stays at 0, the device is open but the OS isn't delivering samples - try
    a different host API or check loopback configuration
 7. Adjust **Threshold (sensitivity)** if the engine reacts to silence or
    fails to react to audio
 8. Pick a starting preset with `Shift+1`…`Shift+0`, then sculpt with
-   **Chaos** (`[ ]`), individual effect toggles (`Q`–`P`), and clip slot
-   focus (`1`–`9`, `0`)
+   **Chaos** (`[ ]`), individual effect toggles (`Q`-`P`), and clip slot
+   focus (`1`-`9`, `0`)
 9. Park the clips you don't want yet with the **M** button on their rows, so
    cuts only draw from the ones you're playing
 10. Before the set starts, build a few looks and store them into **scenes**
-    with `Shift+F1`…`Shift+F8` — an intro, a build, a drop, a breakdown. Then
-    play the set on `F1`–`F8` instead of chasing sliders
+    with `Shift+F1`…`Shift+F8` - an intro, a build, a drop, a breakdown. Then
+    play the set on `F1`-`F8` instead of chasing sliders
 11. Press **Tab** to hide the control GUI mid-set if you want the control
     window to mirror the canvas; **M** cycles Continuous / Cut / Scrub on the fly
 
@@ -2138,7 +2138,7 @@ If something isn't working, don't panic. Almost every issue has a one-line cause
 
 For the live (R-T) program, there's a file called `vpc01rt.log` written next to the program every time you start it. It records what audio devices were seen, what happened when you tried to open one, what happened when a video was loaded, and, if the program crashes, where it crashed. Open that file in any text editor - most issues become obvious within a few lines.
 
-**R-T: audio meters flat — no reaction to sound**
+**R-T: audio meters flat - no reaction to sound**
 
 The audio stream may not have opened, or the OS isn't delivering samples.
 Open `vpc01rt.log` and look for `[audio]` lines. The Transport panel also
@@ -2165,17 +2165,17 @@ Press STOP / START to recalibrate.
 
 The device list is cached at startup, so a camera plugged in later won't show
 up until you press **Scan** next to the dropdown. If it still doesn't appear,
-another program is probably holding the camera — close it and scan again. On
+another program is probably holding the camera - close it and scan again. On
 Windows, check that camera access is permitted in Privacy settings.
 
 **R-T: Scrub only travels a short way through the clip**
 
 The frame cache is still filling. Watch the `Scrub buf: N fr` readout next to
-the Mode combo — the travel grows as that number climbs, and stops growing once
+the Mode combo - the travel grows as that number climbs, and stops growing once
 the whole clip is cached. Long clips take longer; on a machine with little RAM,
 use shorter clips.
 
-**R-T: nothing plays — the canvas is black**
+**R-T: nothing plays - the canvas is black**
 
 Check whether every source is muted (grey rows with a lit **M** button in the
 *Sources* list). With the whole pool muted the canvas is intentionally black
@@ -2188,9 +2188,9 @@ There are two independent chroma keys and it's easy to set the wrong one.
 **OVERLAY CHROMA KEY** (in the *Overlays* panel) only punches a colour out of
 overlay images. **FX Region** (in the *Effects* panel) is the one that limits
 where effects render, and it has its own key settings underneath it. Setting one
-never affects the other — see §4.10.
+never affects the other - see §4.10.
 
-**R-T: F1–F8 don't recall scenes (macOS)**
+**R-T: F1-F8 don't recall scenes (macOS)**
 
 macOS claims the function keys for system controls by default. Enable
 *"Use F1, F2, etc. keys as standard function keys"* in System Settings →

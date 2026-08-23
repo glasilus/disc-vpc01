@@ -25,7 +25,7 @@ find_package(glad    CONFIG REQUIRED)
 
 # RtMidi (MIDI control). The vcpkg port exports package "RtMidi" (file
 # RtMidiConfig.cmake, target RtMidi::rtmidi). find_package is case-sensitive on
-# the package name, so we must ask for "RtMidi" — the lowercase spellings below
+# the package name, so we must ask for "RtMidi" - the lowercase spellings below
 # are only fallbacks for other distributions. Probe them all, then link the
 # target that actually got defined.
 find_package(RtMidi CONFIG QUIET)
@@ -43,7 +43,7 @@ foreach(cand RtMidi::rtmidi rtmidi::rtmidi unofficial::rtmidi::rtmidi rtmidi)
     endif()
 endforeach()
 if(RTMIDI_TARGET STREQUAL "")
-    message(FATAL_ERROR "RtMidi not found — ensure 'rtmidi' is in vcpkg.json and installed")
+    message(FATAL_ERROR "RtMidi not found - ensure 'rtmidi' is in vcpkg.json and installed")
 endif()
 message(STATUS "RtMidi target: ${RTMIDI_TARGET}")
 
@@ -51,7 +51,7 @@ message(STATUS "RtMidi target: ${RTMIDI_TARGET}")
 # FFmpeg: vcpkg exposes FFMPEG_INCLUDE_DIRS / FFMPEG_LIBRARY_DIRS / FFMPEG_LIBRARIES
 find_package(FFMPEG REQUIRED)
 
-# stb — header-only; locate the include path.
+# stb - header-only; locate the include path.
 # stb_image_write.h is required by the scrub-mode frame cache (JPEG in RAM),
 # so check for it explicitly: a missing header must fail at configure time
 # with a clear message rather than deep inside the compile.
@@ -96,7 +96,7 @@ add_custom_target(EmbedShaders ALL DEPENDS ${GENERATED_HEADERS})
 # ── Embed AUDIO.png as window icon ────────────────────────────────────────────
 # Loaded at runtime via stb_image_load_from_memory and handed to
 # glfwSetWindowIcon (see src/main.cpp). Embedding the bytes keeps the
-# binary fully self-contained — no missing-icon failures when the user
+# binary fully self-contained - no missing-icon failures when the user
 # moves the .exe / ELF outside the build dir.
 # AUDIO.png lives at the repo root (one level above rt_cpp/).
 set(ICON_PNG_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../AUDIO.png")
@@ -143,7 +143,7 @@ endif()
 
 # macOS: copy AUDIO.icns into the .app bundle's Contents/Resources/ and
 # wire it up via Info.plist (MACOSX_BUNDLE_ICON_FILE). The runtime
-# glfwSetWindowIcon() is a no-op on macOS — the bundle icon is what
+# glfwSetWindowIcon() is a no-op on macOS - the bundle icon is what
 # Finder, Dock and Cmd-Tab actually use.
 if(APPLE)
     set(MAC_ICON_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../AUDIO.icns")
@@ -159,7 +159,7 @@ add_executable(DiscVPC01-RT WIN32 MACOSX_BUNDLE ${SOURCES} ${GENERATED_HEADERS})
 if(APPLE)
     set_target_properties(DiscVPC01-RT PROPERTIES
         MACOSX_BUNDLE TRUE
-        # Custom Info.plist template — carries NSMicrophoneUsageDescription
+        # Custom Info.plist template - carries NSMicrophoneUsageDescription
         # (mandatory for live audio capture on macOS 10.14+) and
         # NSHighResolutionCapable (crisp rendering on Retina displays), which
         # the default CMake-generated plist does not include.
@@ -211,7 +211,7 @@ if(WIN32)
 endif()
 
 # vcpkg's static portaudio on Linux embeds pa_jack.c / pa_alsa.c but does not
-# propagate the transitive JACK / ALSA link deps — resolve them explicitly.
+# propagate the transitive JACK / ALSA link deps - resolve them explicitly.
 if(UNIX AND NOT APPLE)
     target_link_libraries(DiscVPC01-RT PRIVATE jack asound)
 endif()
@@ -219,7 +219,7 @@ endif()
 # macOS static link: the vcpkg targets don't always propagate every system
 # framework the static libs need. CoreMIDI is required by RtMidi; the rest are
 # the usual transitive deps of a statically-linked FFmpeg / PortAudio / GLFW.
-# Frameworks are idempotent — listing one that's already pulled in is harmless.
+# Frameworks are idempotent - listing one that's already pulled in is harmless.
 if(APPLE)
     target_link_libraries(DiscVPC01-RT PRIVATE
         "-framework CoreMIDI"        # RtMidi backend

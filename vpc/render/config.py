@@ -181,8 +181,10 @@ class RenderConfig:
         return float(self.raw.get('verb_reverse', 0.0) or 0.0)
 
     @property
-    def verb_freeze(self) -> float:
-        return float(self.raw.get('verb_freeze', 0.0) or 0.0)
+    def verb_hold(self) -> float:
+        """Удержание одного кадра на сегмент. Не путать с эффектом
+        Freeze + Corrupt - тот портит пиксели, этот просто держит кадр."""
+        return float(self.raw.get('verb_hold', 0.0) or 0.0)
 
     @property
     def verb_ramp(self) -> float:
@@ -190,8 +192,10 @@ class RenderConfig:
 
     @property
     def stutter_pattern(self) -> str:
-        """Рисунок повторов статтера. 'even' - прежнее равномерное поведение."""
-        return str(self.raw.get('stutter_pattern', 'even') or 'even')
+        """Рисунок повторов статтера. Живёт рядом с самим эффектом в
+        SOURCE FEED, отсюда и ключ вида fx_<id>_<name>.
+        'even' - прежнее равномерное поведение."""
+        return str(self.raw.get('fx_stutter_pattern', 'even') or 'even')
 
     # ----- параметры анализа аудио -----
     @property

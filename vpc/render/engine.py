@@ -64,6 +64,15 @@ from .pacing import arc_multiplier, corrupt_arc_pos, NoveltyTracker
 #
 # Включается ТОЛЬКО в draft и preview. В полном рендере выигрыш около 2%, а
 # цена незамеченной ошибки кеша несопоставимо выше - там пусть считает честно.
+# Рисунки повторов статтера: множители к базовому числу повторов, по кругу.
+# 'even' в таблице нет - он означает «не трогать», прежнее поведение.
+_STUTTER_PATTERNS = {
+    'dotted':  (1.5, 0.5),
+    'accel':   (2.0, 2.0, 1.0, 1.0, 0.5, 0.5),
+    'decel':   (0.5, 0.5, 1.0, 1.0, 2.0, 2.0),
+    'triplet': (1.0, 1.0, 1.0, 0.5),
+}
+
 _ASSEMBLY_CACHE: dict = {}
 _ASSEMBLY_CACHE_MAX = 2          # draft + preview; больше держать незачем
 
@@ -99,6 +108,9 @@ def _assembly_key(rc, cfg: dict, seed, mode: str,
         # дуга и новизна тоже влияют на подбор кадров
         cfg.get('arc_enabled'), cfg.get('arc_amount'), cfg.get('arc_shape'),
         cfg.get('novelty_enabled'), cfg.get('novelty_amount'),
+        # монтажные глаголы меняют, какие кадры и в каком порядке читаются
+        cfg.get('verb_reverse'), cfg.get('verb_hold'), cfg.get('verb_ramp'),
+        cfg.get('fx_stutter_pattern'),
     ]
     return hashlib.blake2b(repr(parts).encode('utf-8'), digest_size=16).hexdigest()
 
@@ -240,7 +252,7 @@ class BreakcoreEngine:
                 src_dur = 0.0
             if src_dur > SCENE_DETECT_LIMIT_SEC:
                 self.log(f'Skipping scene detection on {os.path.basename(video_path)} '
-                         f'({src_dur:.0f}s > {SCENE_DETECT_LIMIT_SEC}s) — too long.')
+                         f'({src_dur:.0f}s > {SCENE_DETECT_LIMIT_SEC}s) - too long.')
                 continue
             vm = VideoManager([video_path])
             sm = SceneManager()
@@ -359,11 +371,11 @@ class BreakcoreEngine:
             # этом окне вводит в заблуждение сильнее, чем помогает; выдаём
             # заглушку, пока не долетит хотя бы 5 кадров.
             if rate < 0.5 or frames_emitted < 5:
-                msg = f'Rendering {pct}% — warming up...'
+                msg = f'Rendering {pct}% - warming up...'
             else:
                 remaining = max(0, total_frames - frames_emitted)
                 eta = remaining / rate
-                msg = (f'Rendering {pct}% — '
+                msg = (f'Rendering {pct}% - '
                        f'ETA {self._fmt_dur(eta)} '
                        f'({rate:.1f} fps)')
         else:
@@ -660,7 +672,7 @@ class BreakcoreEngine:
                         cache_key,
                         (segments, audio_duration, audio_features, analyzer_bpm))
             if audio_duration == 0.0 or not segments:
-                self.log('Warning: audio unreadable / no segments — output will have no effects.')
+                self.log('Warning: audio unreadable / no segments - output will have no effects.')
 
         # Открываем пул видео заранее - нужен и для расчёта размеров, и для
         # выбора эффективной длительности при работе в passthrough.
@@ -815,7 +827,7 @@ class BreakcoreEngine:
             if not probe_encoder(spec, timeout=8.0):
                 err = last_probe_error(spec.vcodec) or 'unknown'
                 self.log(f'HW encoder {spec.vcodec} probe failed '
-                         f'({err}). Falling back to libx264 — render '
+                         f'({err}). Falling back to libx264 - render '
                          f'continues automatically.')
                 spec = encoder_fallback_spec()
             else:
@@ -906,7 +918,7 @@ class BreakcoreEngine:
         # предзапек.
         dm_idx = pool.first_video_index() if (is_final and rc.datamosh_enabled) else None
         if is_final and rc.datamosh_enabled and dm_idx is None:
-            self.log('Datamosh: no video source in pool — using optical flow only.')
+            self.log('Datamosh: no video source in pool - using optical flow only.')
         if is_final and rc.datamosh_enabled and dm_idx is not None:
             dm_src_path = pool.paths[dm_idx]
             dm_path = output_path + '_dmosh_src.mp4'
@@ -926,7 +938,7 @@ class BreakcoreEngine:
                         try: os.remove(dm_path)
                         except OSError: pass
                         self.log('Datamosh passthrough cap could not open prebaked '
-                                 'file — falling back to live source + optical flow.')
+                                 'file - falling back to live source + optical flow.')
                 else:
                     cap_try = cv2.VideoCapture(dm_path)
                     if cap_try.isOpened():
@@ -939,7 +951,7 @@ class BreakcoreEngine:
                         cap_try.release()
                         try: os.remove(dm_path)
                         except OSError: pass
-                        self.log('Datamosh cap could not open prebaked file — '
+                        self.log('Datamosh cap could not open prebaked file - '
                                  'falling back to optical flow.')
             else:
                 self.log('Datamosh pre-processing failed, falling back to optical flow.')
@@ -1105,12 +1117,31 @@ class BreakcoreEngine:
                 active_cap.set(cv2.CAP_PROP_POS_FRAMES,
                                min(src_frame_idx, active_total_frames - 1))
 
+            # ── словарь монтажа ────────────────────────────────────────
+            # Каждая проверка обёрнута в «включено ли вообще»: при нуле мы не
+            # обращаемся к генератору ВООБЩЕ. Лишний вызов сдвинул бы поток
+            # случайности, и весь монтаж стал бы другим - то есть выключенная
+            # настройка меняла бы результат, чего быть не должно.
+            do_reverse = do_hold = False
+            ramp = 0.0
+            if rc.verb_reverse > 0.0:
+                do_reverse = random.random() < rc.verb_reverse
+            if not do_reverse and rc.verb_hold > 0.0:
+                do_hold = random.random() < rc.verb_hold
+            if not do_reverse and not do_hold and rc.verb_ramp > 0.0:
+                if random.random() < rc.verb_ramp:
+                    # Знак задаёт направление: замедление к концу или разгон.
+                    ramp = random.choice([-1.0, 1.0])
+
             # Статтер
             stutter_repeat = 1
             if (rc.stutter_enabled and seg.type == SegmentType.IMPACT
                     and seg.duration < 0.3):
                 if random.random() < (0.3 + ctx.chaos * 0.5):
                     stutter_repeat = random.choice([2, 4, 8])
+            # Рисунок повторов: 'even' - прежний равномерный, остальные
+            # раскладывают те же повторы музыкально, а не ровной гребёнкой.
+            stutter_pat = _STUTTER_PATTERNS.get(rc.stutter_pattern)
 
             # Флэш
             if (rc.flash_enabled
@@ -1136,28 +1167,85 @@ class BreakcoreEngine:
                 if aborted:
                     break
 
-            frames_written = 0
-            while frames_written < n_frames:
-                # Готовый кадр из кеша прошлой итерации, если он есть: тогда
-                # ни чтения, ни перемотки, ни масштабирования не происходит.
+            def _next_src():
+                """Следующий чистый кадр: из кеша прошлой итерации или с диска."""
+                nonlocal src_i
                 if cached is not None and src_i < len(cached):
-                    frame = cached[src_i]
-                else:
-                    ret, frame_bgr = active_cap.read()
-                    if not ret:
-                        active_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        ret, frame_bgr = active_cap.read()
-                        if not ret:
-                            break
-                    frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                    frame = cv2.resize(frame, (ctx.out_w, ctx.out_h))
-
-                    if seg.type == SegmentType.SILENCE and seg.duration > 1.0:
-                        frame = self._apply_silence(frame)
-
-                    if recording is not None:
-                        recording.append(frame)
+                    src_i += 1
+                    return cached[src_i - 1]
+                ok_, bgr = active_cap.read()
+                if not ok_:
+                    active_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ok_, bgr = active_cap.read()
+                    if not ok_:
+                        return None
+                f = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                f = cv2.resize(f, (ctx.out_w, ctx.out_h))
+                if seg.type == SegmentType.SILENCE and seg.duration > 1.0:
+                    f = self._apply_silence(f)
+                if recording is not None:
+                    recording.append(f)
                 src_i += 1
+                return f
+
+            # Реверс требует прочитать сегмент целиком - отдать его задом
+            # наперёд можно, только зная все кадры.
+            rev_buf = None
+            if do_reverse:
+                rev_buf = []
+                for _ in range(n_frames):
+                    _f = _next_src()
+                    if _f is None:
+                        break
+                    rev_buf.append(_f)
+                rev_buf.reverse()
+
+            held = None          # для удержания: один кадр на весь сегмент
+            last_src = None      # для рампы: последний прочитанный кадр
+            frames_written = 0
+            ramp_acc = 0.0
+            while frames_written < n_frames:
+                if do_hold:
+                    if held is None:
+                        held = _next_src()
+                        if held is None:
+                            break
+                    frame = held
+                elif rev_buf is not None:
+                    if not rev_buf:
+                        break
+                    frame = rev_buf[min(frames_written, len(rev_buf) - 1)]
+                elif ramp != 0.0:
+                    # Скоростная рампа: доля пройденного сегмента задаёт, сколько
+                    # ИСХОДНЫХ кадров съесть на один выходной. 0 - повтор
+                    # предыдущего (замедление), 2+ - пропуск (ускорение).
+                    #
+                    # Пропуск сделан через тот же _next_src, а не через cap.grab:
+                    # grab не проходит через запись в кеш, и на следующей
+                    # итерации индексы кеша разъехались бы с кадрами. Именно на
+                    # этом ломалась воспроизводимость.
+                    prog = frames_written / max(1, n_frames)
+                    speed = 1.0 + ramp * (0.75 - 1.5 * prog)
+                    speed = max(0.25, speed)
+                    ramp_acc += speed
+                    take = int(ramp_acc)
+                    ramp_acc -= take
+                    if take == 0 and last_src is not None:
+                        frame = last_src           # замедление: держим кадр
+                    else:
+                        frame = None
+                        for _ in range(max(1, take)):
+                            nxt = _next_src()
+                            if nxt is None:
+                                break
+                            frame = nxt            # лишние - это пропуск вперёд
+                        if frame is None:
+                            break
+                        last_src = frame
+                else:
+                    frame = _next_src()
+                    if frame is None:
+                        break
 
                 frame = self._apply_chain(frame, seg, ctx)
 
@@ -1167,7 +1255,13 @@ class BreakcoreEngine:
                     break
 
                 fb = self._pack_frame(frame, sink.input_pix_fmt)
-                for _ in range(stutter_repeat):
+                reps = stutter_repeat
+                if stutter_pat and stutter_repeat > 1:
+                    # Тот же общий объём повторов, но разложенный рисунком:
+                    # пунктир, разгон или торможение вместо ровной гребёнки.
+                    step = stutter_pat[frames_written % len(stutter_pat)]
+                    reps = max(1, int(round(stutter_repeat * step)))
+                for _ in range(reps):
                     if ctx.frames_emitted >= ctx.target_total_frames:
                         break
                     if not sink.write(fb):
@@ -1382,7 +1476,7 @@ class BreakcoreEngine:
                 dm_cursor += dm_step
                 if dm_held_bgr is None:
                     if fi == 0:
-                        self.log('ERROR: passthrough failed on first frame — '
+                        self.log('ERROR: passthrough failed on first frame - '
                                  'datamosh prebake unreadable.')
                         self.abort = True
                     break
@@ -1393,7 +1487,7 @@ class BreakcoreEngine:
                     if fi == 0:
                         # Первое чтение не удалось - sink завис бы на
                         # видеопотоке с нулём кадров + ненулевым аудио. Выходим.
-                        self.log('ERROR: passthrough failed on first frame — '
+                        self.log('ERROR: passthrough failed on first frame - '
                                  'source video unreadable.')
                         self.abort = True
                     # Источник закончился раньше target_total_frames -

@@ -439,7 +439,7 @@ class AudioAnalyzer:
                 src = 'detected'
             onsets = self._snap_onsets_to_beats(
                 onsets, beat_times, self.snap_tolerance)
-            print(f'[ANALYZER] Beat snap active ({src}) — {self.detected_bpm:.1f} BPM, '
+            print(f'[ANALYZER] Beat snap active ({src}) - {self.detected_bpm:.1f} BPM, '
                   f'tolerance ±{self.snap_tolerance*1000:.0f} ms')
         # -----------------------------------------------------------------
 

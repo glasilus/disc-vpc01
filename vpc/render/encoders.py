@@ -258,7 +258,7 @@ def probe_encoder(spec: EncoderSpec, *, timeout: float = 8.0) -> bool:
             tail = (r.stderr or b'').decode(errors='replace').strip()
             err = tail.splitlines()[-1] if tail else f'rc={r.returncode}'
     except subprocess.TimeoutExpired:
-        err = f'timed out after {timeout:.0f}s — encoder hung'
+        err = f'timed out after {timeout:.0f}s - encoder hung'
     except Exception as e:
         err = f'{type(e).__name__}: {e}'
     finally:
