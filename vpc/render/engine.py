@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import random
+import hashlib
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -51,6 +52,51 @@ from ..mystery import MysterySection
 from ..registry import build_chain
 from ..effects.core import FlashEffect
 from ..seed import seed_streams, new_master, derive
+
+
+# ── кеш собранных кадров между итерациями ───────────────────────────────────
+# При фиксированном сиде монтаж от прогона к прогону не меняется: те же
+# сегменты, те же источники, те же позиции в них. Меняются только эффекты.
+# Значит декодирование и сборку можно посчитать один раз и переиспользовать -
+# на черновике это около 15% времени, и почти всё оно уходит на перемотку
+# (cap.set декодирует от ближайшего ключевого кадра, ~60 мс на сегмент).
+#
+# Включается ТОЛЬКО в draft и preview. В полном рендере выигрыш около 2%, а
+# цена незамеченной ошибки кеша несопоставимо выше - там пусть считает честно.
+_ASSEMBLY_CACHE: dict = {}
+_ASSEMBLY_CACHE_MAX = 2          # draft + preview; больше держать незачем
+
+
+def _assembly_key(rc, cfg: dict, seed, mode: str,
+                  out_w: int, out_h: int, fps: int, total_frames: int):
+    """Отпечаток всего, что влияет на ПОДБОР кадров (но не на их обработку).
+
+    Список намеренно явный, а не «весь cfg минус эффекты»: если сюда забыть
+    что-то дописать, кеш начнёт отдавать чужие кадры молча. Поэтому при любом
+    сомнении лучше лишний ключ - лишний промах дешевле неверной картинки.
+    """
+    def _fid(path):
+        try:
+            st = os.stat(path)
+            return (path, int(st.st_mtime), st.st_size)
+        except OSError:
+            return (path, 0, 0)
+
+    parts = [
+        seed, mode, out_w, out_h, fps, total_frames,
+        tuple(_fid(p) for p in (cfg.get('video_paths') or [])),
+        _fid(cfg.get('audio_path') or ''),
+        # анализ и нарезка
+        cfg.get('chaos_level'), cfg.get('threshold'), cfg.get('transient_sensitivity'),
+        cfg.get('min_cut_duration'), cfg.get('snap_to_beat'), cfg.get('beat_snap_tolerance'),
+        cfg.get('use_manual_bpm'), cfg.get('manual_bpm'),
+        cfg.get('smart_scene_detect'), cfg.get('scene_buffer_size'),
+        # решения внутри цикла сегментов: они меняют, СКОЛЬКО кадров читается
+        cfg.get('fx_flash'), cfg.get('fx_flash_chance'),
+        cfg.get('fx_stutter'), cfg.get('fx_datamosh'), cfg.get('fx_datamosh_chance'),
+        cfg.get('silence_mode'), cfg.get('passthrough'),
+    ]
+    return hashlib.blake2b(repr(parts).encode('utf-8'), digest_size=16).hexdigest()
 
 
 @dataclass
@@ -961,6 +1007,25 @@ class BreakcoreEngine:
         sink = ctx.sink; pool = ctx.pool
         last_frame_bytes: Optional[bytes] = None
 
+        # ── кеш собранных кадров ────────────────────────────────────────────
+        # Работает только когда сид ЗАФИКСИРОВАН пользователем: при плавающем
+        # сиде монтаж каждый раз новый, кеш всё равно не попал бы, а память
+        # тратил бы. И только в draft/preview - см. комментарий у _ASSEMBLY_CACHE.
+        cached = recording = None
+        src_i = 0
+        if rc.render_seed is not None and not ctx.is_final:
+            key = _assembly_key(rc, rc.raw, ctx.seed,
+                                'draft' if ctx.is_draft else 'preview',
+                                ctx.out_w, ctx.out_h, ctx.fps, ctx.target_total_frames)
+            cached = _ASSEMBLY_CACHE.get(key)
+            if cached is not None:
+                self.log(f'Reusing {len(cached)} assembled frame(s) from cache.')
+            else:
+                recording = []
+                if len(_ASSEMBLY_CACHE) >= _ASSEMBLY_CACHE_MAX:
+                    _ASSEMBLY_CACHE.pop(next(iter(_ASSEMBLY_CACHE)))
+                _ASSEMBLY_CACHE[key] = recording
+
         for seg_index, seg in enumerate(ctx.segments):
             if self.abort:
                 break
@@ -990,10 +1055,16 @@ class BreakcoreEngine:
             active_total_frames = (ctx.datamosh_total_frames
                                    if use_datamosh_src else seg_total_frames)
 
+            # _get_source_time и pool.random_cap выше ТЯНУТ СЛУЧАЙНОСТЬ, и их
+            # нельзя пропускать даже при попадании в кеш: иначе сдвинется
+            # поток и решения про статтер/флэш ниже станут другими.
+            # А вот сама перемотка при готовых кадрах не нужна - и это ровно
+            # то, что стоит 60 мс на сегмент.
             src_t = self._get_source_time(seg_duration, seg_dur)
-            src_frame_idx = int(src_t * seg_fps)
-            active_cap.set(cv2.CAP_PROP_POS_FRAMES,
-                           min(src_frame_idx, active_total_frames - 1))
+            if cached is None:
+                src_frame_idx = int(src_t * seg_fps)
+                active_cap.set(cv2.CAP_PROP_POS_FRAMES,
+                               min(src_frame_idx, active_total_frames - 1))
 
             # Статтер
             stutter_repeat = 1
@@ -1028,17 +1099,26 @@ class BreakcoreEngine:
 
             frames_written = 0
             while frames_written < n_frames:
-                ret, frame_bgr = active_cap.read()
-                if not ret:
-                    active_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                # Готовый кадр из кеша прошлой итерации, если он есть: тогда
+                # ни чтения, ни перемотки, ни масштабирования не происходит.
+                if cached is not None and src_i < len(cached):
+                    frame = cached[src_i]
+                else:
                     ret, frame_bgr = active_cap.read()
                     if not ret:
-                        break
-                frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                frame = cv2.resize(frame, (ctx.out_w, ctx.out_h))
+                        active_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        ret, frame_bgr = active_cap.read()
+                        if not ret:
+                            break
+                    frame = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+                    frame = cv2.resize(frame, (ctx.out_w, ctx.out_h))
 
-                if seg.type == SegmentType.SILENCE and seg.duration > 1.0:
-                    frame = self._apply_silence(frame)
+                    if seg.type == SegmentType.SILENCE and seg.duration > 1.0:
+                        frame = self._apply_silence(frame)
+
+                    if recording is not None:
+                        recording.append(frame)
+                src_i += 1
 
                 frame = self._apply_chain(frame, seg, ctx)
 
