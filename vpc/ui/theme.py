@@ -1,0 +1,30 @@
+"""Палитра интерфейса."""
+
+# ── Win95 ──
+C_SILVER = '#C0C0C0'
+C_DARK_GRAY = '#808080'
+C_BLACK = '#000000'
+C_WHITE = '#FFFFFF'
+C_TITLE_BAR = '#000080'
+C_TEXT = '#000000'
+C_BLUE_LIGHT = '#D0D8F0'
+C_GREEN_DOT = '#00AA00'
+C_RED_BTN = '#CC2222'
+
+# ── TUI, вкладка FORMULA ──
+C_TUI_BG = '#0A1208'
+C_TUI_FG = '#39FF14'
+C_TUI_DIM = '#1F8C0E'
+C_TUI_AMBER = '#FFB000'
+C_TUI_RED = '#FF5555'
+C_TUI_HL = '#0F1F0A'
+
+# ── BSOD, вкладка MYSTERY ──
+C_BSOD_BG = '#0000AA'
+C_BSOD_FG = '#FFFFFF'
+C_BSOD_ACCENT = '#FFFF55'
+C_BSOD_DIM = '#AAAAFF'
+C_BSOD_RED = '#FF5555'
+C_BSOD_HL = '#1A1ABB'
+
+FONT = 'MS Sans Serif'
