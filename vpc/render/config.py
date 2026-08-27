@@ -175,8 +175,12 @@ class RenderConfig:
     # ----- область применения эффектов -----
     @property
     def fx_gate_mode(self) -> str:
-        """'off' / 'inside' / 'outside'. 'off' = эффекты по всему кадру, как раньше."""
-        return str(self.raw.get('fx_gate_mode', 'off') or 'off')
+        """'everywhere' / 'foreground' / 'background'.
+
+        'everywhere' - эффекты по всему кадру, ровно как раньше. Старые имена
+        'off', 'inside' и 'outside' из ранних сборок движок понимает молча.
+        """
+        return str(self.raw.get('fx_gate_mode', 'everywhere') or 'everywhere')
 
     @property
     def fx_gate_source(self) -> str:
@@ -213,7 +217,7 @@ class RenderConfig:
 
     @property
     def fx_gate_key_mode(self) -> str:
-        return str(self.raw.get('fx_gate_key_mode', 'none') or 'none')
+        return str(self.raw.get('fx_gate_key_mode', 'dominant') or 'dominant')
 
     @property
     def fx_gate_tolerance(self) -> int:
@@ -228,6 +232,44 @@ class RenderConfig:
         return (int(self.raw.get('fx_gate_r', 0) or 0),
                 int(self.raw.get('fx_gate_g', 255) or 255),
                 int(self.raw.get('fx_gate_b', 0) or 0))
+
+    # ----- грейд по референсу -----
+    @property
+    def grade_mode(self) -> str:
+        """'off' / 'whole' / 'along'.
+
+        'off' - ступень не строится вообще, кадр идёт как раньше. 'whole' -
+        все референсы сворачиваются в один look на весь ролик. 'along' -
+        очередь референсов проходится вдоль таймлайна.
+        """
+        return str(self.raw.get('grade_mode', 'off') or 'off')
+
+    @property
+    def grade_refs(self) -> List[str]:
+        return _coerce_paths(self.raw.get('grade_refs'))
+
+    def _grade_amount(self, key: str) -> float:
+        """Регулятор силы: в конфиге 0..100, движку нужен 0..1."""
+        try:
+            v = float(self.raw.get(key, 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(0.0, min(100.0, v)) / 100.0
+
+    @property
+    def grade_palette(self) -> float:
+        """Насколько подражать оттенку и насыщенности референса."""
+        return self._grade_amount('grade_palette')
+
+    @property
+    def grade_tone(self) -> float:
+        """Насколько подражать распределению яркости: контраст, точка чёрного."""
+        return self._grade_amount('grade_tone')
+
+    @property
+    def grade_light(self) -> float:
+        """Насколько подражать геометрии света: куда в кадре он падает."""
+        return self._grade_amount('grade_light')
 
     # ----- словарь монтажа -----
     # Все три при нуле означают «не трогать»: движок в этом случае даже не

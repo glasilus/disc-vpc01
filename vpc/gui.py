@@ -301,6 +301,16 @@ class MainGUI(tk.Tk):
         self.style.map('W95.TButton',
                        background=[('active', '#D6D6D6'), ('disabled', C_SILVER)],
                        relief=[('pressed', 'sunken'), ('active', 'raised')])
+        # Вкладки центральной панели. Свой стиль, а не общий W95.TButton:
+        # у ttk отступы по умолчанию щедрые, и четыре вкладки съедали 399 px
+        # из 402 доступных - пятой было некуда встать. Здесь отступы задаются
+        # явно и подстраиваются в _fit_tab_strip.
+        self.style.configure('W95Tab.TButton', background=C_SILVER,
+                             foreground=C_TEXT, relief='raised', borderwidth=2,
+                             padding=(7, 3))
+        self.style.map('W95Tab.TButton',
+                       background=[('active', '#D6D6D6'), ('disabled', C_SILVER)],
+                       relief=[('pressed', 'sunken'), ('active', 'raised')])
         # Узкий вариант для тесных полос (например, строка Copy/Clear лога) -
         # тот же вид Win95, минимальные отступы + меньший шрифт, чтобы не
         # занимать лишнее место по вертикали/горизонтали.
@@ -357,7 +367,7 @@ class MainGUI(tk.Tk):
             # Словарь монтажа. Нули и 'even' = прежнее поведение.
             'verb_reverse': 0.0, 'verb_hold': 0.0, 'verb_ramp': 0.0,
             # Область применения эффектов. 'off' = по всему кадру, как раньше.
-            'fx_gate_mode': 'off', 'fx_gate_key_mode': 'none',
+            'fx_gate_mode': 'everywhere', 'fx_gate_key_mode': 'dominant',
             'fx_gate_tolerance': 30.0, 'fx_gate_softness': 5.0,
             'fx_gate_r': 0.0, 'fx_gate_g': 255.0, 'fx_gate_b': 0.0,
             'fx_gate_source': 'chroma', 'fx_gate_canvas_data': '',
@@ -392,8 +402,18 @@ class MainGUI(tk.Tk):
         audio_link_defaults = {f'audio_link_{k}': False
                                for k in EFFECT_AUDIO_COUPLING.keys()}
 
+        # Грейд по референсу. Выключен и все регуляторы в нуле: пока режим
+        # 'off', ступень в движке даже не строится, и рендер идёт ровно как
+        # раньше. Список файлов живёт отдельно от vars (это не одно значение),
+        # ровно как video_paths.
+        grade_defaults = {
+            'grade_mode': 'off',
+            'grade_palette': 0.0, 'grade_tone': 0.0, 'grade_light': 0.0,
+        }
+        self.grade_refs = []
+
         defaults = {**cut_defaults, **reg, **export_defaults,
-                    **mystery_defaults, **audio_link_defaults}
+                    **mystery_defaults, **audio_link_defaults, **grade_defaults}
         # Составные RGB-списки обрабатываются через *_r/_g/_b ints ниже - убираем ключи-списки
         for compkey in ('fx_ascii_fg', 'fx_ascii_bg', 'fx_overlay_ck_color'):
             defaults.pop(compkey, None)
@@ -499,7 +519,6 @@ class MainGUI(tk.Tk):
                  fg=C_WHITE, bg=C_TITLE_BAR,
                  font=('MS Sans Serif', 10, 'bold')).pack(side='left', padx=6, pady=3)
         self._build_source_files(sidebar)
-        self._build_seed_panel(sidebar)
         self._build_presets_panel(sidebar)
         tk.Frame(sidebar, bg=C_SILVER).pack(fill='both', expand=True)
         rf = tk.Frame(sidebar, bg=C_SILVER)
@@ -578,26 +597,32 @@ class MainGUI(tk.Tk):
         content_host.pack(fill='both', expand=True, padx=2, pady=2)
         effects_frame = tk.Frame(content_host, bg=C_SILVER)
         export_frame = tk.Frame(content_host, bg=C_SILVER)
+        color_frame = tk.Frame(content_host, bg=C_SILVER)
         formula_frame = tk.Frame(content_host, bg=C_BSOD_BG)
         mystery_frame = tk.Frame(content_host, bg=C_SILVER)
         self._center_frames = {
             'EFFECTS': effects_frame,
             'EXPORT': export_frame,
+            'COLOR': color_frame,
             'FORMULA': formula_frame,
             'MYSTERY': mystery_frame,
         }
         self._build_effects_accordion(effects_frame)
         self._build_export_panel(export_frame)
+        self._build_color_panel(color_frame)
         self._build_formula_panel(formula_frame)
         self._build_mystery_panel(mystery_frame)
         self._active_center_tab = None
         self._center_tab_btns = {}
+        self._tab_strip = tab_strip
         for label, key in [('EFFECTS', 'EFFECTS'), ('EXPORT', 'EXPORT'),
-                           ('FORMULA', 'FORMULA'), ('[ ? ]', 'MYSTERY')]:
-            btn = ttk.Button(tab_strip, text=label, style='W95.TButton',
+                           ('COLOR', 'COLOR'), ('FORMULA', 'FORMULA'),
+                           ('[ ? ]', 'MYSTERY')]:
+            btn = ttk.Button(tab_strip, text=label, style='W95Tab.TButton',
                              command=lambda k=key: self._switch_center_tab(k))
-            btn.pack(side='left', padx=2, pady=2)
+            btn.pack(side='left', padx=1, pady=2)
             self._center_tab_btns[key] = btn
+        tab_strip.bind('<Configure>', self._fit_tab_strip)
         self._switch_center_tab('EFFECTS')
 
         # Правая панель: монитор превью + транспорт + элементы рендера + лог.
@@ -757,32 +782,29 @@ class MainGUI(tk.Tk):
         self.lbl_video_name.pack(fill='x', padx=24, pady=(0, 3))
 
     def _build_seed_panel(self, parent):
-        """Сид рендера: «дубль», а не число.
+        """Сид рендера - «дубль», а не число.
 
-        Модель взаимодействия строится вокруг одного сценария: отрендерил ->
-        понравилось -> нажал Lock -> дальше правишь настройки, а монтаж стоит
-        на месте и правки видно в чистом виде. Поэтому поле ВСЕГДА показывает
-        сид последнего рендера, даже когда замок снят.
+        Живёт внутри блока пресетов и занимает две строки: у боковой панели
+        фиксированная высота, и собственная рамка с заголовком выдавливала
+        кнопки рендера за нижний край.
 
-        Снятый замок = прежнее поведение: каждый прогон новый. Так ничего не
-        меняется для того, кто про сиды знать не хочет.
+        Модель взаимодействия: отрендерил -> понравилось -> нажал Lock -> дальше
+        правишь настройки, а монтаж стоит на месте. Поэтому поле ВСЕГДА
+        показывает сид последнего рендера, даже когда замок снят.
         """
-        sp = tk.LabelFrame(parent, text='Seed', bg=C_SILVER, fg=C_TEXT,
-                           bd=2, relief='groove', font=('MS Sans Serif', 10, 'bold'))
-        sp.pack(pady=4, padx=6, fill='x')
-
-        row = tk.Frame(sp, bg=C_SILVER); row.pack(fill='x', padx=6, pady=(4, 2))
-        row.grid_columnconfigure(0, weight=1)
+        row = tk.Frame(parent, bg=C_SILVER); row.pack(fill='x', padx=4, pady=(2, 0))
+        tk.Label(row, text='Seed', bg=C_SILVER, fg=C_TEXT,
+                 font=('MS Sans Serif', 8)).pack(side='left', padx=(0, 3))
         self.var_seed_text = tk.StringVar(value='-')
         ent = ttk.Entry(row, textvariable=self.var_seed_text,
-                        font=('Courier New', 10))
-        ent.grid(row=0, column=0, sticky='ew')
+                        font=('Courier New', 9), width=10)
+        ent.pack(side='left', fill='x', expand=True)
         ttk.Button(row, text='Roll', width=5, style='W95.TButton',
-                   command=self._roll_seed).grid(row=0, column=1, padx=(4, 0))
+                   command=self._roll_seed).pack(side='left', padx=(3, 0))
         Tooltip(ent, 'Seed of the last render. Edit to reproduce a take.\n'
                      'Сид последнего рендера. Впишите свой, чтобы вернуть дубль.')
 
-        row2 = tk.Frame(sp, bg=C_SILVER); row2.pack(fill='x', padx=6, pady=(0, 4))
+        row2 = tk.Frame(parent, bg=C_SILVER); row2.pack(fill='x', padx=4, pady=(1, 3))
         self.var_seed_lock = tk.BooleanVar(value=False)
         cb = ttk.Checkbutton(row2, text='Lock', variable=self.var_seed_lock,
                              style='W95.TCheckbutton')
@@ -793,9 +815,9 @@ class MainGUI(tk.Tk):
                     'Без замка каждый прогон - новый дубль (как было раньше).')
         ttk.Button(row2, text='Save', width=6, style='W95.TButton',
                    command=self._save_seed_favourite).pack(side='right')
-        self.cmb_seed_fav = ttk.Combobox(row2, state='readonly', width=11,
-                                         values=[], font=('Courier New', 9))
-        self.cmb_seed_fav.pack(side='right', padx=(0, 4))
+        self.cmb_seed_fav = ttk.Combobox(row2, state='readonly', width=10,
+                                         values=[], font=('Courier New', 8))
+        self.cmb_seed_fav.pack(side='right', padx=(0, 3))
         self.cmb_seed_fav.bind('<<ComboboxSelected>>', self._recall_seed_favourite)
         Tooltip(self.cmb_seed_fav, 'Saved seeds / Сохранённые сиды')
         self._seed_favourites: list = []
@@ -862,10 +884,37 @@ class MainGUI(tk.Tk):
             ttk.Button(br2, text=label, style='W95.TButton', command=cmd
                        ).grid(row=0, column=col, padx=2, sticky='ew')
             br2.grid_columnconfigure(col, weight=1, uniform='preset_btns2')
+        self._build_seed_panel(pp)
         self._active_preset_label = tk.Label(pp, text='Active: -',
                                              bg=C_SILVER, fg=C_DARK_GRAY,
                                              font=('MS Sans Serif', 8))
         self._active_preset_label.pack(anchor='w', padx=6, pady=(0, 4))
+
+    # Ступени сжатия полосы вкладок: отступы и кегль. Идём сверху вниз и
+    # берём первую, при которой всё влезает. Нужно не ради пятой вкладки (она
+    # помещается и на первой ступени), а ради других систем: на маке и в
+    # линуксе метрики системного шрифта другие, и жёстко подобранные под
+    # Windows отступы там вылезли бы за край.
+    _TAB_STEPS = ((7, 3, 10), (5, 3, 10), (4, 2, 9), (2, 1, 8), (1, 1, 7))
+
+    def _fit_tab_strip(self, _evt=None):
+        """Подбирает отступы вкладок так, чтобы полоса не вылезала за край."""
+        strip = getattr(self, '_tab_strip', None)
+        if strip is None or not self._center_tab_btns:
+            return
+        avail = strip.winfo_width()
+        if avail <= 1:
+            return                      # окно ещё не разложено
+        if getattr(self, '_tab_fit_avail', None) == avail:
+            return                      # ширина не менялась - пересчитывать нечего
+        for px, py, size in self._TAB_STEPS:
+            self.style.configure('W95Tab.TButton', padding=(px, py),
+                                 font=('MS Sans Serif', size))
+            strip.update_idletasks()
+            need = sum(b.winfo_reqwidth() + 2 for b in self._center_tab_btns.values())
+            if need <= avail:
+                break
+        self._tab_fit_avail = avail
 
     def _switch_center_tab(self, key):
         if self._active_center_tab == key:
@@ -1111,6 +1160,51 @@ class MainGUI(tk.Tk):
         for child in w.winfo_children():
             self._set_widget_enabled(child, enabled)
 
+    def _section_label(self, parent, text):
+        """Заголовок раздела: жирная подпись с линией под ней.
+
+        Нужен, чтобы «Edit Vocabulary» и подобные не выглядели как обычная
+        строка параметра, у которой почему-то нет контрола.
+        """
+        bg = self._parent_bg(parent)
+        holder = tk.Frame(parent, bg=bg)
+        holder.pack(fill='x', padx=6, pady=(8, 2))
+        tk.Label(holder, text=text, bg=bg, fg=C_TEXT,
+                 font=('MS Sans Serif', 9, 'bold')).pack(anchor='w')
+        tk.Frame(holder, bg=C_DARK_GRAY, height=1).pack(fill='x', pady=(1, 0))
+        return holder
+
+    def _bind_visible(self, widgets, predicate, watch_vars):
+        """Прячет виджеты, когда `predicate()` ложно, и возвращает на место.
+
+        Именно прячет, а не гасит серым: погашенный контрол всё равно занимает
+        место и заставляет глазами разбирать, что тут вообще активно. Тот же
+        приём уже применён к «always-on intensity» - он появляется только при
+        включённой галочке.
+        """
+        targets = list(widgets)
+        parents = {w.master for w in targets}
+        for p in parents:
+            if not hasattr(p, '_sb_initial_order'):
+                self._snapshot_pack_order(p)
+
+        def _apply(*_a):
+            show = bool(predicate())
+            for w in targets:
+                order = getattr(w.master, '_sb_initial_order', [])
+                try:
+                    mapped = bool(w.winfo_manager())
+                except tk.TclError:
+                    continue
+                if show and not mapped:
+                    self._repack_in_order(w, order)
+                elif not show and mapped:
+                    w.pack_forget()
+
+        for v in watch_vars:
+            v.trace_add('write', _apply)
+        _apply()
+
     def _bind_dep(self, widgets, predicate, watch_vars):
         """Привязывает включённое состояние `widgets` к `predicate()`,
         переоцениваемому при каждой записи в любую переменную из
@@ -1150,14 +1244,20 @@ class MainGUI(tk.Tk):
         """Перепаковывает `widget` так, чтобы он оказался на исходной позиции
         из `order` (снапшот дочерних элементов родителя, снятый при сборке) И
         с исходными параметрами pack (сохранены в `_sb_pack_info`). Проходит
-        по `order` вперёд от слота `widget`, чтобы найти следующего сейчас
-        видимого соседа, и пакует с `before=` этим соседом. Если дальше ничего
-        не видно, откатывается к обычному pack (в конец). Явный `pack_kw`
+        по `order` вперёд от слота `widget`, чтобы найти следующего соседа,
+        сейчас упакованного, и пакует с `before=` этим соседом. Если дальше
+        никого нет, откатывается к обычному pack (в конец). Явный `pack_kw`
         переопределяет снапшот.
 
         Исправляет баг, при котором виджеты после pack_forget всегда
         оказывались снизу своего родителя (cut-виджеты passthrough, скрытые
         блоки эффектов color-fx).
+
+        Сосед проверяется через winfo_manager, а НЕ winfo_ismapped: последний
+        отвечает «нарисован ли на экране» и внутри свёрнутого аккордеона ложен
+        сразу для всех детей. Тогда сосед не находился никогда, всё падало в
+        конец в порядке срабатывания трейсов, и раскладка свёрнутого блока
+        перемешивалась - настройки хромакея уезжали за Edge Softness.
         """
         parent = widget.master
         info_map = getattr(parent, '_sb_pack_info', None)
@@ -1170,7 +1270,7 @@ class MainGUI(tk.Tk):
             return
         for sibling in order[idx + 1:]:
             try:
-                if (sibling.winfo_exists() and sibling.winfo_ismapped()
+                if (sibling.winfo_exists() and sibling.winfo_manager()
                         and sibling.master is parent):
                     widget.pack(before=sibling, **opts)
                     return
@@ -1279,7 +1379,8 @@ class MainGUI(tk.Tk):
         # FX REGION - не группа эффектов, а рамка, ограничивающая ГДЕ они видны.
         # Свёрнута по умолчанию: пользуются ей редко, а место вверху списка
         # эффектов дорогое.
-        body = self._acc_group(cf, 'FX REGION', open=False)
+        body = self._acc_group(cf, 'FX REGION', open=False,
+                               bg_color='#7A2020', fg_color='#FFFFFF')
         self._build_fx_region(body)
 
         # Сгенерированные группы эффектов
@@ -1880,56 +1981,75 @@ class MainGUI(tk.Tk):
     def _build_fx_region(self, body):
         """Ограничивает, ГДЕ в кадре видны эффекты.
 
-        Не свойство отдельного фильтра, а рамка поверх всей обработки: чистый
-        кадр снимается до цепочки и возвращается за пределами области. Поэтому
-        настройка живёт над эффектами, а не внутри какого-то из них.
+        Не группа эффектов, а рамка поверх всей обработки: цвет заголовка
+        отделяет её от групп фильтров.
 
-        Границей служит переход к группам композитинга: фильтры и глитчи
-        ограничены областью, а оверлеи, видео-слой, рисунок и субтитры ложатся
-        поверх целиком - обрезать их по цвету в кадре незачем.
-
-        Названия и режимы совпадают с RT-версией намеренно: одна и та же
-        настройка в двух программах должна называться одинаково.
+        Порядок ровно такой, в каком принимаются решения: сначала ЧТО делаем
+        (режим), потом ОТКУДА берётся область, и только затем настройки
+        выбранного источника. Настройки невыбранных источников не гасятся, а
+        ПРЯЧУТСЯ - серый неактивный контрол всё равно занимает место и
+        заставляет разбираться, куда вообще жать.
         """
-        self._row_with_help(body, 'FX Region', bi(
-            'Limits where effects are visible. Everywhere = the whole frame, as before. '
-            'Foreground = only where the key colour is absent; Background = only where it is.',
-            'Ограничивает, где видны эффекты. Everywhere - весь кадр, как раньше. '
-            'Foreground - только там, где ключевого цвета нет; Background - только там, где он есть.'))
-        mode_w = self._combo(body, 'fx_gate_mode', ['off', 'inside', 'outside'], indent=True)
+        bg = self._parent_bg(body)
+        tk.Label(body,
+                 text='Ограничивает область кадра, в которой видны эффекты.\n'
+                      'Оверлеи, рисунок и субтитры ложатся поверх целиком.',
+                 bg=bg, fg=C_DARK_GRAY, font=('MS Sans Serif', 8),
+                 justify='left', anchor='w').pack(fill='x', padx=6, pady=(4, 6))
 
-        src_row = self._row_with_help(body, 'Mask From', bi(
+        # ── что делаем ──
+        self._row_with_help(body, 'Apply Effects', bi(
+            'everywhere = the whole frame, exactly as before. foreground = only where the '
+            'key colour is absent (the subject); background = only where it is present.',
+            'everywhere - весь кадр, ровно как раньше. foreground - только там, где '
+            'ключевого цвета НЕТ, то есть по объекту; background - только по выбитому фону.'))
+        self._combo(body, 'fx_gate_mode',
+                    ['everywhere', 'foreground', 'background'], indent=True)
+
+        # ── откуда берётся область ──
+        src_row = self._row_with_help(body, 'Region From', bi(
             'chroma = found by colour in the frame; canvas = mapped by hand on a grid and '
             'stays put; clip = the silhouettes of a video or GIF, so the region moves.',
             'chroma - область находится по цвету в кадре; canvas - размечается руками по '
             'клеткам и стоит на месте; clip - силуэты видео или GIF, тогда область движется.'))
-        src_w = self._combo(body, 'fx_gate_source',
-                            ['chroma', 'canvas', 'clip'], indent=True)
+        src_w = self._combo(body, 'fx_gate_source', ['chroma', 'canvas', 'clip'], indent=True)
 
-        map_wrap = tk.Frame(body, bg=self._parent_bg(body))
-        map_wrap.pack(fill='x', padx=24, pady=(0, 4))
+        # ── настройки источника: chroma ──
+        key_row = self._row_with_help(body, 'Key Colour', bi(
+            'dominant/secondary pick the most common hue automatically; manual uses the RGB below.',
+            'dominant/secondary берут самый частый оттенок автоматически; manual - по RGB ниже.'))
+        key_w = self._combo(body, 'fx_gate_key_mode',
+                            ['dominant', 'secondary', 'manual'], indent=True)
+        tol_row = self._row_with_help(body, 'Tolerance', bi(
+            'How wide the hue range counts as the key. Higher = bigger region.',
+            'Насколько широкий диапазон оттенка считается ключом. Больше - шире область.'))
+        tol_w = self._slider(body, 'fx_gate_tolerance', 5, 60, indent=True)
+        rgb_rows = []
+        for lbl, key in (('Key R', 'fx_gate_r'), ('Key G', 'fx_gate_g'), ('Key B', 'fx_gate_b')):
+            r = self._row_with_help(body, lbl, bi('Manual key colour component.',
+                                                  'Компонента ручного ключевого цвета.'))
+            w = self._slider(body, key, 0, 255, indent=True)
+            rgb_rows.extend([r, w])
+
+        # ── настройки источника: canvas ──
+        map_wrap = tk.Frame(body, bg=bg)
+        map_wrap.pack(fill='x', padx=24, pady=(2, 4))
         ttk.Button(map_wrap, text='Open Region Map...', style='W95.TButton',
                    command=self._open_gate_editor).pack(side='left')
-        self._gate_map_lbl = tk.Label(map_wrap, text='', bg=self._parent_bg(body),
+        self._gate_map_lbl = tk.Label(map_wrap, text='', bg=bg,
                                       fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
         self._gate_map_lbl.pack(side='left', padx=(8, 0))
         self._refresh_gate_map_label()
 
-        # ── клип как источник маски ─────────────────────────────────────
-        clip_row = self._row_with_help(body, 'Mask Clip', bi(
-            'Video or GIF whose silhouettes become the region. The region then moves with '
-            'the clip instead of standing still.',
-            'Видео или GIF, силуэты которого становятся областью. Тогда область движется '
-            'вместе с клипом, а не стоит на месте.'))
-        clip_pick = tk.Frame(body, bg=self._parent_bg(body))
-        clip_pick.pack(fill='x', padx=24, pady=(0, 2))
+        # ── настройки источника: clip ──
+        clip_pick = tk.Frame(body, bg=bg)
+        clip_pick.pack(fill='x', padx=24, pady=(2, 2))
         ttk.Button(clip_pick, text='Select Clip...', style='W95.TButton',
                    command=self._pick_gate_clip).pack(side='left')
-        self._gate_clip_lbl = tk.Label(clip_pick, text='', bg=self._parent_bg(body),
+        self._gate_clip_lbl = tk.Label(clip_pick, text='', bg=bg,
                                        fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
         self._gate_clip_lbl.pack(side='left', padx=(8, 0))
         self._refresh_gate_clip_label()
-
         csrc_row = self._row_with_help(body, 'Silhouette From', bi(
             'auto = alpha channel when the file has one, otherwise brightness. '
             'chroma keys the clip itself - for silhouettes shot on green.',
@@ -1941,66 +2061,43 @@ class MainGUI(tk.Tk):
             'Brightness cut-off for the luma silhouette.',
             'Порог яркости для силуэта по свету.'))
         cthr_w = self._slider(body, 'fx_gate_clip_threshold', 0.0, 1.0, indent=True)
-        cinv_wrap = tk.Frame(body, bg=self._parent_bg(body))
+        cinv_wrap = tk.Frame(body, bg=bg)
         cinv_wrap.pack(fill='x', padx=24, pady=(0, 2))
         ttk.Checkbutton(cinv_wrap, text='Invert silhouette',
                         variable=self.vars['fx_gate_clip_invert'],
                         style='W95.TCheckbutton').pack(anchor='w')
-        cpb_row = self._row_with_help(body, 'Mask Playback', bi(
-            'How the mask clip plays along the timeline.',
-            'Как маска-клип проигрывается вдоль таймлайна.'))
+        cpb_row = self._row_with_help(body, 'Clip Playback', bi(
+            'How the region clip plays along the timeline.',
+            'Как клип области проигрывается вдоль таймлайна.'))
         cpb_w = self._combo(body, 'fx_gate_clip_playback',
                             ['loop', 'once', 'pingpong'], indent=True)
-        cspd_row = self._row_with_help(body, 'Mask Speed', bi(
+        cspd_row = self._row_with_help(body, 'Clip Speed', bi(
             '1.0 = the clip native speed.', '1.0 - родная скорость клипа.'))
         cspd_w = self._slider(body, 'fx_gate_clip_speed', 0.25, 4.0, indent=True)
-        clip_widgets = [clip_row, clip_pick, csrc_row, csrc_w, cthr_row, cthr_w,
-                        cinv_wrap, cpb_row, cpb_w, cspd_row, cspd_w]
 
-        key_row = self._row_with_help(body, 'Gate Key', bi(
-            'How the region is found. dominant/secondary auto-pick the most common hue; '
-            'manual uses the RGB below. Independent from the overlay chroma key.',
-            'Как находится область. dominant/secondary берут самый частый оттенок '
-            'автоматически; manual - по RGB ниже. С хромакеем оверлеев не связано.'))
-        key_w = self._combo(body, 'fx_gate_key_mode',
-                            ['none', 'dominant', 'secondary', 'manual'], indent=True)
-
-        tol_row = self._row_with_help(body, 'Tolerance', bi(
-            'How wide the hue range counts as the key. Higher = bigger region.',
-            'Насколько широкий диапазон оттенка считается ключом. Больше - шире область.'))
-        tol_w = self._slider(body, 'fx_gate_tolerance', 5, 60, indent=True)
+        # ── общее для всех источников ──
         soft_row = self._row_with_help(body, 'Edge Softness', bi(
             'Blur on the region border. Higher = softer transition.',
             'Размытие границы области. Больше - мягче переход.'))
         soft_w = self._slider(body, 'fx_gate_softness', 1, 21, indent=True)
 
-        rgb_rows = []
-        for lbl, key in (('Key R', 'fx_gate_r'), ('Key G', 'fx_gate_g'), ('Key B', 'fx_gate_b')):
-            r = self._row_with_help(body, lbl, bi('Manual key colour component.',
-                                                  'Компонента ручного ключевого цвета.'))
-            w = self._slider(body, key, 0, 255, indent=True)
-            rgb_rows.extend([r, w])
-
-        # Ключ и его настройки бессмысленны при выключенном гейте, а RGB - вне
-        # ручного режима. Гасим, чтобы было видно, что слайдеры спят.
-        gate_on = lambda: self.vars['fx_gate_mode'].get() != 'off'
-        by_chroma = lambda: gate_on() and self.vars['fx_gate_source'].get() == 'chroma'
+        # ── видимость ──
+        on = lambda: self.vars['fx_gate_mode'].get() != 'everywhere'
+        src = lambda: self.vars['fx_gate_source'].get()
         watch = [self.vars['fx_gate_mode'], self.vars['fx_gate_source'],
                  self.vars['fx_gate_key_mode']]
-        self._bind_dep([src_row, src_w], gate_on, [self.vars['fx_gate_mode']])
-        self._bind_dep([key_row, key_w, tol_row, tol_w], by_chroma, watch)
-        # Мягкость краёв работает для обоих источников - гасим только по гейту.
-        self._bind_dep([soft_row, soft_w], gate_on, [self.vars['fx_gate_mode']])
-        self._bind_dep([map_wrap],
-                       lambda: gate_on() and self.vars['fx_gate_source'].get() == 'canvas',
-                       watch)
-        self._bind_dep(clip_widgets,
-                       lambda: gate_on() and self.vars['fx_gate_source'].get() == 'clip',
-                       watch)
-        self._bind_dep(rgb_rows,
-                       lambda: (by_chroma()
-                                and self.vars['fx_gate_key_mode'].get() == 'manual'),
-                       watch)
+        self._bind_visible([src_row, src_w, soft_row, soft_w], on,
+                           [self.vars['fx_gate_mode']])
+        self._bind_visible([key_row, key_w, tol_row, tol_w],
+                           lambda: on() and src() == 'chroma', watch)
+        self._bind_visible(rgb_rows,
+                           lambda: (on() and src() == 'chroma'
+                                    and self.vars['fx_gate_key_mode'].get() == 'manual'),
+                           watch)
+        self._bind_visible([map_wrap], lambda: on() and src() == 'canvas', watch)
+        self._bind_visible([clip_pick, csrc_row, csrc_w, cthr_row, cthr_w,
+                            cinv_wrap, cpb_row, cpb_w, cspd_row, cspd_w],
+                           lambda: on() and src() == 'clip', watch)
 
     def _refresh_gate_clip_label(self):
         lbl = getattr(self, '_gate_clip_lbl', None)
@@ -2111,11 +2208,12 @@ class MainGUI(tk.Tk):
         # иначе делаем серым, чтобы пользователь видел, что слайдер спит.
         sb_pair = cut_only_widgets.get('scene_buffer_size')
         if sb_pair is not None:
-            self._bind_dep(list(sb_pair),
-                           lambda: bool(self.vars['use_scene_detect'].get()),
-                           [self.vars['use_scene_detect']])
+            self._bind_visible(list(sb_pair),
+                               lambda: bool(self.vars['use_scene_detect'].get()),
+                               [self.vars['use_scene_detect']])
 
         # ── развитие во времени ─────────────────────────────────────────
+        self._section_label(body, 'DEVELOPMENT OVER TIME')
         arc_hdr = self._row_with_help(body, 'Intensity Arc', bi(
             'Gives the whole piece a shape: effect density rises and falls across the '
             'track instead of staying flat. Off = every second treated the same.',
@@ -2140,9 +2238,9 @@ class MainGUI(tk.Tk):
             'How far the arc pushes density away from your settings. 0 = no change at all.',
             'Насколько сильно дуга уводит плотность от ваших настроек. 0 - ничего не меняется.'))
         arc_amt_w = self._slider(body, 'arc_amount', 0.0, 1.0, indent=True)
-        self._bind_dep([arc_shape_row, arc_shape_w, arc_amt_row, arc_amt_w],
-                       lambda: bool(self.vars['arc_enabled'].get()),
-                       [self.vars['arc_enabled']])
+        self._bind_visible([arc_shape_row, arc_shape_w, arc_amt_row, arc_amt_w],
+                           lambda: bool(self.vars['arc_enabled'].get()),
+                           [self.vars['arc_enabled']])
 
         nov_hdr = self._row_with_help(body, 'Novelty Pressure', bi(
             'Remembers which parts of the source were already shown and steers cuts '
@@ -2157,19 +2255,22 @@ class MainGUI(tk.Tk):
             'How hard to avoid material already used. 0 = plain random, as before.',
             'Насколько настойчиво избегать уже использованного. 0 - обычный случайный выбор.'))
         nov_w = self._slider(body, 'novelty_amount', 0.0, 1.0, indent=True)
-        self._bind_dep([nov_row, nov_w],
-                       lambda: bool(self.vars['novelty_enabled'].get()),
-                       [self.vars['novelty_enabled']])
+        self._bind_visible([nov_row, nov_w],
+                           lambda: bool(self.vars['novelty_enabled'].get()),
+                           [self.vars['novelty_enabled']])
         self._passthrough_cut_widgets.extend([nov_hdr, nov_wrap, nov_row, nov_w])
 
         # ── словарь монтажа ─────────────────────────────────────────────
         # Не новые фильтры, а новые СПОСОБЫ СОЕДИНЯТЬ. Выдаёт обычно не
         # текстура, а грамматика: когда каждая склейка устроена одинаково,
         # это считывается независимо от того, сколько эффектов навешано.
-        verb_hdr = self._row_with_help(body, 'Edit Vocabulary', bi(
-            'New ways to join shots, not new filters. All off = only hard cuts, as before.',
-            'Новые способы соединять кадры, а не новые фильтры. Всё на нуле - '
-            'только жёсткие склейки, как раньше.'))
+        verb_hdr = self._section_label(body, 'EDIT VOCABULARY')
+        tk.Label(body,
+                 text='Новые способы соединять кадры, а не новые фильтры.\n'
+                      'Всё на нуле - только жёсткие склейки, как раньше.',
+                 bg=self._parent_bg(body), fg=C_DARK_GRAY,
+                 font=('MS Sans Serif', 8), justify='left',
+                 anchor='w').pack(fill='x', padx=6, pady=(0, 2))
         verbs = [
             ('Reverse', 'verb_reverse', bi(
                 'Chance a segment plays backwards. Cheap and instantly changes how rhythm reads.',
@@ -2242,12 +2343,12 @@ class MainGUI(tk.Tk):
         # предикате (И переменных).
         snap_var = self.vars['snap_to_beat']
         manual_var = self.vars['use_manual_bpm']
-        self._bind_dep([tol_row, tol_slider, bpm_hdr, bpm_cb],
-                       lambda: bool(snap_var.get()),
-                       [snap_var])
-        self._bind_dep([bpm_entry],
-                       lambda: bool(snap_var.get()) and bool(manual_var.get()),
-                       [snap_var, manual_var])
+        self._bind_visible([tol_row, tol_slider, bpm_hdr, bpm_cb],
+                           lambda: bool(snap_var.get()),
+                           [snap_var])
+        self._bind_visible([bpm_entry],
+                           lambda: bool(snap_var.get()) and bool(manual_var.get()),
+                           [snap_var, manual_var])
 
         def _commit_manual_bpm(*_):
             try:
@@ -4092,6 +4193,294 @@ class MainGUI(tk.Tk):
                          ).pack()
         _BsodTip(widget, text)
 
+    # ─── COLOR MATCH ───
+    #
+    # Раскладка снята с диалога «Variations» из Photoshop 5 (1998, тот же
+    # чиселёный серый Win95): сверху пара «до / после», рядом регуляторы, снизу
+    # ряд миниатюр. У нас миниатюры не сгенерированные варианты, а реальные
+    # референсы пользователя, а вместо ползунка Fine-Coarse три регулятора силы.
+    #
+    # Вкладка своя, а не блок в аккордеоне эффектов: это ступень ПОСЛЕ всей
+    # цепочки, а не фильтр внутри неё. В EXPORT ей тоже не место - там страница
+    # кодировщика, и грейд рядом с CRF читался бы как настройка сжатия.
+
+    _GRADE_MODES = ('off', 'whole track', 'along track')
+    _GRADE_CLIP_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v',
+                        '.wmv', '.flv', '.gif'}
+
+    @staticmethod
+    def _grade_mode_key(label):
+        """Подпись в списке -> имя режима для движка."""
+        return {'whole track': 'whole', 'along track': 'along'}.get(label, 'off')
+
+    def _build_color_panel(self, parent):
+        for w in parent.winfo_children():
+            w.destroy()
+        wr = tk.Frame(parent, bg=C_SILVER)
+        wr.pack(fill='both', expand=True, padx=6, pady=6)
+
+        self._section_label(wr, 'COLOR MATCH')
+        tk.Label(wr, text='Подгоняет готовый кадр под референс. Замер снимается с '
+                          'чистого кадра\nдо эффектов, поэтому цвет датамоша и '
+                          'рисунка не сбивает статистику.',
+                 bg=C_SILVER, fg=C_DARK_GRAY, font=('MS Sans Serif', 8),
+                 justify='left', anchor='w').pack(fill='x', padx=6, pady=(0, 6))
+
+        self._row_with_help(wr, 'Match', bi(
+            'off = no grading at all, the frame goes out untouched. '
+            'whole track = every reference folded into one look for the entire video. '
+            'along track = the references are walked in order from start to finish.',
+            'off - грейда нет вообще, кадр уходит нетронутым. '
+            'whole track - все референсы сводятся в один вид на весь ролик. '
+            'along track - очередь референсов проходится от начала к концу.'))
+        self._combo(wr, 'grade_mode', list(self._GRADE_MODES), indent=True)
+
+        # ── пара «до / после» и регуляторы ──
+        top = tk.Frame(wr, bg=C_SILVER)
+        top.pack(fill='x', padx=6, pady=(8, 2))
+        self._grade_thumb_orig = self._grade_preview_box(top, 'Original')
+        self._grade_thumb_out = self._grade_preview_box(top, 'Match')
+
+        knobs = tk.Frame(top, bg=C_SILVER)
+        knobs.pack(side='left', fill='both', expand=True, padx=(10, 0))
+        for key, label, tip in (
+            ('grade_palette', 'Palette', bi(
+                'How far to follow the hue and saturation of the reference. '
+                'Brightness is left to Tone.',
+                'Насколько следовать оттенку и насыщенности референса. '
+                'Яркость не трогает - это дело Tone.')),
+            ('grade_tone', 'Tone', bi(
+                'How far to follow the brightness distribution: contrast and black point.',
+                'Насколько следовать распределению яркости: контраст и точка чёрного.')),
+            ('grade_light', 'Light', bi(
+                'How far to follow WHERE the light falls in the reference, not what '
+                'colour it is. The most aggressive of the three.',
+                'Насколько следовать тому, КУДА в референсе падает свет, а не какой '
+                'он. Самый агрессивный из трёх.'))):
+            self._row_with_help(knobs, label, tip)
+            self._slider(knobs, key, 0, 100, indent=True)
+
+        # ── референсы ──
+        refs_hdr = tk.Frame(wr, bg=C_SILVER)
+        refs_hdr.pack(fill='x', padx=6, pady=(10, 2))
+        tk.Label(refs_hdr, text='References', bg=C_SILVER, fg=C_TEXT,
+                 font=('MS Sans Serif', 9, 'bold')).pack(side='left')
+        ttk.Button(refs_hdr, text='X', width=3, style='W95.TButton',
+                   command=self._clear_grade_refs).pack(side='right')
+        ttk.Button(refs_hdr, text='Add...', width=8, style='W95.TButton',
+                   command=self._add_grade_refs).pack(side='right', padx=(0, 4))
+
+        self._grade_refs_hint = tk.Label(
+            wr, text='', bg=C_SILVER, fg=C_DARK_GRAY,
+            font=('MS Sans Serif', 8), justify='left', anchor='w')
+        self._grade_refs_hint.pack(fill='x', padx=6)
+
+        self._grade_strip = tk.Frame(wr, bg=C_SILVER)
+        self._grade_strip.pack(fill='x', padx=6, pady=(2, 0))
+
+        # Пока режим off, кроме переключателя не показываем ничего: серые
+        # неактивные контролы только засоряют панель.
+        self._bind_visible(
+            [top, refs_hdr, self._grade_refs_hint, self._grade_strip],
+            lambda: self.vars['grade_mode'].get() != 'off',
+            [self.vars['grade_mode']])
+
+        for key in ('grade_mode', 'grade_palette', 'grade_tone', 'grade_light'):
+            self.vars[key].trace_add('write', self._schedule_grade_preview)
+        self.vars['grade_mode'].trace_add('write',
+                                          lambda *_a: self._refresh_grade_refs())
+        self._refresh_grade_refs()
+
+    def _grade_preview_box(self, parent, caption):
+        """Утопленная рамка с подписью - пара Original / Current Pick."""
+        holder = tk.Frame(parent, bg=C_SILVER)
+        holder.pack(side='left', padx=(0, 6))
+        tk.Label(holder, text=caption, bg=C_SILVER, fg=C_TEXT,
+                 font=('MS Sans Serif', 8)).pack(anchor='w')
+        box = tk.Label(holder, bd=2, relief='sunken', bg='#000000',
+                       width=148, height=84)
+        box.pack()
+        box.pack_propagate(False)
+        return box
+
+    # ── список референсов ───────────────────────────────────────────────────
+    def _add_grade_refs(self):
+        paths = filedialog.askopenfilenames(
+            title='Add colour references',
+            filetypes=[('Images and clips',
+                        '*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff '
+                        '*.mp4 *.mov *.avi *.mkv *.webm *.gif'),
+                       ('All files', '*.*')])
+        if not paths:
+            return
+        added = [q for q in paths if q not in self.grade_refs]
+        self.grade_refs.extend(added)
+        self._refresh_grade_refs()
+        if added:
+            self.log('Colour references added (%d).' % len(added))
+
+    def _clear_grade_refs(self):
+        if not self.grade_refs:
+            return
+        n = len(self.grade_refs)
+        self.grade_refs = []
+        self._refresh_grade_refs()
+        self.log('Colour references cleared (%d removed).' % n)
+
+    def _remove_grade_ref(self, idx):
+        if 0 <= idx < len(self.grade_refs):
+            self.grade_refs.pop(idx)
+            self._refresh_grade_refs()
+
+    def _move_grade_ref(self, idx, delta):
+        """Порядок значим только в режиме along - это порядок по таймлайну."""
+        j = idx + delta
+        if 0 <= idx < len(self.grade_refs) and 0 <= j < len(self.grade_refs):
+            r = self.grade_refs
+            r[idx], r[j] = r[j], r[idx]
+            self._refresh_grade_refs()
+
+    def _refresh_grade_refs(self):
+        """Перерисовывает ряд миниатюр под текущий список файлов."""
+        strip = getattr(self, '_grade_strip', None)
+        if strip is None:
+            return
+        for w in strip.winfo_children():
+            w.destroy()
+        # Ссылки на PhotoImage надо держать самим: Tk их не удерживает, и
+        # без этого миниатюры молча превращаются в пустые рамки.
+        self._grade_thumb_imgs = []
+
+        n = len(self.grade_refs)
+        along = self._grade_mode_key(self.vars['grade_mode'].get()) == 'along'
+        if n == 0:
+            hint = ('Референсов нет - грейд не применяется. '
+                    'Добавьте картинки, видео или GIF.')
+        elif along:
+            hint = ('%d шт. Порядок слева направо - это порядок по таймлайну; '
+                    'между соседями палитра переходит плавно.' % n)
+        else:
+            hint = ('%d шт. сведены в один общий вид на весь ролик '
+                    '(усредняются замеры, не пиксели).' % n)
+        self._grade_refs_hint.configure(text=hint)
+
+        for i, path in enumerate(self.grade_refs):
+            cell = tk.Frame(strip, bg=C_SILVER)
+            cell.pack(side='left', padx=(0, 4), pady=2)
+            thumb = tk.Label(cell, bd=2, relief='sunken', bg='#000000')
+            thumb.pack()
+            img = self._grade_thumbnail(path, 72, 40)
+            if img is not None:
+                thumb.configure(image=img)
+                self._grade_thumb_imgs.append(img)
+            else:
+                thumb.configure(text='?', fg=C_WHITE, width=9, height=2)
+            Tooltip(thumb, path)
+
+            row = tk.Frame(cell, bg=C_SILVER)
+            row.pack(fill='x')
+            tk.Label(row, text=(str(i + 1) if along else '-'), bg=C_SILVER,
+                     fg=C_TEXT, font=('MS Sans Serif', 8)).pack(side='left')
+            ttk.Button(row, text='x', width=2, style='W95Thin.TButton',
+                       command=lambda k=i: self._remove_grade_ref(k)).pack(side='right')
+            if along and n > 1:
+                ttk.Button(row, text='>', width=2, style='W95Thin.TButton',
+                           command=lambda k=i: self._move_grade_ref(k, 1)
+                           ).pack(side='right')
+                ttk.Button(row, text='<', width=2, style='W95Thin.TButton',
+                           command=lambda k=i: self._move_grade_ref(k, -1)
+                           ).pack(side='right')
+        self._schedule_grade_preview()
+
+    def _grade_thumbnail(self, path, w, h):
+        rgb = self._grade_read_rgb(path)
+        if rgb is None:
+            return None
+        try:
+            return ImageTk.PhotoImage(
+                Image.fromarray(rgb).resize((w, h), Image.LANCZOS))
+        except Exception:
+            return None
+
+    @classmethod
+    def _grade_read_rgb(cls, path):
+        """Один кадр RGB из файла любого поддерживаемого типа."""
+        if not path or not os.path.isfile(path):
+            return None
+        ext = os.path.splitext(path)[1].lower()
+        try:
+            if ext in cls._GRADE_CLIP_EXTS:
+                from vpc.effects.clip_reader import ClipReader
+                rd = ClipReader(path, max_w=512)
+                if not rd.ok:
+                    return None
+                try:
+                    # Треть длины, а не начало: первые кадры часто чёрные.
+                    fr = rd.frame_at(rd.duration / 3.0)
+                finally:
+                    rd.release()
+                return None if fr is None else np.ascontiguousarray(fr[:, :, :3])
+            with Image.open(path) as im:
+                return np.array(im.convert('RGB'))
+        except Exception:
+            return None
+
+    # ── превью «до / после» ─────────────────────────────────────────────────
+    def _schedule_grade_preview(self, *_a):
+        """Откладывает пересчёт: перетаскивание ползунка шлёт десятки событий."""
+        job = getattr(self, '_grade_preview_job', None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except Exception:
+                pass
+        self._grade_preview_job = self.after(200, self._refresh_grade_preview)
+
+    def _refresh_grade_preview(self):
+        """Рисует пару «до / после» на первом исходном видео.
+
+        Всё под try/except: панель предпросмотра не имеет права ронять GUI
+        из-за битого файла, а пожаловаться на него - дело рендера.
+        """
+        self._grade_preview_job = None
+        box_o = getattr(self, '_grade_thumb_orig', None)
+        box_m = getattr(self, '_grade_thumb_out', None)
+        if box_o is None or box_m is None:
+            return
+        src = self._grade_read_rgb(self.video_paths[0]) if self.video_paths else None
+        if src is None:
+            for b in (box_o, box_m):
+                b.configure(image='', text='no source', fg=C_WHITE,
+                            font=('MS Sans Serif', 8))
+            self._grade_preview_imgs = []
+            return
+
+        small = cv2.resize(src, (148, 84), interpolation=cv2.INTER_AREA)
+        out = small
+        try:
+            from vpc.render.grade import ColorMatch, load_reference_looks
+            mode = self._grade_mode_key(self.vars['grade_mode'].get())
+            looks = load_reference_looks(self.grade_refs) if mode != 'off' else []
+            if looks:
+                amt = lambda k: float(self.vars[k].get()) / 100.0
+                cm = ColorMatch(mode, looks, amt('grade_palette'),
+                                amt('grade_tone'), amt('grade_light'))
+                # Середина таймлайна: в режиме along показывает характерное
+                # состояние очереди, а не её край.
+                out = cm.apply(small, small, 'preview', 0.5)
+        except Exception:
+            out = small
+
+        imgs = []
+        for box, arr in ((box_o, small), (box_m, out)):
+            try:
+                ph = ImageTk.PhotoImage(Image.fromarray(arr))
+                box.configure(image=ph, text='')
+                imgs.append(ph)
+            except Exception:
+                pass
+        self._grade_preview_imgs = imgs
+
     def _build_formula_panel(self, parent):
         """Вкладка FORMULA - палитра Win9x BSOD, моноширинный шрифт, полностью со скроллом.
 
@@ -4724,6 +5113,10 @@ class MainGUI(tk.Tk):
         cfg['quality_preset'] = (self.var_quality_preset.get()
                                  if hasattr(self, 'var_quality_preset') else 'Custom')
         cfg['silence_mode'] = self.var_silence_mode.get()
+        # Референсы грейда - список путей, поэтому мимо self.vars (как
+        # video_paths). В пресет попадают, чтобы вид переносился вместе с ним.
+        cfg['grade_refs'] = list(self.grade_refs)
+        cfg['grade_mode'] = self._grade_mode_key(cfg.get('grade_mode', 'off'))
 
         cfg['fx_ascii_fg'] = [int(cfg.pop('fx_ascii_fg_r', 0)),
                               int(cfg.pop('fx_ascii_fg_g', 255)),
@@ -4860,6 +5253,25 @@ class MainGUI(tk.Tk):
             disp = f"[B] {entry['name']}" if entry.get('builtin') else entry['name']
             self._presets_listbox.insert(tk.END, disp)
 
+    # Значения, переименованные между версиями. Пресет, сохранённый старой
+    # сборкой, иначе положил бы в комбо вариант, которого в списке уже нет -
+    # и пользователь увидел бы пустое или чужое поле.
+    _LEGACY_VALUES = {
+        'fx_gate_mode':     {'off': 'everywhere',
+                             'inside': 'foreground', 'outside': 'background'},
+        'fx_gate_key_mode': {'none': 'dominant'},
+        # Движок хранит короткое имя режима, в списке оно подписано полнее.
+        'grade_mode':       {'whole': 'whole track', 'along': 'along track'},
+    }
+
+    def _normalise_legacy(self, cfg: dict) -> dict:
+        out = dict(cfg)
+        for key, mapping in self._LEGACY_VALUES.items():
+            v = out.get(key)
+            if v in mapping:
+                out[key] = mapping[v]
+        return out
+
     def apply_preset_config(self, cfg, name):
         # СНАЧАЛА сбрасываем все переменные к дефолтам реестра, потом
         # накладываем сохранённый конфиг. Без этого любой ключ, которого
@@ -4871,6 +5283,7 @@ class MainGUI(tk.Tk):
         # Встроенный `apply_preset` уже делает сброс первым; этот путь
         # должен ему соответствовать, чтобы сохранённый конфиг полностью
         # определял состояние.
+        cfg = self._normalise_legacy(cfg)
         for k, v in self._defaults_all.items():
             if k in self.vars:
                 try:
@@ -4904,6 +5317,12 @@ class MainGUI(tk.Tk):
                 key = f'always_mystery_{k}'
                 if key in self.vars:
                     self.vars[key].set(bool(v))
+        # Референсы грейда идут мимо self.vars (это список), поэтому
+        # восстанавливаются отдельно. Отсутствие ключа = пустой список, а не
+        # "оставить как есть": пресет должен полностью определять состояние,
+        # иначе референсы от прошлого пресета молча утекли бы в новый.
+        self.grade_refs = [str(q) for q in (cfg.get('grade_refs') or [])]
+        self._refresh_grade_refs()
         self.var_silence_mode.set(cfg.get('silence_mode', 'none'))
         self.var_resolution_mode.set(cfg.get('resolution_mode', 'preset'))
         self._sync_formula_editor_from_var()

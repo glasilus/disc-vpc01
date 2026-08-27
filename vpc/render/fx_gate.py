@@ -31,9 +31,12 @@ import numpy as np
 # Всё остальное считается обработкой и гейтится.
 UNGATED_GROUPS = frozenset({'PAINT', 'OVERLAYS'})
 
-MODE_OFF = 'off'
-MODE_INSIDE = 'inside'      # эффекты только в выбранной области (передний план)
-MODE_OUTSIDE = 'outside'    # эффекты только вне её (фон)
+MODE_OFF = 'everywhere'          # эффекты по всему кадру, как раньше
+MODE_FOREGROUND = 'foreground'   # эффекты по объекту: там, где ключевого цвета НЕТ
+MODE_BACKGROUND = 'background'   # эффекты по выбитому фону
+
+# Имена из ранних сборок. Понимаются молча, чтобы сохранённые пресеты работали.
+_LEGACY_MODES = {'off': MODE_OFF, 'inside': MODE_FOREGROUND, 'outside': MODE_BACKGROUND}
 
 
 class FxGate:
@@ -102,8 +105,8 @@ class FxGate:
         """Маска 0..1 той же формы, что кадр. None - гейт не работает.
 
         ChromaKeyEffect.get_mask отдаёт 255 там, где пиксель НЕ похож на
-        ключевой цвет, то есть на переднем плане. 'inside' - эффекты по
-        переднему плану, 'outside' - по выбитому фону.
+        ключевой цвет, то есть на переднем плане. Поэтому 'foreground' берёт
+        маску как есть, а 'background' - инвертированной.
         """
         if self.source == 'clip':
             if self._clip is None:
@@ -122,7 +125,7 @@ class FxGate:
             if ck is None:
                 return None
             m = ck.get_mask(frame).astype(np.float32) / 255.0
-        if self.mode == MODE_OUTSIDE:
+        if _LEGACY_MODES.get(self.mode, self.mode) == MODE_BACKGROUND:
             m = 1.0 - m
         return m[:, :, None]
 
@@ -139,7 +142,7 @@ class FxGate:
 def make_gate(rc):
     """Собирает гейт из конфига. None - выключен, цепочка идёт как обычно."""
     mode = rc.fx_gate_mode
-    if mode == MODE_OFF:
+    if _LEGACY_MODES.get(mode, mode) == MODE_OFF:
         return None
     src = rc.fx_gate_source
     canvas = clip = None
@@ -162,7 +165,5 @@ def make_gate(rc):
         canvas = decode_mask(rc.fx_gate_canvas_data)
         if canvas is None or canvas.size == 0:
             return None            # разметки нет - гейтить нечем
-    elif rc.fx_gate_key_mode == 'none':
-        return None
     return FxGate(mode, src, rc.fx_gate_key_mode, rc.fx_gate_tolerance,
                   rc.fx_gate_softness, rc.fx_gate_rgb, canvas, clip)

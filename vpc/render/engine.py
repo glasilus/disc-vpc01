@@ -54,6 +54,7 @@ from ..effects.core import FlashEffect
 from ..seed import seed_streams, new_master, derive
 from .pacing import arc_multiplier, corrupt_arc_pos, NoveltyTracker
 from .fx_gate import make_gate, UNGATED_GROUPS
+from .grade import make_grade
 
 
 # ── кеш собранных кадров между итерациями ───────────────────────────────────
@@ -165,6 +166,8 @@ class _RenderCtx:
     arc_shape: str = 'arch'
     # Область применения эффектов. None = эффекты по всему кадру, как раньше.
     fx_gate: object = None
+    # Грейд по референсу, последняя ступень. None = кадр уходит как есть.
+    grade: object = None
     frames_emitted: int = 0
     # Поканальный аудиореактор для эффектов-визуализаторов. Сэмплируется в
     # `_apply_chain` и прикрепляется к seg.live на каждом кадре. None = нет аудио.
@@ -422,6 +425,10 @@ class BreakcoreEngine:
         # отдельно: одной границей их не разделить.
         gate = ctx.fx_gate
         gate_snap = None            # снимок начала текущего участка обработки
+        # Грейд меряет источник по ЧИСТОМУ кадру, до цепочки: цвет датамоша и
+        # paint нефотографичен и увёл бы статистику. Копия делается только
+        # когда ступень включена - иначе это лишние миллисекунды на кадр.
+        grade_snap = frame if ctx.grade is None else frame.copy()
 
         for fx in ctx.effects:
             if gate is not None:
@@ -457,6 +464,17 @@ class BreakcoreEngine:
             frame = ctx.mystery.apply(frame, seg, ctx.is_draft)
         except Exception as e:
             self._log_fx_fail(ctx.mystery, e)
+
+        # Грейд по референсу - последняя ступень, после ВСЕЙ обработки. Позиция
+        # на таймлайне берётся абсолютная (self._arc_total - полная длина
+        # трека, а не что-то от дуги), иначе в окне превью очередь референсов
+        # прошлась бы целиком за три секунды отрывка.
+        if ctx.grade is not None:
+            pos = (abs_t / self._arc_total) if self._arc_total > 0 else 0.0
+            try:
+                frame = ctx.grade.apply(frame, grade_snap, seg.t_start, pos)
+            except Exception as e:
+                self._log_fx_fail(ctx.grade, e)
         return frame
 
     @staticmethod
@@ -1007,6 +1025,12 @@ class BreakcoreEngine:
         if self.config.fx_gate_mode != 'off' and self.config.fx_gate_key_mode != 'none':
             self.log(f'FX region: {self.config.fx_gate_mode} '
                      f'({self.config.fx_gate_key_mode} key)')
+        if self.config.grade_mode != 'off':
+            n = len(self.config.grade_refs)
+            self.log(f'Colour match: {self.config.grade_mode} | {n} reference(s) | '
+                     f'palette {self.config.grade_palette:.0%} '
+                     f'tone {self.config.grade_tone:.0%} '
+                     f'light {self.config.grade_light:.0%}')
 
         render_seed = self.config.render_seed
         if render_seed is None:
@@ -1036,6 +1060,7 @@ class BreakcoreEngine:
             seed_corrupt=seed_corrupt,
             arc_amount=rc.arc_amount, arc_shape=rc.arc_shape,
             fx_gate=make_gate(rc),
+            grade=make_grade(rc),
             reactor=AudioReactor(audio_features, fps=fps),
         )
 
