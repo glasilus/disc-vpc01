@@ -136,6 +136,86 @@ class BadSignalEffect(BaseEffect):
         return result
 
 
+# Поворот оттенка вокруг серой оси, разложенный на постоянную часть и пару
+# cos/sin. Веса люмы стоят так, что строки дают в сумме единицу: серое остаётся
+# серым, а яркость не едет вместе с оттенком. Матрица та же, что у
+# feColorMatrix hueRotate в SVG.
+_HUE_A = np.array([[0.213, 0.715, 0.072]] * 3, np.float32)
+_HUE_B = np.array([[0.787, -0.715, -0.072],
+                   [-0.213, 0.285, -0.072],
+                   [-0.213, -0.715, 0.928]], np.float32)
+_HUE_C = np.array([[-0.213, -0.715, 0.928],
+                   [0.143, 0.140, -0.283],
+                   [-0.787, 0.715, 0.072]], np.float32)
+_EYE3 = np.eye(3, dtype=np.float32)
+_TAU = 2.0 * np.pi
+
+
+class HueCycleEffect(BaseEffect):
+    """Оттенок всего кадра непрерывно едет по колесу.
+
+    Срыв фазы цветовой поднесущей: композитный декодер потерял burst и
+    перекрашивает картинку целиком, не трогая яркость.
+
+    В режиме free угол берётся от абсолютного времени кадра, поэтому на
+    склейках, куда эффект не попал по chance, перелив всё равно продолжает
+    ехать и подхватывает с новой точки, а не с нуля. В режиме beat то же самое
+    делает счётчик битов - он крутится в `apply` до броска chance.
+
+    Сила подмешивается в саму матрицу: M = I + s(M - I). Матрица линейна, так
+    что это ровно смешение результата с оригиналом, только без второго кадра.
+    """
+    trigger_types = list(SegmentType)
+
+    def __init__(self, sync='free', cycle=8.0, beats=8, glide=0.5, **kw):
+        super().__init__(**kw)
+        self.sync = str(sync)
+        self.cycle = max(0.05, float(cycle))
+        self.beats = max(1, int(beats))
+        self.glide = min(1.0, max(0.0, float(glide)))
+        self._turns = 0.0        # набрано битами, в оборотах
+        self._shown = 0.0        # что реально показано, тянется к _turns
+        self._beat_was = False
+        self._t_was = 0.0
+
+    def apply(self, frame, seg, draft):
+        if not self.enabled:
+            return frame
+        if self.sync == 'beat':
+            self._advance(seg)
+        return super().apply(frame, seg, draft)
+
+    def _advance(self, seg):
+        """Крутит счётчик битов. Идёт каждый кадр, мимо триггеров и chance."""
+        live = getattr(seg, 'live', None)
+        beat = bool(getattr(live, 'beat', False)) if live is not None else False
+        if beat and not self._beat_was:
+            self._turns += 1.0 / self.beats
+        self._beat_was = beat
+        # доезд считается по времени, а не по кадрам: иначе на 60 fps glide
+        # тянулся бы вдвое дольше, чем на 30
+        dt = self.frame_time - self._t_was
+        self._t_was = self.frame_time
+        if not 0.0 < dt < 1.0:
+            dt = 1.0 / 30.0
+        tau = 0.35 * self.glide
+        k = 1.0 if tau <= 0.0 else 1.0 - float(np.exp(-dt / tau))
+        self._shown += (self._turns - self._shown) * k
+
+    def _angle(self) -> float:
+        if self.sync == 'beat':
+            return self._shown * _TAU
+        return (self.frame_time / self.cycle) * _TAU
+
+    def _apply(self, frame, seg, draft):
+        s = self.scaled_intensity(seg)
+        if s < 0.002:
+            return frame
+        a = self._angle()
+        m = _HUE_A + np.cos(a) * _HUE_B + np.sin(a) * _HUE_C
+        return cv2.transform(frame, _EYE3 + (m - _EYE3) * s)
+
+
 class DitheringEffect(BaseEffect):
     trigger_types = [SegmentType.SILENCE, SegmentType.SUSTAIN]
 

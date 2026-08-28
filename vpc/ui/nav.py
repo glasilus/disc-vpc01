@@ -57,6 +57,7 @@ COLOR_EFFECT_KEYS = (
     'fx_dither',          # Dithering - Bayer 4x4 квантует палитру до 2-16 уровней
     'fx_bsod_shred',      # BSOD Shred - заменяет полосы NT-синим + белым текстом
     # Трансформации оттенка / цветности (палитра перекрашивается, а не сохраняется).
+    'fx_huecycle',        # Hue Cycle - оттенок всего кадра едет по колесу
     'fx_rgb',             # RGB Shift - хроматические каёмки
     'fx_colorbleed',      # Color Bleed / VHS Smear - размытие каналов
     'fx_temporal_rgb',    # Temporal RGB Shift - R/G/B из разных кадров

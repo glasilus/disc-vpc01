@@ -863,6 +863,53 @@ EFFECTS: List[EffectSpec] = [
         ),
     ),
     EffectSpec(
+        id='hue_cycle', label='Hue Cycle', group='DEGRADATION',
+        cls=degradation.HueCycleEffect,
+        enable_key='fx_huecycle', enabled_default=False,
+        chance_key='fx_huecycle_chance', default_chance=0.35,
+        params=[
+            ParamSpec('fx_huecycle_sync', 'Sync', 'free', kind='choice',
+                      choices=['free', 'beat'], kwarg='sync',
+                      tooltip=bi(
+                          'What drives the hue: free runs off the clock, beat '
+                          'steps it on every detected beat.',
+                          'Что крутит оттенок: free - по времени, beat - шагает '
+                          'на каждом детектированном бите.')),
+            ParamSpec('fx_huecycle_cycle', 'Cycle (sec per turn)', 8.0, 0.5, 60.0,
+                      kwarg='cycle',
+                      tooltip=bi(
+                          'Seconds for a full turn of the wheel in free mode. '
+                          'Short = rave strobe, long = barely noticeable drift.',
+                          'Секунд на полный оборот колеса в режиме free. Мало - '
+                          'рейв-строб, много - едва заметный дрейф.')),
+            ParamSpec('fx_huecycle_beats', 'Beats per Turn', 8, 1, 32, kind='int',
+                      kwarg='beats',
+                      tooltip=bi(
+                          'How many beats make a full turn in beat mode. 4 = a '
+                          'quarter of the wheel per beat, 32 = a slow lock to '
+                          'the track.',
+                          'Сколько битов на полный оборот в режиме beat. 4 - '
+                          'четверть колеса за бит, 32 - медленный захват под '
+                          'трек.')),
+            ParamSpec('fx_huecycle_glide', 'Glide', 0.5, 0.0, 1.0, kwarg='glide',
+                      tooltip=bi(
+                          'Beat mode only: 0 snaps the hue on the beat, 1 lets '
+                          'it slide over to the next one.',
+                          'Только для beat: 0 - жёсткий шаг на бите, 1 - плавно '
+                          'доезжает до следующего.')),
+            _drive_param('fx_huecycle', 'auto'),
+        ],
+        note='Any segment - the whole picture cycles through the colour wheel.',
+        tooltip=bi(
+            'The colour subcarrier loses lock and the whole picture rolls through the wheel '
+            'while brightness stays put - the rainbow of a composite deck with a dead burst. '
+            'Free mode runs off the clock, beat mode steps in time with the track.',
+            'Цветовая поднесущая теряет захват, и картинка целиком катится по колесу, '
+            'а яркость остаётся на месте - радуга композитного тракта с убитым burst. '
+            'Режим free крутит по времени, beat - шагает в такт треку.',
+        ),
+    ),
+    EffectSpec(
         id='dither', label='Dithering', group='DEGRADATION',
         cls=degradation.DitheringEffect,
         enable_key='fx_dither', enabled_default=False,
