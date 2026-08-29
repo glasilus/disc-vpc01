@@ -26,6 +26,7 @@ from .effects.base import BaseEffect
 from .effects import (
     core, glitch, degradation, complex_fx, signal, warp, overlay, formula,
     mosh, vhs as vhs_fx, broken as broken_fx, virus as virus_fx, video_layer,
+    sprite_field,
 )
 from .effects.paint import PaintCanvasEffect
 from .effects.subtitles import SubtitleEffect
@@ -176,6 +177,12 @@ GROUP_DISPLAY_NAMES: dict = {
 ACCORDION_HIDDEN_GROUPS = {'FORMULA'}
 
 
+# Допустимые значения аудио-проводки. build_chain сверяется с ними, потому что
+# ключи проводки выводятся из enable_key и могут совпасть с обычным параметром.
+AUDIO_DRIVES = ('segment', 'auto', 'bass', 'mid', 'high')
+BEAT_GATES = ('off', 'beat', 'onset')
+
+
 # ──────────────────────────────────────────────────────────────────────────
 #   Хелперы для рутинных паттернов chance/int параметров
 # ──────────────────────────────────────────────────────────────────────────
@@ -253,6 +260,30 @@ def _overlay_extras(cfg: dict) -> dict:
     )
 
 
+def _sprite_field_extras(cfg: dict) -> dict:
+    """Загружает спрайты по списку путей и собирает ручной хромакей."""
+    from .effects.overlay import ChromaKeyEffect
+    from .effects.sprite_field import decode_paths, load_sprites
+    ck_mode = cfg.get('fx_sfield_ck_mode', 'none')
+    ck_tol = int(cfg.get('fx_sfield_ck_tolerance', 30))
+    ck_soft = int(cfg.get('fx_sfield_ck_softness', 5))
+    manual_ck = None
+    if ck_mode == 'manual':
+        manual_ck = ChromaKeyEffect(
+            key_color=(int(cfg.get('fx_sfield_ck_r', 0)),
+                       int(cfg.get('fx_sfield_ck_g', 255)),
+                       int(cfg.get('fx_sfield_ck_b', 0))),
+            tolerance=ck_tol, edge_softness=ck_soft,
+        )
+    sprites = load_sprites(
+        decode_paths(cfg.get('fx_sfield_files', '')),
+        anim=cfg.get('fx_sfield_anim', 'play'),
+        chroma_mode=ck_mode, chroma_tolerance=ck_tol,
+        chroma_softness=ck_soft, chroma_key=manual_ck,
+    )
+    return dict(sprites=sprites)
+
+
 def _ascii_extras(cfg: dict) -> dict:
     fg = cfg.get('fx_ascii_fg', [0, 255, 0])
     bg = cfg.get('fx_ascii_bg', [0, 0, 0])
@@ -289,7 +320,7 @@ def _drive_param(ek: str, recommend: str = '') -> 'ParamSpec':
     rec_ru = f' Рекомендуется для этого эффекта: {recommend}.' if recommend else ''
     return ParamSpec(
         f'{ek}_drive', 'Audio Drive', 'segment', kind='choice',
-        choices=['segment', 'auto', 'bass', 'mid', 'high'], indent=True, kwarg=None,
+        choices=list(AUDIO_DRIVES), indent=True, kwarg=None,
         tooltip=bi(
             'What drives this effect\'s intensity per frame: segment (overall '
             'loudness, the default), auto (loudest of bass/mid/high - always '
@@ -304,7 +335,7 @@ def _gate_param(ek: str) -> 'ParamSpec':
     meaningful for effects that fire every frame across a held segment."""
     return ParamSpec(
         f'{ek}_gate', 'Beat Gate', 'off', kind='choice',
-        choices=['off', 'beat', 'onset'], indent=True, kwarg=None,
+        choices=list(BEAT_GATES), indent=True, kwarg=None,
         tooltip=bi(
             'Fire only on a per-frame beat/onset INSIDE a segment: off (default), '
             'beat (locked to detected beats), onset (any transient). Segment cuts '
@@ -1847,6 +1878,179 @@ EFFECTS: List[EffectSpec] = [
         ),
     ),
 
+    # ── Поле спрайтов: третий пункт группы OVERLAYS ─────────────────────
+    EffectSpec(
+        id='sprite_field', label='Sprite Field', group='OVERLAYS',
+        cls=sprite_field.SpriteFieldEffect,
+        enable_key='fx_sfield', enabled_default=False,
+        chance_key='fx_sfield_chance', default_chance=1.0,
+        params=[
+            ParamSpec('fx_sfield_files', 'Select Sprites…', '', kind='files',
+                      indent=False,
+                      tooltip=bi(
+                          'One or more PNG/JPG/GIF/WebP/MP4 files. Each becomes a sprite; '
+                          'particles pick from the whole set at random.',
+                          'Один или несколько файлов PNG/JPG/GIF/WebP/MP4. Каждый становится '
+                          'спрайтом, частицы разбирают их из общего набора случайно.',
+                      )),
+            ParamSpec('fx_sfield_motion', 'Motion', 'fall', kind='choice',
+                      choices=['fall', 'drift', 'burst', 'tile'],
+                      kwarg='motion', indent=False,
+                      tooltip=bi(
+                          'fall = snow/rain, sprites cross the frame and re-enter from the '
+                          'opposite side. drift = free flight bouncing off the edges. '
+                          'burst = sprites pop in on beats and fade out. tile = a solid '
+                          'sheet of sprites crawling across the frame.',
+                          'fall - снег/дождь, спрайты пересекают кадр и заходят с обратной '
+                          'стороны. drift - свободный полёт с отскоком от краёв. '
+                          'burst - спрайты вспыхивают по битам и гаснут. tile - сплошная '
+                          'плитка из спрайтов, ползущая по кадру.',
+                      )),
+            ParamSpec('fx_sfield_density', 'Density', 60, 1, 300, kind='int',
+                      kwarg='density', indent=False,
+                      tooltip=bi(
+                          'How many sprites are on screen at once (in burst mode: how many '
+                          'per pop). Ignored by tile.',
+                          'Сколько спрайтов на экране одновременно (в burst - сколько в одной '
+                          'пачке). Режим tile его не использует.',
+                      )),
+            ParamSpec('fx_sfield_speed', 'Speed', 0.35, 0.0, 2.0,
+                      kwarg='speed', indent=False,
+                      tooltip=bi(
+                          'Frame heights travelled per second. 0.35 is a calm snowfall, '
+                          '1.5 is hard rain.',
+                          'Сколько высот кадра проходится за секунду. 0.35 - спокойный снег, '
+                          '1.5 - ливень.',
+                      )),
+            ParamSpec('fx_sfield_direction', 'Direction', 'down', kind='choice',
+                      choices=['down', 'up', 'left', 'right'],
+                      kwarg='direction', indent=False,
+                      tooltip=bi(
+                          'Where the sprites travel. Used by fall and tile; drift and burst '
+                          'ignore it.',
+                          'Куда летят спрайты. Работает в fall и tile; drift и burst его '
+                          'игнорируют.',
+                      )),
+            ParamSpec('fx_sfield_wind', 'Wind', 0.0, -1.0, 1.0,
+                      kwarg='wind', indent=False,
+                      tooltip=bi(
+                          'Sideways push across the direction of travel. In drift it curls '
+                          'the trajectories into a swirl instead.',
+                          'Боковой снос поперёк направления движения. В drift вместо сноса '
+                          'закручивает траектории в вихрь.',
+                      )),
+            ParamSpec('fx_sfield_sway', 'Sway', 0.3, 0.0, 1.0,
+                      kwarg='sway',
+                      tooltip=bi(
+                          'Wobble around the path. This is what separates snow from rain: '
+                          '0 falls dead straight.',
+                          'Покачивание вокруг траектории. Именно оно отличает снег от дождя: '
+                          'при 0 падение строго прямое.',
+                      )),
+            ParamSpec('fx_sfield_spin', 'Spin', 0.0, 0.0, 1.0,
+                      kwarg='spin',
+                      tooltip=bi(
+                          'Rotation speed of each sprite. 0 keeps them upright.',
+                          'Скорость вращения спрайта вокруг своей оси. При 0 спрайт не '
+                          'поворачивается.',
+                      )),
+            ParamSpec('fx_sfield_size_min', 'Size Min', 0.04, 0.01, 0.5,
+                      kwarg='size_min',
+                      tooltip=bi('Smallest sprite height as a fraction of the frame.',
+                                 'Минимальная высота спрайта как доля кадра.')),
+            ParamSpec('fx_sfield_size_max', 'Size Max', 0.12, 0.01, 0.5,
+                      kwarg='size_max',
+                      tooltip=bi(
+                          'Largest sprite height as a fraction of the frame. In tile mode '
+                          'this is the tile size.',
+                          'Максимальная высота спрайта как доля кадра. В режиме tile это '
+                          'размер плитки.',
+                      )),
+            ParamSpec('fx_sfield_depth', 'Depth', 0.6, 0.0, 1.0,
+                      kwarg='depth',
+                      tooltip=bi(
+                          'Parallax spread: far sprites end up smaller, slower and dimmer. '
+                          '0 makes every sprite the same distance away.',
+                          'Разброс по глубине: дальние спрайты мельче, медленнее и бледнее. '
+                          'При 0 все спрайты на одном расстоянии.',
+                      )),
+            ParamSpec('fx_sfield_life', 'Burst Life (sec)', 0.4, 0.05, 2.0,
+                      kwarg='life',
+                      tooltip=bi(
+                          'How long one burst sprite lives before it finishes fading. '
+                          'Burst mode only.',
+                          'Сколько живёт спрайт вспышки, прежде чем догорит. Только для '
+                          'режима burst.',
+                      )),
+            ParamSpec('fx_sfield_anim', 'Source Anim', 'play', kind='choice',
+                      choices=['play', 'freeze'], kwarg=None, indent=False,
+                      tooltip=bi(
+                          'play = animated sources keep playing, every sprite shows the same '
+                          'current frame. freeze = the clip is sliced into 12 stills and each '
+                          'becomes its own sprite, so one GIF yields a varied set.',
+                          'play - анимированные источники продолжают играть, все спрайты '
+                          'показывают один и тот же текущий кадр. freeze - клип нарезается на '
+                          '12 стоп-кадров, каждый становится отдельным спрайтом, и одна гифка '
+                          'даёт разнообразный набор.',
+                      )),
+            ParamSpec('fx_sfield_reactivity', 'Audio Reactivity', 0.5, 0.0, 1.0,
+                      kwarg='reactivity', indent=False,
+                      tooltip=bi(
+                          'How hard the audio drives speed and how many sprites are visible. '
+                          '0 = a steady field that ignores the track.',
+                          'Насколько звук качает скорость и количество видимых спрайтов. '
+                          '0 - ровное поле, не реагирующее на трек.',
+                      )),
+            ParamSpec('fx_sfield_opacity', 'Opacity', 1.0, 0.0, 1.0,
+                      kwarg='opacity', indent=False,
+                      tooltip=bi('Overall sprite opacity.',
+                                 'Общая непрозрачность спрайтов.')),
+            ParamSpec('fx_sfield_blend', 'Blend Mode', 'normal', kind='choice',
+                      choices=['normal', 'screen', 'multiply'],
+                      kwarg='blend_mode', indent=False,
+                      tooltip=bi('screen brightens; multiply darkens; normal replaces.',
+                                 'screen - высветляет; multiply - затемняет; normal - заменяет.')),
+            ParamSpec('fx_sfield_ck_mode', 'Chroma Key Mode', 'none', kind='choice',
+                      choices=['none', 'dominant', 'secondary', 'manual'], indent=False,
+                      tooltip=bi(
+                          'Transparency for sources without an alpha channel (video). '
+                          'dominant = auto-key the most common hue; secondary = the second '
+                          'most common; manual = use the RGB below.',
+                          'Прозрачность для источников без альфа-канала (видео). '
+                          'dominant - авто-ключ по самому частому оттенку; secondary - по '
+                          'второму по частоте; manual - по RGB ниже.',
+                      )),
+            ParamSpec('fx_sfield_ck_tolerance', 'CK Tolerance', 30, 5, 60, kind='int',
+                      tooltip=bi('How wide the keyed hue range is.',
+                                 'Ширина вырезаемого диапазона по оттенку.')),
+            ParamSpec('fx_sfield_ck_softness', 'CK Edge Softness', 5, 1, 21, kind='int',
+                      tooltip=bi('Gaussian blur applied to the key mask.',
+                                 'Гауссово размытие маски ключа.')),
+            ParamSpec('fx_sfield_ck_r', 'Manual Key R', 0, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour red component.',
+                                 'Красная компонента ручного ключевого цвета.')),
+            ParamSpec('fx_sfield_ck_g', 'Manual Key G', 255, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour green component.',
+                                 'Зелёная компонента ручного ключевого цвета.')),
+            ParamSpec('fx_sfield_ck_b', 'Manual Key B', 0, 0, 255, kind='int',
+                      tooltip=bi('Manual key colour blue component.',
+                                 'Синяя компонента ручного ключевого цвета.')),
+            _drive_param('fx_sfield', 'auto'),
+        ],
+        extra_factory=_sprite_field_extras,
+        note='Snow, rain, swarms, beat pops or scrolling wallpaper from your own files.',
+        tooltip=bi(
+            'A particle field built from the images, GIFs and clips you pick. Motion decides '
+            'the law of movement: falling precipitation, a free-flying swarm, sprites popping '
+            'in on beats, or a tiled sheet scrolling across the frame. Transparency comes from '
+            'the alpha channel, or from the chroma key for video sources.',
+            'Поле частиц из выбранных картинок, гифок и клипов. Motion задаёт закон движения: '
+            'падающие осадки, свободно летящий рой, вспышки спрайтов по битам или сплошная '
+            'плитка, ползущая по кадру. Прозрачность берётся из альфа-канала, а для видео - '
+            'из хромакея.',
+        ),
+    ),
+
     # ── True Datamosh: между OVERLAYS и PAINT - мошит оверлеи (они уже
     #    в кадре), но не трогает paint/dvd, которые рисуются поверх ──
     EffectSpec(
@@ -2414,8 +2618,15 @@ def build_chain(cfg: dict) -> List[BaseEffect]:
         # поведение, так что эффекты без этих параметров (и старые пресеты)
         # не затрагиваются. Контрол в GUI появляется только у эффектов,
         # объявивших соответствующий ParamSpec.
-        fx.audio_drive = cfg.get(spec.enable_key + '_drive', 'segment')
-        fx.beat_gate = cfg.get(spec.enable_key + '_gate', 'off')
+        # Ключи проводки выводятся из enable_key, поэтому обычный параметр
+        # эффекта может занять один из них: у Waveshaper 'Drive' - это сила
+        # сатурации, число, а не имя полосы. Чужое значение отбрасываем:
+        # иначе оно уходит в getattr(live, ...) и роняет эффект на каждом
+        # кадре, где есть аудио.
+        _drive = cfg.get(spec.enable_key + '_drive', 'segment')
+        fx.audio_drive = _drive if _drive in AUDIO_DRIVES else 'segment'
+        _gate = cfg.get(spec.enable_key + '_gate', 'off')
+        fx.beat_gate = _gate if _gate in BEAT_GATES else 'off'
         _react_val = cfg.get(spec.enable_key + '_react', 'off')
         fx.react = (_react_val is True) or (str(_react_val).lower() == 'on')
 

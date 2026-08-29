@@ -455,6 +455,8 @@ class CutLogicMixin:
                 ent.pack(fill='x')
             elif p.kind == 'file':
                 self._build_file_picker(inner, p)
+            elif p.kind == 'files':
+                self._build_files_picker(inner, p)
             else:
                 self._row_with_help(inner, p.label, p.tooltip)
                 self._slider(inner, p.key, p.lo, p.hi, indent=True)
@@ -1118,6 +1120,67 @@ class CutLogicMixin:
         var.trace_add('write', _refresh)
         _refresh()
         if p.tooltip:
+            Tooltip(lbl, p.tooltip)
+
+    def _build_files_picker(self, parent, p):
+        """Мульти-выбор файлов для ParamSpec kind='files'.
+
+        Пути лежат в self.vars[p.key] JSON-списком, поэтому сохранение и
+        загрузка пресетов работают без отдельного кода. Главная кнопка
+        заменяет набор, `+` дописывает - так набор можно собрать из разных папок.
+        """
+        from vpc.effects.sprite_field import decode_paths, encode_paths
+
+        var = self.vars[p.key]
+        bf = tk.Frame(parent, bg=C_WHITE)
+        bf.pack(fill='x', padx=20, pady=2)
+        lbl = tk.Label(bf, bg=C_WHITE, fg=C_DARK_GRAY, font=('Courier New', 9),
+                       anchor='w', justify='left')
+
+        def _refresh(*_a):
+            paths = decode_paths(var.get())
+            if not paths:
+                lbl.configure(text='No files selected')
+                return
+            names = [os.path.basename(x) for x in paths]
+            more = f' +{len(names) - 3}' if len(names) > 3 else ''
+            lbl.configure(text=f'{len(names)}: {", ".join(names[:3])}{more}')
+            Tooltip(lbl, '\n'.join(paths))
+
+        def _ask():
+            return filedialog.askopenfilenames(filetypes=[
+                ('Images / video / GIF',
+                 '*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.gif *.webp '
+                 '*.mp4 *.avi *.mov *.mkv *.webm'),
+                ('All files', '*.*')])
+
+        def _pick():
+            picked = _ask()
+            if picked:
+                var.set(encode_paths(picked))
+
+        def _add():
+            picked = _ask()
+            if not picked:
+                return
+            have = decode_paths(var.get())
+            var.set(encode_paths(have + [x for x in picked if x not in have]))
+
+        btns = tk.Frame(bf, bg=C_WHITE)
+        btns.pack(fill='x')
+        ttk.Button(btns, text=p.label, command=_pick,
+                   style='W95.TButton').pack(side='left', fill='x', expand=True)
+        btn_add = ttk.Button(btns, text='+', width=3, command=_add,
+                             style='W95.TButton')
+        btn_add.pack(side='left', padx=(4, 0))
+        Tooltip(btn_add, bi('Add more files to the current set.',
+                            'Дописать файлы к текущему набору.'))
+        ttk.Button(btns, text='×', width=3, command=lambda: var.set(''),
+                   style='W95.TButton').pack(side='left', padx=(4, 0))
+        lbl.pack(fill='x', pady=(2, 0))
+        var.trace_add('write', _refresh)
+        _refresh()
+        if p.tooltip and not decode_paths(var.get()):
             Tooltip(lbl, p.tooltip)
 
     def _get_source_aspect_ratio(self):

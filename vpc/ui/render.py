@@ -215,6 +215,10 @@ class RenderControlMixin:
 
         if not self.overlay_dir and cfg.get('fx_overlay'):
             self.log('WARNING: Overlay folder not set - overlay effect skipped.')
+        if cfg.get('fx_sfield'):
+            from vpc.effects.sprite_field import decode_paths
+            if not decode_paths(cfg.get('fx_sfield_files', '')):
+                self.log('WARNING: No sprites selected - Sprite Field skipped.')
 
         for btn in (self.btn_draft, self.btn_preview, self.btn_export_excerpt, self.btn_run_full):
             btn.configure(state='disabled')

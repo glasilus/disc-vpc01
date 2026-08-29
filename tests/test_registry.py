@@ -93,3 +93,47 @@ def test_chain_runs_on_every_segment_type(seg_type):
         assert out.shape == frame.shape
         assert out.dtype == np.uint8
         frame = out
+
+
+# ── аудио-проводка: значения выводятся из enable_key и могут
+#    столкнуться с обычным параметром эффекта ──────────────────────
+
+
+def test_audio_wiring_valid_for_every_effect():
+    """Ключи аудио-проводки выводятся из enable_key, поэтому обычный параметр
+    эффекта может их занять (у Waveshaper 'Drive' - сила сатурации, число).
+    Такое значение не должно доезжать до audio_drive/beat_gate: дальше оно
+    уходит в getattr(live, ...) и роняет эффект на каждом кадре с аудио."""
+    from vpc.registry import (AUDIO_DRIVES, BEAT_GATES, EFFECTS,
+                              build_chain, default_cfg)
+
+    cfg = default_cfg()
+    for spec in EFFECTS:
+        if spec.cls is not None and spec.chain_kind == 'normal':
+            cfg[spec.enable_key] = True
+    bad = [(type(fx).__name__, fx.audio_drive, fx.beat_gate)
+           for fx in build_chain(cfg)
+           if fx.audio_drive not in AUDIO_DRIVES or fx.beat_gate not in BEAT_GATES]
+    assert bad == [], f'битая аудио-проводка: {bad}'
+
+
+def test_waveshaper_applies_with_live_audio():
+    """Регрессия: fx_waveshaper_drive попадал в audio_drive, и эффект падал
+    с TypeError на каждом кадре, где seg.live не пустой."""
+    import numpy as np
+    from vpc.analyzer import AudioSample
+    from vpc.effects.signal import WaveshaperEffect
+    from vpc.registry import build_chain, default_cfg
+
+    cfg = default_cfg()
+    cfg['fx_waveshaper'] = True
+    cfg['fx_waveshaper_chance'] = 1.0
+    cfg['chaos_level'] = 1.0
+    fx = next(f for f in build_chain(cfg) if isinstance(f, WaveshaperEffect))
+    assert fx.drive > 1.0, 'слайдер Drive должен доехать до эффекта'
+
+    live = AudioSample(bass=0.5, mid=0.5, high=0.5, onset=0.5, beat=True,
+                       bins=np.zeros(8, np.float32), t=0.0)
+    seg = Segment(0.0, 1.0, 1.0, SegmentType.SUSTAIN, 0.7, 0.3, 0.1, 0.05, live)
+    src = np.full((60, 80, 3), 120, np.uint8)
+    assert not np.array_equal(fx.apply(src, seg, False), src)

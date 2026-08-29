@@ -23,7 +23,8 @@ import cv2
 import numpy as np
 
 from vpc.analyzer import SegmentType
-from .base import BaseEffect, _ensure_uint8
+from .base import (BaseEffect, SegmentGatedEffect, _ensure_uint8,
+                   blit_rgba as _blit_sprite)
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -87,62 +88,7 @@ def _make_cursor_sprite() -> Tuple[np.ndarray, np.ndarray]:
 _CURSOR_RGB, _CURSOR_ALPHA = _make_cursor_sprite()
 
 
-def _blit_sprite(frame: np.ndarray, rgb: np.ndarray, alpha: np.ndarray,
-                 x: int, y: int, opacity: float = 1.0) -> None:
-    """Альфа-блит `rgb` на `frame`, левый верхний угол в (x, y), на месте.
-
-    Выход за границы кадра просто обрезается без ошибок - курсоры,
-    уползающие за край, это часть задуманного вида.
-    """
-    h_f, w_f = frame.shape[:2]
-    h_s, w_s = rgb.shape[:2]
-    x0 = max(0, x); y0 = max(0, y)
-    x1 = min(w_f, x + w_s); y1 = min(h_f, y + h_s)
-    if x1 <= x0 or y1 <= y0:
-        return
-    sx0 = x0 - x; sy0 = y0 - y
-    sx1 = sx0 + (x1 - x0); sy1 = sy0 + (y1 - y0)
-    a = alpha[sy0:sy1, sx0:sx1].astype(np.float32) * (opacity / 255.0)
-    a = a[..., None]
-    src = rgb[sy0:sy1, sx0:sx1].astype(np.float32)
-    dst = frame[y0:y1, x0:x1].astype(np.float32)
-    frame[y0:y1, x0:x1] = np.clip(dst * (1.0 - a) + src * a, 0, 255).astype(np.uint8)
-
-
-class _SegmentGatedEffect(BaseEffect):
-    """Базовый класс для постоянно присутствующих объектов (DVD, трубы).
-
-    Бросок `chance` делается ОДИН раз на сегмент, а не покадрово. Покадровый
-    бросок (как в BaseEffect) для такого объекта означал бы, что он пропадает
-    на части кадров сегмента и мерцает; здесь он либо виден весь сегмент,
-    либо весь сегмент скрыт.
-    """
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._seg_t: Optional[float] = None
-        self._seg_active = False
-
-    def apply(self, frame: np.ndarray, seg, draft: bool) -> np.ndarray:
-        if not self.enabled:
-            return frame
-        if seg.type not in self.trigger_types:
-            return frame
-        t = getattr(seg, 't_start', None)
-        if t != self._seg_t:
-            self._seg_t = t
-            self._seg_active = random.random() <= self.chance
-        if not self._seg_active:
-            return frame
-        try:
-            out = self._apply(frame, seg, draft)
-        except (MemoryError, ValueError, cv2.error):
-            return frame
-        if out is None:
-            return frame
-        if out.dtype != np.uint8:
-            out = _ensure_uint8(out)
-        return out
+_SegmentGatedEffect = SegmentGatedEffect
 
 
 # ──────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 # Disc VPC 01 - User Manual
 
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Offline editor:** Python 3.10.x · Windows 10/11 (macOS, Ubuntu 22.* best-effort)
 **Realtime (R-T):** native C++ binary · Windows 10/11 · Linux · macOS
 
@@ -23,6 +23,7 @@
     - [3.4a Anatomy of an Effect Block](#34a-anatomy-of-an-effect-block)
     - [3.4b Navigation Bar](#34b-navigation-bar)
     - [3.4c Audio-Reactive Controls](#34c-audio-reactive-controls)
+    - [3.4d FX Region - Where Effects Are Visible](#34d-fx-region--where-effects-are-visible)
     - [3.5 Effects - Source Feed](#35-effects--source-feed)
     - [3.6 Effects - Raster Fault](#36-effects--raster-fault)
     - [3.7 Effects - Feedback Bus](#37-effects--feedback-bus)
@@ -33,10 +34,13 @@
     - [3.8d Effects - Windows Media Player](#38d-effects--windows-media-player)
     - [3.9 Effects - Overlays and Chroma Key](#39-effects--overlays-and-chroma-key)
     - [Chroma Key (Green Screen)](#chroma-key-green-screen)
+    - [Video Layer](#video-layer)
+    - [Sprite Field](#sprite-field)
     - [3.10 Effects - DSP Kernel](#310-effects--dsp-kernel)
     - [3.10b Hide Color-Altering Effects](#310b-hide-color-altering-effects)
     - [3.10c Effects - Geometry Fault](#310c-effects--geometry-fault)
     - [3.10d FORMULA Tab](#310d-formula-tab)
+    - [3.10e COLOR Tab - Colour Match](#310e-color-tab--colour-match)
     - [3.11 Export Settings](#311-export-settings)
     - [3.12 Presets](#312-presets)
     - [3.13 Render Modes](#313-render-modes)
@@ -195,8 +199,10 @@ The window is divided into three vertical panels:
 | Panel | Content |
 |---|---|
 | **Left (Sidebar)** | Source file loading, presets, render buttons |
-| **Center** | Tabs: EFFECTS / EXPORT / FORMULA / MYSTERY |
+| **Center** | Tabs: EFFECTS / EXPORT / COLOR / FORMULA / [ ? ] |
 | **Right** | Live preview monitor, progress bar, status log |
+
+The fifth tab is labelled `[ ? ]` - that is the Mystery panel (§3.14).
 
 The **EFFECTS** tab opens with a navigation bar (search, filters, jump-to-group, collapse/expand) above the effect list - see §3.4b. The status log has **Copy** (copies the whole log to the clipboard) and **Clear** buttons in its top strip.
 
@@ -304,9 +310,65 @@ Use this when you know the track tempo from a DAW, label release, or any tap-tem
 
 ---
 
+#### DEVELOPMENT OVER TIME - shape and memory
+
+The two settings at the bottom of Cut Logic both answer the same complaint: "after twenty seconds nothing new happens". The cause is that every segment is treated independently and identically - the piece has neither a shape nor any memory of what has already been shown.
+
+Both are off by default, and at zero they reproduce the previous behaviour exactly.
+
+**Intensity Arc** *(checkbox "Shape the whole piece")*
+
+Gives the whole piece a shape: effect density rises and falls across the track instead of sitting at a flat hum. The arc multiplies the firing chance and the strength of every effect according to where you currently are on the timeline.
+
+**Arc Shape** - which curve:
+
+| Shape | What it does |
+|---|---|
+| `arch` *(default)* | Builds to a peak around 70% of the length, then falls away - where a track's climax usually sits. |
+| `rise` | Steady growth from start to finish. |
+| `fall` | The reverse: strong opening, fading out. |
+| `waves` | Several swells in a row. |
+| `hollow` | Dense at both ends, a dip through the middle. |
+| `steps` | Plateaus with abrupt transitions between them. |
+| `spike` | Near silence with rare short bursts. |
+| `saw` | Three build-ups, each cut off dead. |
+| `drift` | Smooth noise with no stated drama. |
+
+`steps`, `spike` and `drift` depend on the seed: reroll the take and you get a different arrangement of plateaus and bursts. The other six do not.
+
+**Arc Amount** *(0.0 - 1.0)* - how far the arc pushes density away from your settings. `0` changes nothing, and effects run exactly as dialled. The multiplier is clamped to `0.15 - 2.0`, so the arc can neither switch effects off entirely nor mash the peak.
+
+**Novelty Pressure** *(checkbox "Prefer unseen material")*
+
+The engine remembers which parts of the source have already been shown and steers cuts toward the unseen. It earns its keep on long tracks with short sources, where the same passage otherwise turns up ten times.
+
+The memory decays as it goes: by the end of a long piece, "fresh" spots become available again - without decay there would be none left and the choice would go back to being arbitrary.
+
+**Novelty Amount** *(0.0 - 1.0)* - how hard to avoid material already used. `0` is plain random selection.
+
+Novelty Pressure is hidden in Passthrough mode (§3.17): frames there come from the source in order, so there is nothing to choose between. Intensity Arc does work in Passthrough.
+
+---
+
+#### EDIT VOCABULARY - ways of joining shots
+
+Not new filters, but new ways of joining. What gives an edit away is usually grammar rather than texture: when every cut is built the same way, that reads through no matter how many effects are stacked on top.
+
+All three are probability sliders *(0.0 - 1.0)*. Everything at zero means hard cuts only, as before.
+
+**Reverse** - the chance a segment plays backwards. Cheap, and it changes how the rhythm reads immediately.
+
+**Hold Frame** - the chance a segment holds on a single frame for its whole length. Contrast at the edit level: loud reads as loud only next to a pause. Not the same as the **Freeze + Corrupt** effect, which damages pixels - this only holds.
+
+**Speed Ramp** - the chance a segment slows into the cut or races out of it. Note that at draft fps, slow motion repeats frames, so it looks worse in DRAFT than in the final render.
+
+All three are unavailable in Passthrough mode (§3.17), where output frames run 1:1 with the source - reversing and holding break that correspondence.
+
+---
+
 ### 3.4a Anatomy of an Effect Block
 
-Every effect in the EFFECTS tab follows the same pattern. Learn it once and you've learned the controls for all 40+ effects.
+Every effect in the EFFECTS tab follows the same pattern. Learn it once and you've learned the controls for all 60+ effects.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -373,7 +435,7 @@ Three controls show up - only on the effects that support them, as indented comb
 
 Each band is normalised to its own peak across the track, so even a bass-light song still reaches full strength at its bassiest moments - a band-driven effect is never silently dead. If a band genuinely carries no energy at all, use `auto`.
 
-Effects with Audio Drive: **RGB Shift**, **Block Glitch**, **Bad Signal**, **Bit Flip**, **Mosaic Pulse**, **Zoom Glitch**, **Feedback Loop**.
+Effects with Audio Drive: **RGB Shift**, **Block Glitch**, **Bad Signal**, **Bit Flip**, **Mosaic Pulse**, **Zoom Glitch**, **Feedback Loop**, **Hue Cycle**, **Sprite Field**.
 
 **Beat Gate** *(off / beat / onset)* - restricts the effect to fire only on a beat frame *inside* a segment:
 
@@ -391,6 +453,74 @@ Because cuts already land on onsets, this only adds something for effects that w
 - **Spatial Reverb** - the echo tail follows onset density: busy percussion gives short, tight echoes; sparse passages open into long tails.
 
 All three are ordinary effect parameters - they carry hover tooltips in English and Russian, and presets save them like any other slider or combo.
+
+---
+
+### 3.4d FX Region - Where Effects Are Visible
+
+**FX REGION** is the second group in the EFFECTS tab, the one with the dark red header. It is not a group of filters but a frame around the whole treatment: it limits which part of the picture effects are visible in at all. Outside it, the clean source frame comes through.
+
+Overlays, Sprite Field, Paint strokes and subtitles are **not** limited by the region - they composite over the entire frame. The gate holds back processing only.
+
+The order of the controls is the order of the decisions: first what we are doing, then where the region comes from, and only then the settings for the chosen source. Settings belonging to sources you have not chosen are hidden rather than greyed out.
+
+**Apply Effects:**
+- `everywhere` *(default)* - the whole frame, as if there were no gate
+- `foreground` - only where the key colour is absent, i.e. on the subject
+- `background` - only on the keyed-out background
+
+**Region From** - where the region comes from:
+- `chroma` - found by colour in the frame itself
+- `canvas` - mapped by hand on a grid, and stays put
+- `clip` - the silhouettes of a video or GIF, so the region moves
+
+**Edge Softness** *(1 - 21)* - blur on the region border. Higher means a softer transition between treated and clean. Shared by all three sources.
+
+---
+
+**Settings for `chroma`**
+
+**Key Colour** *(dominant / secondary / manual)* - `dominant` and `secondary` pick the most and second-most common hue in the frame automatically; `manual` uses the **Key R / G / B** sliders below.
+
+**Tolerance** *(5 - 60)* - how wide a hue range counts as the key. Higher means a bigger region.
+
+The key is computed once per segment rather than per frame: otherwise, in `dominant` / `secondary` mode the key colour would be recalculated from frame to frame and the region border would jitter on its own.
+
+---
+
+**Settings for `canvas`**
+
+The **Open Region Map...** button opens the region editor - a separate window in the spirit of the Win95 disk defragmenter: a rectangular grid of cells with a legend and a button bar. Blue cells mean effects here, white cells mean clean frame.
+
+- **Grid** *(16x9 / 32x18 / 64x36)* - grid density. Changing it carries existing work over using nearest-neighbour, so no half-tones appear.
+- **Draw / Erase** - what the left mouse button paints with. The right button always erases, whichever tool is selected.
+- **Fill** covers the whole grid, **Invert** swaps mapped and clean, **Clear** empties it.
+- **Import Image...** takes the map from a picture. It is converted to greyscale, averaged per cell and cut with an Otsu threshold - the cut-off is chosen to suit the individual image, so both light and dark pictures convert sensibly. Handy when the mask already exists in a graphics editor.
+- **Apply** writes the map into the preset, **Cancel** closes without changes.
+
+The canvas aspect follows the loaded source video, so the map matches what is actually in frame. The current state is written next to the button: either `not mapped` or the grid size and percentage covered.
+
+---
+
+**Settings for `clip`**
+
+**Select Clip...** - a video or GIF whose silhouettes define the region. The region then moves along with the clip.
+
+**Silhouette From:**
+- `auto` - the alpha channel when the file has one, otherwise brightness
+- `alpha` - the alpha channel only
+- `luma` - by brightness
+- `chroma` - key the clip itself; for silhouettes shot on green
+
+**Silhouette Threshold** *(0.0 - 1.0)* - brightness cut-off for the luma silhouette. Applies to `luma`, and to `auto` when there is no alpha.
+
+**Invert silhouette** *(checkbox)* - swaps inside and outside of the silhouette.
+
+**Clip Playback** *(loop / once / pingpong)* and **Clip Speed** *(0.25 - 4.0)* - how the region clip plays along the timeline. `1.0` is the clip's native speed regardless of any fps mismatch.
+
+---
+
+Do not confuse this with the **Chroma Key** on overlays (§3.9). That one keys a colour out of the picture being composited, to make it transparent. FX Region keys a region out of the video itself, to decide where effects are allowed to draw. Their settings are separate.
 
 ---
 
@@ -588,12 +718,21 @@ Tape Rot effects simulate worn or low-quality recording and playback media.
 | **Dithering** | SILENCE, SUSTAIN | Applies an ordered dither pattern, reducing the effective colour palette while adding a structured noise texture. |
 | **Zoom Glitch** | IMPACT | Anisotropic stretch - picks one axis (X *or* Y) at random, slams it to a peak scale on the trigger frame, then eases back to normal over several frames with a cubic curve. Not a single-frame pulse anymore: it's a directional snap with a curved return. |
 | **Sharpen** | Any | Unsharp mask. Boosts edge contrast aggressively. Pair with grainy / soft material when you want it to feel cut from glass instead of velvet. |
+| **Hue Cycle** | Any | The colour subcarrier loses lock and the whole picture rolls through the hue wheel while brightness stays put - the rainbow of a composite deck with a dead burst. |
 
 Each effect has a **Chance** slider.
 
 **Zoom Glitch** has one extra parameter - **Snap-back Duration (frames)** *(2 - 24)* - controlling how many frames the eased return-to-normal takes. Short values feel like a punch; long values feel like a breath.
 
-**Sharpen** has two extras: **Amount** *(0 - 3)* - strength of the unsharp mask kernel - and **Radius** *(1 - 9)* - Gaussian blur radius for the low-pass that gets subtracted. Higher radius = halos appear around larger features.
+**Sharpen** has two extras: **Amount** *(0.2 - 4.0)* - strength of the unsharp mask kernel - and **Radius (px)** *(1 - 9)* - Gaussian blur radius for the low-pass that gets subtracted. Higher radius = halos appear around larger features.
+
+**Hue Cycle** turns in one of two ways, and which of its parameters do anything depends on that choice:
+
+**Sync** *(free / beat)* - what drives the hue. `free` runs off the clock and locks to nothing; `beat` steps on every detected beat.
+
+- **Cycle (sec per turn)** *(0.5 - 60)* - `free` only: seconds for one full turn of the wheel. Short is a rave strobe; long is a barely noticeable drift that just keeps the picture from sitting still.
+- **Beats per Turn** *(1 - 32)* - `beat` only: how many beats make a full turn. `4` is a quarter of the wheel per beat, `32` is a slow lock to the track.
+- **Glide** *(0.0 - 1.0)* - `beat` only: `0` snaps the hue hard on the beat, `1` lets it slide over to the next one.
 
 ---
 
@@ -725,6 +864,19 @@ Applies drawing strokes as a mask for color overlays, frame delay (lag), or warp
 - **Lag Frames** *(2 - 30)* - number of frames to delay the video inside the strokes (only applies in `lag` and `lag_warp` modes).
 - **Warp Intensity** *(0.0 - 1.0)* - strength of the distortion applied to the video coordinates inside the strokes (only applies in `warp_video` and `lag_warp` modes).
 - **Overlay Color (R, G, B)** - custom colors used for the `overlay` mode (configured via the swatches grid or palette selector in the paint editor window).
+
+**Driving the mask from a clip instead of the canvas**
+
+The mask does not have to be drawn by hand - it can come from a video or GIF instead. It then moves with the clip, and the `lag` / `warp_video` modes work on moving silhouettes rather than a static drawing.
+
+- **Mask Clip (video/GIF)** - the file whose silhouettes drive the mask. While the field is empty the drawn canvas is used; as soon as a clip is chosen, it replaces the canvas.
+- **Mask From** *(auto / alpha / luma / chroma)* - where the silhouette comes from. `auto` uses the alpha channel when the file has one, otherwise brightness. `chroma` keys the clip itself, for silhouettes shot on green.
+- **Mask Threshold** *(0.0 - 1.0)* - brightness cut-off for the luma silhouette.
+- **Invert Mask** *(on/off)* - swaps inside and outside of the silhouette.
+- **Mask Playback** *(loop / once / pingpong)* - how the mask clip plays along the timeline.
+- **Mask Speed** *(0.25 - 4.0)* - `1.0` is the clip's native speed regardless of any fps mismatch.
+
+This is the same machinery as **FX Region** in `clip` mode (§3.4d), put to a different job: there the silhouette decides *where effects are allowed to draw*, here it is itself the drawing that Paint works through.
 
 **Paint Editor Toolbar:**
 - **Tools**: Brush (LMB draw black strokes, RMB erase), Eraser (erase strokes to white), and Text (write text).
@@ -944,6 +1096,82 @@ Strips a background colour out of each overlay image before compositing, making 
 **Edge Softness** *(1 - 21)* - applies a Gaussian blur to the key mask edge, feathering the transition between keyed and non-keyed areas.
 
 **Manual Key Color (R / G / B)** *(0 - 255 each)* - the target colour for `manual` mode. Default is pure green (0, 255, 0).
+
+---
+
+### Video Layer
+
+Plays a video or GIF over the source as a **real moving layer**. Unlike **Enable Overlays**, which pulls scattered frames out of a clip and shows one still per segment, the clip here actually runs along the project timeline.
+
+The layer is on screen the whole time the effect is enabled - it has no Chance slider.
+
+**Select Clip…** - a video or animated GIF. Alpha is read from GIF and WebP; plain video has no alpha channel, so transparency there comes from the chroma key.
+
+**Layer FX Routing** is the important one: it decides what the effects hit.
+
+| Mode | What happens |
+|---|---|
+| `clean` *(default)* | Effects run on the source only; the layer lands on top untouched. |
+| `both` | The layer is composited before the chain, so effects mangle both images together. |
+| `layer_only` | The source stays clean and effects hit the layer alone. |
+
+Paint and subtitles draw over the layer in every mode.
+
+**Fit** *(fill / scaled)* - `fill` covers the whole frame, aspect kept and overflow cropped; `scaled` places it like a regular overlay. The **Scale** *(0.05 - 1.0)* and **Position** *(center / random / random\_corner)* parameters apply to `scaled` only.
+
+**Transparency** *(auto / alpha / chroma / none)* - `auto` uses the alpha channel when the file has one and the chroma key otherwise; `alpha` uses alpha only; `chroma` uses the key only; `none` makes the layer fully opaque.
+
+**Opacity** *(0.0 - 1.0)* and **Blend Mode** *(normal / screen / multiply)* behave as they do for overlays.
+
+**Playback** *(loop / once / pingpong)* - `loop` restarts endlessly, `once` plays through and disappears, `pingpong` runs forward then backward.
+
+**Speed** *(0.25 - 4.0)* - `1.0` is the clip's native speed: one second of clip per second of output, whether or not its fps matches the project's.
+
+**Start Offset (sec)** *(0 - 60)* - seconds to skip at the start of the clip.
+
+Below these sits its own set of **Chroma Key Mode / CK Tolerance / CK Edge Softness / Manual Key R, G, B**, working as described for overlays above but with independent values.
+
+`layer_only` has one quirk worth knowing: the layer's silhouette is taken **before** the effect chain, so geometric effects that drag pixels past its edge get clipped. At `Fit = fill` the silhouette is the whole frame, so this only shows up when a chroma key is combined with warp effects.
+
+---
+
+### Sprite Field
+
+A particle field built from files you pick yourself: snow, rain, falling leaves, a drifting swarm, sprites popping in on the beat, or a scrolling tiled wallpaper. Unlike **Enable Overlays**, which shows one still per segment, every sprite here has its own position, size, rotation and depth, and moves between frames.
+
+**Select Sprites…** - one or more `.png` `.jpg` `.bmp` `.tif` `.gif` `.webp` `.mp4` `.avi` `.mov` `.mkv` `.webm` files. Each becomes a sprite and particles draw from the whole set at random. The `+` button appends to the current set so it can span several folders; `×` clears it. Transparency comes from the file's alpha channel, or from the chroma key below for video sources that have none.
+
+**Motion:**
+- `fall` - sprites cross the frame and re-enter from the opposite side. Snow, rain, ash, rising embers.
+- `drift` - free flight bouncing off the frame edges, like the DVD screensaver with many objects.
+- `burst` - sprites pop in at random positions on beats, then scale up and fade out.
+- `tile` - a solid sheet of sprites crawling across the frame.
+
+**Density** *(1 - 300)* - how many sprites are on screen at once; in `burst`, how many appear per pop. `tile` ignores it.
+
+**Speed** *(0.0 - 2.0)* - frame heights travelled per second. 0.35 is a calm snowfall, 1.5 is hard rain.
+
+**Direction** *(down / up / left / right)* - where sprites travel. Used by `fall` and `tile`; `drift` and `burst` ignore it.
+
+**Wind** *(-1.0 - 1.0)* - sideways push across the direction of travel. In `drift` it curls the trajectories into a swirl instead.
+
+**Sway** *(0.0 - 1.0)* - wobble around the path. This is what separates snow from rain: at 0 sprites fall dead straight.
+
+**Spin** *(0.0 - 1.0)* - rotation speed of each sprite. 0 keeps them upright.
+
+**Size Min / Size Max** *(0.01 - 0.5)* - sprite height as a fraction of the frame. In `tile` mode, Size Max is the tile size.
+
+**Depth** *(0.0 - 1.0)* - parallax spread: far sprites end up smaller, slower and dimmer. At 0 every sprite is the same distance away.
+
+**Burst Life (sec)** *(0.05 - 2.0)* - how long one burst sprite lives before it finishes fading. `burst` only.
+
+**Source Anim:**
+- `play` - animated sources keep playing, every sprite shows the same current frame
+- `freeze` - the clip is sliced into 12 stills and each becomes its own sprite, so a single GIF yields a varied set
+
+**Audio Reactivity** *(0.0 - 1.0)* - how hard the audio drives speed and how many sprites are visible. At 0 the field is steady and ignores the track.
+
+**Opacity**, **Blend Mode** and the chroma key controls work exactly as described for Overlays above.
 
 ---
 
@@ -1178,6 +1406,44 @@ np.where((y % 2 == 0)[:,:,None], frame, frame//2)  # interlace
 ```
 
 Saving formulas: the expression and the four `a/b/c/d` values live in the cfg, so saving a Preset persists them. To share a formula with someone, save it as a preset and send them the JSON entry.
+
+---
+
+### 3.10e COLOR Tab - Colour Match
+
+The **COLOR** tab pulls the finished frame toward the colour of a reference image or clip. Load a film still, a screenshot, a photograph - and the piece arrives at that palette.
+
+It is a tab of its own rather than a block in the accordion because grading is a **stage after the whole chain**, not a filter inside it. It runs last, after effects, Paint, subtitles and the Mystery panel.
+
+The layout is lifted from the Variations dialog in Photoshop 5: a before / after pair at the top, three strength controls under it, a strip of reference thumbnails at the bottom.
+
+**Match** *(off / whole track / along track)*
+
+- `off` *(default)* - no grading at all, the frame goes out untouched
+- `whole track` - every reference folded into one look for the entire video
+- `along track` - the references are walked in order, with the palette crossfading between neighbours
+
+**References** - the **Add...** button adds images, videos or GIFs; the **X** on the right clears the list. A line underneath says how many references you have and how they are currently being used.
+
+Every thumbnail carries an `x` button to drop that one. In `along track` mode it also gets an index and `<` `>` arrows for reordering - left to right is the order along the timeline. In `whole track` mode a dash appears instead of the index, because order means nothing there.
+
+A reference can be a video: several measurements are taken across its length rather than one frame.
+
+With no references, no grading is applied even when Match is on.
+
+**The three strength controls** *(0 - 100 each)* split the job across different properties of the picture, and can be dialled independently:
+
+| Control | What it follows |
+|---|---|
+| **Palette** | Hue and saturation. It leaves brightness alone - that is Tone's job. |
+| **Tone** | The brightness distribution: contrast and black point. |
+| **Light** | Where the light falls in the reference, not what colour it is. The most aggressive of the three - start small. |
+
+**The before / after pair** at the top recomputes itself on any change, using a frame from the first loaded source video. It shows the middle of the timeline: in `along track` mode that is a representative state of the queue rather than one of its ends. With no source loaded, the boxes read `no source`.
+
+**What to know about the measurement.** Source statistics are taken from the **clean frame before the effect chain**, while the transform is applied to the finished one. Otherwise the colour of datamosh, paint and visualizers - unphotographic by nature - would skew the measurement, and the grade would be matching your own glitches to the reference rather than the video.
+
+Multiple references are averaged **by measurement, not by pixels**: summing the images would blur a contrasty and a soft reference into the same grey middle.
 
 ---
 

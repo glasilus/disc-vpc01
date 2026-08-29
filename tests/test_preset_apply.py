@@ -82,3 +82,35 @@ def test_vhstape_dust_is_string_choice(app):
     assert spec.build_kwargs(app.get_current_config()).get('dust') is True
     v.set('off')
     assert spec.build_kwargs(app.get_current_config()).get('dust') is False
+
+
+def test_sprite_field_files_survive_preset_roundtrip(app):
+    """Список спрайтов лежит в cfg JSON-строкой, поэтому обязан
+    переживать сохранение и загрузку пресета без отдельного кода."""
+    from vpc.effects.sprite_field import decode_paths, encode_paths
+
+    paths = ['D:/фото/снежинка.png', 'C:/clips/rain.gif', 'E:/a b/дождь.mp4']
+    app.vars['fx_sfield'].set(True)
+    app.vars['fx_sfield_files'].set(encode_paths(paths))
+    app.vars['fx_sfield_motion'].set('tile')
+
+    import copy
+    cfg1 = app.get_current_config()
+    app.apply_preset_config(copy.deepcopy(cfg1), 'sprites')
+
+    assert decode_paths(app.get_current_config()['fx_sfield_files']) == paths
+    assert app.vars['fx_sfield_motion'].get() == 'tile'
+
+
+def test_sprite_field_absent_in_old_preset_resets_files(app):
+    """Пресет старой сборки не знает про Sprite Field - при загрузке
+    эффект обязан выключиться, а список файлов очиститься."""
+    from vpc.effects.sprite_field import decode_paths, encode_paths
+
+    app.vars['fx_sfield'].set(True)
+    app.vars['fx_sfield_files'].set(encode_paths(['D:/x.png']))
+
+    app.apply_preset_config({'fx_rgb': True}, 'old')
+
+    assert app.vars['fx_sfield'].get() is False
+    assert decode_paths(app.vars['fx_sfield_files'].get()) == []

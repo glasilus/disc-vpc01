@@ -195,7 +195,7 @@ def test_dvd_bounces_off_edges():
     assert len(signs_x) == 2 and len(signs_y) == 2, 'logo never bounced on both axes'
 
 
-@pytest.mark.parametrize('mode', ['cycle', 'mono', 'custom', 'lag'])
+@pytest.mark.parametrize('mode', ['cycle', 'mono', 'custom'])
 def test_dvd_color_modes_render(mode):
     """Каждый режим цвета даёт валидный uint8-кадр той же формы, отличный
     от исходного (логотип нарисован)."""
@@ -206,6 +206,20 @@ def test_dvd_color_modes_render(mode):
     out = fx.apply(src, _seg(), draft=False)
     assert out.shape == src.shape and out.dtype == np.uint8
     assert not np.array_equal(out, src)
+
+
+def test_dvd_lag_renders_the_frozen_frame():
+    """lag рисует силуэтом замороженный снимок: на первом кадре снимок равен
+    самому кадру, поэтому логотипа не видно, а дальше он проявляется.
+    Обновление снимка на ударе проверяет тест ниже."""
+    fx = DVDBounceEffect(enabled=True, chance=1.0,
+                         intensity_min=0.5, intensity_max=0.5, color_mode='lag')
+    first = _frame(seed=7)
+    assert np.array_equal(fx.apply(first, _seg(), draft=False), first)
+    live = _frame(seed=11)
+    out = fx.apply(live, _seg(), draft=False)
+    assert out.shape == live.shape and out.dtype == np.uint8
+    assert not np.array_equal(out, live)
 
 
 def test_dvd_lag_snapshots_and_refreshes_on_bounce():

@@ -178,8 +178,75 @@ class BaseEffect(ABC):
     def _apply(self, frame: np.ndarray, seg: Segment, draft: bool) -> np.ndarray: ...
 
 
+class SegmentGatedEffect(BaseEffect):
+    """Бросок chance один раз на сегмент, а не покадрово.
+
+    Для постоянно присутствующих объектов (DVD, трубы, поле спрайтов)
+    покадровый бросок означал бы, что объект пропадает на части кадров
+    сегмента и мерцает.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._seg_t = None
+        self._seg_active = False
+
+    def apply(self, frame: np.ndarray, seg: Segment, draft: bool) -> np.ndarray:
+        if not self.enabled:
+            return frame
+        if seg.type not in self.trigger_types:
+            return frame
+        t = getattr(seg, 't_start', None)
+        if t != self._seg_t:
+            self._seg_t = t
+            self._seg_active = random.random() <= self.chance * getattr(seg, 'arc', 1.0)
+        if not self._seg_active:
+            return frame
+        try:
+            out = self._apply(frame, seg, draft)
+        except (MemoryError, ValueError, cv2.error):
+            return frame
+        if out is None:
+            return frame
+        if out.dtype != np.uint8:
+            out = _ensure_uint8(out)
+        return out
+
+
 def _ensure_uint8(frame: np.ndarray) -> np.ndarray:
     return np.clip(frame, 0, 255).astype(np.uint8)
+
+
+def blit_rgba(frame: np.ndarray, rgb: np.ndarray, alpha: np.ndarray,
+              x: int, y: int, opacity: float = 1.0,
+              blend: str = 'normal') -> None:
+    """Альфа-блит `rgb` на `frame`, левый верхний угол в (x, y), на месте.
+
+    `alpha` - uint8 0..255 либо float 0..1, той же формы, что и rgb без
+    канала цвета. Выход за границы кадра обрезается без ошибки.
+    """
+    h_f, w_f = frame.shape[:2]
+    h_s, w_s = rgb.shape[:2]
+    x0 = max(0, x); y0 = max(0, y)
+    x1 = min(w_f, x + w_s); y1 = min(h_f, y + h_s)
+    if x1 <= x0 or y1 <= y0:
+        return
+    sx0 = x0 - x; sy0 = y0 - y
+    sx1 = sx0 + (x1 - x0); sy1 = sy0 + (y1 - y0)
+    a = alpha[sy0:sy1, sx0:sx1].astype(np.float32)
+    a *= (opacity / 255.0) if alpha.dtype == np.uint8 else opacity
+    src = rgb[sy0:sy1, sx0:sx1].astype(np.float32)
+    dst = frame[y0:y1, x0:x1].astype(np.float32)
+    if blend == 'screen':
+        src = 255.0 - (255.0 - dst) * (255.0 - src) / 255.0
+    elif blend == 'multiply':
+        src = dst * src / 255.0
+    # dst + (src - dst) * a на месте: результат всех трёх режимов - выпуклая
+    # комбинация значений из 0..255, так что clip не нужен
+    np.subtract(src, dst, out=src)
+    np.multiply(src, a[..., None], out=src)
+    np.add(dst, src, out=dst)
+    frame[y0:y1, x0:x1] = dst.astype(np.uint8)
 
 
 def _reseg(seg: Segment, intensity: float) -> Segment:
