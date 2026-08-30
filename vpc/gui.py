@@ -251,8 +251,16 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         }
         self.grade_refs = []
 
+        # Проектор. Пока режим 'off', ступень не строится; значения ручек -
+        # рабочая точка для тёмного зала, а не нейтраль.
+        emit_defaults = {
+            'emit_mode': 'off',
+            'emit_black': 14.0, 'emit_gamma': 0.9, 'emit_gain': 150.0,
+        }
+
         defaults = {**cut_defaults, **reg, **export_defaults,
-                    **mystery_defaults, **audio_link_defaults, **grade_defaults}
+                    **mystery_defaults, **audio_link_defaults,
+                    **grade_defaults, **emit_defaults}
         # Составные RGB-списки обрабатываются через *_r/_g/_b ints ниже - убираем ключи-списки
         for compkey in ('fx_ascii_fg', 'fx_ascii_bg', 'fx_overlay_ck_color'):
             defaults.pop(compkey, None)
@@ -313,7 +321,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
             sv = tk.StringVar()
             self._display_vars[name] = sv
             int_keys = {'fps', 'crf', 'fx_ascii_size', 'scene_buffer_size',
-                        'custom_w', 'custom_h'}
+                        'custom_w', 'custom_h', 'emit_black', 'emit_gain'}
             int_suffixes = ('_r', '_g', '_b', '_lag', '_iters', '_factor',
                             '_frames', '_softness', '_octaves', '_depth')
             # snap_tolerance - маленькое float-значение (0.01..0.15) - включение

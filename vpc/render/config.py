@@ -271,6 +271,38 @@ class RenderConfig:
         """Насколько подражать геометрии света: куда в кадре он падает."""
         return self._grade_amount('grade_light')
 
+    # ----- проектор -----
+    @property
+    def emit_mode(self) -> str:
+        """'off' / 'projector'. От grade_mode не зависит."""
+        return str(self.raw.get('emit_mode', 'off') or 'off')
+
+    @property
+    def emit_black(self) -> float:
+        """Точка чёрного: в конфиге код 0..64, движку нужен 0..1."""
+        try:
+            v = float(self.raw.get('emit_black', 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(0.0, min(64.0, v)) / 255.0
+
+    @property
+    def emit_gamma(self) -> float:
+        try:
+            v = float(self.raw.get('emit_gamma', 1.0) or 1.0)
+        except (TypeError, ValueError):
+            return 1.0
+        return max(0.5, min(2.5, v))
+
+    @property
+    def emit_gain(self) -> float:
+        """Разгон светов: в конфиге проценты 100..250, движку нужен множитель."""
+        try:
+            v = float(self.raw.get('emit_gain', 100.0) or 100.0)
+        except (TypeError, ValueError):
+            return 1.0
+        return max(100.0, min(250.0, v)) / 100.0
+
     # ----- словарь монтажа -----
     # Все три при нуле означают «не трогать»: движок в этом случае даже не
     # обращается к генератору, иначе сдвинулся бы поток случайности и

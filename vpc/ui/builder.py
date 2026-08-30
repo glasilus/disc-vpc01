@@ -14,7 +14,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, List
 
-from .theme import C_DARK_GRAY, C_TEXT, FONT
+from .theme import C_TEXT, FONT
 from .tooltip import Tooltip
 from . import spec as S
 
@@ -39,13 +39,6 @@ class PanelBuilderMixin:
     # ── отдельные виды строк ────────────────────────────────────────────────
     def _row_section(self, parent, row: S.Section):
         return self._section_label(parent, row.title)
-
-    def _row_note(self, parent, row: S.Note):
-        lbl = tk.Label(parent, text=row.text, bg=self._parent_bg(parent),
-                       fg=C_DARK_GRAY, font=(FONT, 8),
-                       justify='left', anchor='w')
-        lbl.pack(fill='x', padx=6, pady=(0, 4))
-        return lbl
 
     def _row_spacer(self, parent, row: S.Spacer):
         f = tk.Frame(parent, bg=self._parent_bg(parent), height=row.height)
@@ -108,9 +101,6 @@ class PanelBuilderMixin:
                                      style='W95.TCheckbutton')
                 cb.pack(side='left', padx=(0, 8))
                 self._attach_tip(cb, item.tip)
-            elif isinstance(item, S.Note):
-                tk.Label(wrap, text=item.text, bg=bg, fg=C_DARK_GRAY,
-                         font=(FONT, 8)).pack(side='left', padx=(0, 6))
             elif isinstance(item, S.Custom):
                 item.builder(wrap)
             else:
@@ -138,7 +128,6 @@ class PanelBuilderMixin:
 
     _ROW_HANDLERS = {
         S.Section: _row_section,
-        S.Note: _row_note,
         S.Spacer: _row_spacer,
         S.Slider: _row_slider,
         S.Combo: _row_combo,

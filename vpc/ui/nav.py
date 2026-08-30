@@ -106,7 +106,9 @@ class EffectsNavMixin:
         bar = tk.Frame(parent, bg=C_SILVER, bd=1, relief='groove')
         bar.pack(fill='x', side='top', padx=4, pady=(4, 2))
 
-        # Строка 1 - поле поиска + переключатели фильтров + свернуть/развернуть.
+        # Три ряда, а не два: в одну строку поиск и оба фильтра не влезают -
+        # центральная колонка ужимается до 300 px на узких экранах, и
+        # чекбоксы уезжали за правый край.
         row1 = tk.Frame(bar, bg=C_SILVER)
         row1.pack(fill='x', padx=4, pady=(4, 2))
 
@@ -124,7 +126,7 @@ class EffectsNavMixin:
                         relief='raised', bd=1, padx=2, pady=0,
                         font=('MS Sans Serif', 8),
                         command=lambda: self.var_fx_search.set(''))
-        clr.pack(side='left', padx=(0, 8))
+        clr.pack(side='left', padx=(0, 2))
         Tooltip(ent,
                 'Search effects by name OR description. Multiple words must '
                 'all match (AND), like a search engine. Matching groups '
@@ -134,11 +136,15 @@ class EffectsNavMixin:
                 'совпадениями авто-раскрываются; очистите для возврата.')
         Tooltip(clr, 'Clear search\n──\nОчистить поиск')
 
+        # Строка 2 - фильтры видимости.
+        row_f = tk.Frame(bar, bg=C_SILVER)
+        row_f.pack(fill='x', padx=4, pady=(0, 2))
+
         self.var_fx_active_only = tk.BooleanVar(value=False)
-        ao = ttk.Checkbutton(row1, text='Active only',
+        ao = ttk.Checkbutton(row_f, text='Active only',
                              variable=self.var_fx_active_only,
                              style='W95.TCheckbutton')
-        ao.pack(side='left', padx=6)
+        ao.pack(side='left', padx=(2, 6))
         # trace (а не command=), чтобы программные изменения тоже пересчитывались.
         self.var_fx_active_only.trace_add(
             'write', lambda *_: self._recompute_block_visibility())
@@ -149,23 +155,21 @@ class EffectsNavMixin:
                 'того, что активно. Никакие настройки не меняются.')
 
         cb = ttk.Checkbutton(
-            row1, text='Hide color-altering effects',
+            row_f, text='Hide color-altering',
             variable=self.var_hide_color_fx,
             style='W95.TCheckbutton',
             command=self._on_toggle_hide_color_fx)
-        cb.pack(side='left', padx=6)
+        cb.pack(side='left', padx=(0, 2))
         Tooltip(cb,
-                'Hides and disables effects that significantly alter the '
-                'source palette / RGB channels (Flash, RGB Shift, Color '
-                'Bleed, Negative, Posterize, Glitch Cascade, Temporal RGB, '
-                'FFT Phase, Tube Sat, Dtype Reinterpret, ELA, Spatial '
-                "Reverb) and forces silence-treatment 'dim' to 'none'. "
-                'Previous settings are restored when unchecked.\n──\n'
-                'Скрывает и выключает эффекты, заметно меняющие палитру / '
+                'Hides and disables every effect that significantly alters the '
+                'source palette or RGB channels, and forces silence-treatment '
+                "'dim' to 'none'. Previous settings are restored when "
+                'unchecked.\n──\n'
+                'Скрывает и выключает все эффекты, заметно меняющие палитру и '
                 'RGB-каналы исходника. Состояния сохраняются и '
                 'восстанавливаются при снятии галочки.')
 
-        # Строка 2 - компактный выпадающий список "перейти к группе" +
+        # Строка 3 - компактный выпадающий список "перейти к группе" +
         # переключатель свернуть/развернуть. Плоский ряд чипов переполнил
         # бы панель при достаточном числе групп, поэтому один menubutton
         # перечисляет все группы и не съедает ширину. Переключатель

@@ -25,11 +25,6 @@ class FxRegionMixin:
         заставляет разбираться, куда вообще жать.
         """
         bg = self._parent_bg(body)
-        tk.Label(body,
-                 text='Ограничивает область кадра, в которой видны эффекты.\n'
-                      'Оверлеи, рисунок и субтитры ложатся поверх целиком.',
-                 bg=bg, fg=C_DARK_GRAY, font=('MS Sans Serif', 8),
-                 justify='left', anchor='w').pack(fill='x', padx=6, pady=(4, 6))
 
         # ── что делаем ──
         self._row_with_help(body, 'Apply Effects', bi(

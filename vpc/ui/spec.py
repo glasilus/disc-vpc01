@@ -18,12 +18,6 @@ class Section:
 
 
 @dataclass
-class Note:
-    """пояснение мелким серым"""
-    text: str
-
-
-@dataclass
 class Spacer:
     height: int = 6
 

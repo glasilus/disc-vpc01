@@ -29,6 +29,7 @@ class ColorPanelMixin:
     # кодировщика, и грейд рядом с CRF читался бы как настройка сжатия.
 
     _GRADE_MODES = ('off', 'whole track', 'along track')
+    _EMIT_MODES = ('off', 'projector')
     _GRADE_CLIP_EXTS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v',
                         '.wmv', '.flv', '.gif'}
 
@@ -44,11 +45,10 @@ class ColorPanelMixin:
         wr.pack(fill='both', expand=True, padx=6, pady=6)
 
         on = lambda: self.vars['grade_mode'].get() != 'off'
+        emit_on = lambda: self.vars['emit_mode'].get() != 'off'
         self.build_rows(wr, [
+            S.Custom(self._build_grade_head, tag='grade_head'),
             S.Section('COLOR MATCH'),
-            S.Note('Подгоняет готовый кадр под референс. Замер снимается с '
-                   'чистого кадра\nдо эффектов, поэтому цвет датамоша и рисунка '
-                   'не сбивает статистику.'),
             S.Combo('grade_mode', 'Match', self._GRADE_MODES, bi(
                 'off = no grading at all, the frame goes out untouched. '
                 'whole track = every reference folded into one look for the entire '
@@ -57,7 +57,6 @@ class ColorPanelMixin:
                 'whole track - все референсы сводятся в один вид на весь ролик. '
                 'along track - очередь референсов проходится от начала к концу.')),
             S.Group(watch=['grade_mode'], visible_when=on, rows=[
-                S.Custom(self._build_grade_head, tag='grade_head'),
                 S.Slider('grade_palette', 'Palette', 0, 100, bi(
                     'How far to follow the hue and saturation of the reference. '
                     'Brightness is left to Tone.',
@@ -76,20 +75,48 @@ class ColorPanelMixin:
                 S.Spacer(6),
                 S.Custom(self._build_grade_refs, tag='grade_refs'),
             ]),
+            S.Spacer(10),
+            S.Section('PROJECTOR'),
+            S.Combo('emit_mode', 'Output', self._EMIT_MODES, bi(
+                'off = the frame goes out as it is, for a screen. projector = the '
+                'frame is prepared for a dark room: shadows are cut to true black so '
+                'they vanish along with the edges of the picture, and the bright parts '
+                'are pushed up so they read as emitted light.',
+                'off - кадр уходит как есть, под экран. projector - кадр готовится под '
+                'тёмный зал: тени подрезаются в честный ноль и исчезают вместе с '
+                'границами картинки, а светлое разгоняется и читается как свечение.')),
+            S.Group(watch=['emit_mode'], visible_when=emit_on, rows=[
+                S.Slider('emit_black', 'Black Point', 0, 64, bi(
+                    'Everything below this level goes to zero. Raise it until the dark '
+                    'parts of the frame stop glowing grey on the wall.',
+                    'Всё ниже этого уровня уходит в ноль. Поднимайте, пока тёмные части '
+                    'кадра не перестанут светиться серым на стене.')),
+                S.Slider('emit_gamma', 'Gamma', 0.5, 2.5, bi(
+                    'Midtones after the cut. Below 1 lifts them back, above 1 leaves '
+                    'only the brightest.',
+                    'Средние тона после подрезки. Ниже 1 возвращает их, выше 1 оставляет '
+                    'только самое яркое.')),
+                S.Slider('emit_gain', 'Highlight Gain', 100, 250, bi(
+                    'How hard the top of the range is pushed. Weighted towards the '
+                    'highlights, so midtones stay where Gamma put them.',
+                    'Насколько разгоняется верх диапазона. Взвешено в сторону светов, '
+                    'поэтому середина остаётся там, куда её поставила Gamma.')),
+            ]),
         ])
 
-        for key in ('grade_mode', 'grade_palette', 'grade_tone', 'grade_light'):
+        for key in ('grade_mode', 'grade_palette', 'grade_tone', 'grade_light',
+                    'emit_mode', 'emit_black', 'emit_gamma', 'emit_gain'):
             self.vars[key].trace_add('write', self._schedule_grade_preview)
         self.vars['grade_mode'].trace_add('write',
                                           lambda *_a: self._refresh_grade_refs())
         self._refresh_grade_refs()
 
     def _build_grade_head(self, parent):
-        """пара «до / после», как Original / Current Pick в Variations"""
+        """пара «до / после»; после - это обе ступени сразу, грейд и проектор"""
         top = tk.Frame(parent, bg=self._parent_bg(parent))
         top.pack(fill='x', padx=6, pady=(4, 6))
         self._grade_thumb_orig = self._grade_preview_box(top, 'Original')
-        self._grade_thumb_out = self._grade_preview_box(top, 'Match')
+        self._grade_thumb_out = self._grade_preview_box(top, 'Output')
         return top
 
     def _build_grade_refs(self, parent):
@@ -298,6 +325,15 @@ class ColorPanelMixin:
                 out = cm.apply(small, small, 'preview', 0.5)
         except Exception:
             out = small
+        try:
+            from vpc.render.emission import Emission
+            if self.vars['emit_mode'].get() != 'off':
+                out = Emission(
+                    float(self.vars['emit_black'].get()) / 255.0,
+                    float(self.vars['emit_gamma'].get()),
+                    float(self.vars['emit_gain'].get()) / 100.0).apply(out)
+        except Exception:
+            pass
 
         imgs = []
         for box, arr in ((box_o, small), (box_m, out)):

@@ -55,6 +55,7 @@ from ..seed import seed_streams, new_master, derive
 from .pacing import arc_multiplier, corrupt_arc_pos, NoveltyTracker
 from .fx_gate import make_gate, UNGATED_GROUPS
 from .grade import make_grade
+from .emission import make_emission
 
 
 # ── кеш собранных кадров между итерациями ───────────────────────────────────
@@ -168,6 +169,8 @@ class _RenderCtx:
     fx_gate: object = None
     # Грейд по референсу, последняя ступень. None = кадр уходит как есть.
     grade: object = None
+    # Кривая под проектор, уже после грейда. None = кадр уходит как есть.
+    emission: object = None
     frames_emitted: int = 0
     # Поканальный аудиореактор для эффектов-визуализаторов. Сэмплируется в
     # `_apply_chain` и прикрепляется к seg.live на каждом кадре. None = нет аудио.
@@ -472,6 +475,12 @@ class BreakcoreEngine:
                 frame = ctx.grade.apply(frame, grade_snap, seg.t_start, pos)
             except Exception as e:
                 self._log_fx_fail(ctx.grade, e)
+
+        if ctx.emission is not None:
+            try:
+                frame = ctx.emission.apply(frame)
+            except Exception as e:
+                self._log_fx_fail(ctx.emission, e)
         return frame
 
     @staticmethod
@@ -1058,6 +1067,7 @@ class BreakcoreEngine:
             arc_amount=rc.arc_amount, arc_shape=rc.arc_shape,
             fx_gate=make_gate(rc),
             grade=make_grade(rc),
+            emission=make_emission(rc),
             reactor=AudioReactor(audio_features, fps=fps),
         )
 

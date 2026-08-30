@@ -199,12 +199,6 @@ class CutLogicMixin:
         # текстура, а грамматика: когда каждая склейка устроена одинаково,
         # это считывается независимо от того, сколько эффектов навешано.
         verb_hdr = self._section_label(body, 'EDIT VOCABULARY')
-        tk.Label(body,
-                 text='Новые способы соединять кадры, а не новые фильтры.\n'
-                      'Всё на нуле - только жёсткие склейки, как раньше.',
-                 bg=self._parent_bg(body), fg=C_DARK_GRAY,
-                 font=('MS Sans Serif', 8), justify='left',
-                 anchor='w').pack(fill='x', padx=6, pady=(0, 2))
         verbs = [
             ('Reverse', 'verb_reverse', bi(
                 'Chance a segment plays backwards. Cheap and instantly changes how rhythm reads.',
