@@ -190,6 +190,11 @@ static void toggle_effect(EngineSettings* s, int slot) {
     s->fx[id].enabled = !s->fx[id].enabled;
 }
 
+// 0, если фейд выключен - тогда output открывается и закрывается мгновенно
+static float output_fade_sec(const EngineSettings* s) {
+    return (s && s->out_fade) ? s->out_fade_sec : 0.f;
+}
+
 // ── Раскладка клавиш ──────────────────────────────────────────────────────────
 //  Space    Старт/стоп аудио           Tab    Показать/скрыть GUI-оверлей
 //  B        Blackout                   F11    Полный экран control-окна
@@ -198,6 +203,7 @@ static void toggle_effect(EngineSettings* s, int slot) {
 //  [   ]    Chaos    -/+               ,   .  Cut interval  -/+
 //  O        Открыть output на выбранном мониторе
 //  Shift+O  Закрыть output
+//  H   V    Зеркало вывода по горизонтали / вертикали
 static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mods) {
     App* app = static_cast<App*>(glfwGetWindowUserPointer(w));
     if (!app) return;
@@ -219,8 +225,10 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
     if (action == GLFW_PRESS) {
         switch (key) {
             case GLFW_KEY_ESCAPE:
-                if (app->output && app->output->is_open()) {
-                    app->output->close();
+                // пока output гаснет, он формально открыт; второй Esc должен
+                // выходить из приложения, а не втыкаться в идущий фейд
+                if (app->output && app->output->is_open() && !app->output->is_closing()) {
+                    app->output->close(output_fade_sec(app->settings));
                 } else {
                     glfwSetWindowShouldClose(w, GLFW_TRUE);
                 }
@@ -233,6 +241,13 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
             }
             case GLFW_KEY_B: app->engine->blackout = !app->engine->blackout; return;
             case GLFW_KEY_F: app->engine->freeze   = !app->engine->freeze;   return;
+            // зеркало вывода; GLFW отдаёт физическую клавишу, раскладка неважна
+            case GLFW_KEY_H:
+                app->settings->out_mirror_h = !app->settings->out_mirror_h;
+                return;
+            case GLFW_KEY_V:
+                app->settings->out_mirror_v = !app->settings->out_mirror_v;
+                return;
             case GLFW_KEY_M:
                 // Циклом по всем режимам: Continuous → Cut → Scrub → Continuous
                 app->settings->cut_mode = (app->settings->cut_mode + 1) % 3;
@@ -288,7 +303,7 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
             case GLFW_KEY_I: toggle_effect(app->settings, app->fx_bank*10 + 7); return;
             case GLFW_KEY_O:
                 if (mods & GLFW_MOD_SHIFT) {
-                    if (app->output) app->output->close();
+                    if (app->output) app->output->close(output_fade_sec(app->settings));
                 } else {
                     toggle_effect(app->settings, app->fx_bank*10 + 8);
                 }
@@ -449,7 +464,7 @@ int main() {
 
         // Закрытие output-окна через его собственные ESC / X - детектим здесь,
         // чтобы освободить окно из главного потока.
-        if (output.consume_close_request()) output.close();
+        if (output.consume_close_request()) output.close(output_fade_sec(&settings));
 
         // Политика единственного vsync: когда output-окно открыто, оно является
         // vsync-мастером (его видит зритель); control-окно тогда свапится БЕЗ
@@ -486,9 +501,9 @@ int main() {
 
         // Запросы на открытие output-окна из GUI
         if (gui.want_output_open()) {
-            output.open(gui.requested_output_monitor());
+            output.open(gui.requested_output_monitor(), output_fade_sec(&settings));
         }
-        if (gui.want_output_close()) output.close();
+        if (gui.want_output_close()) output.close(output_fade_sec(&settings));
 
         // Применяем отложенную загрузку пресета / сцены (по клавиатуре)
         gui.apply_pending_preset(settings);
@@ -512,7 +527,9 @@ int main() {
         } else {
             // GUI скрыт: рисуем канвас на весь control-window тоже (для VJ
             // с одним монитором, которые используют control-окно как output).
-            gui.render_bare(display_tex, fb_w, fb_h);
+            // тут control-окно и есть вывод, поэтому зеркало применяем
+            gui.render_bare(display_tex, fb_w, fb_h,
+                            settings.out_mirror_h, settings.out_mirror_v);
         }
         glfwSwapBuffers(window);
 
@@ -520,8 +537,11 @@ int main() {
         // чтобы вписывание canvas→монитор шло по тому же правилу, что и
         // source→canvas; иначе output молча всё letterbox'ит.
         if (output.is_open()) {
-            output.render(display_tex, engine.canvas_width(), engine.canvas_height(),
-                          settings.aspect_mode);
+            OutputView view;
+            view.aspect_mode = settings.aspect_mode;
+            view.mirror_h    = settings.out_mirror_h;
+            view.mirror_v    = settings.out_mirror_v;
+            output.render(display_tex, engine.canvas_width(), engine.canvas_height(), view);
         }
     }
 

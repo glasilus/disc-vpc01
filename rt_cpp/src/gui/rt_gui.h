@@ -49,8 +49,10 @@ public:
     void apply_pending_scene(EngineSettings& s);
 
     // Отрисовать только текстуру канваса на весь экран, без GUI. Используется,
-    // когда пользователь прячет интерфейс по Tab.
-    void render_bare(GLuint display_tex, int win_w, int win_h);
+    // когда пользователь прячет интерфейс по Tab; тут окно работает выводом,
+    // поэтому зеркало применяется и здесь.
+    void render_bare(GLuint display_tex, int win_w, int win_h,
+                     bool mirror_h = false, bool mirror_v = false);
 
 private:
     void draw_master_panel(EngineSettings& s);
@@ -62,7 +64,8 @@ private:
     void draw_chroma_panel(EngineSettings& s);
     void draw_presets_panel(EngineSettings& s);
     void draw_scenes_panel(EngineSettings& s);
-    void draw_video_preview(GLuint tex, int win_w, int win_h);
+    void draw_video_preview(GLuint tex, int win_w, int win_h,
+                            bool mirror_h = false, bool mirror_v = false);
     void draw_transport(EngineSettings& s, float fps);
     void draw_midi_panel();
 
@@ -99,7 +102,7 @@ private:
     bool devices_dirty_   = true;
 
     // Контролы output-окна
-    void draw_output_panel();
+    void draw_output_panel(EngineSettings& s);
     int  requested_monitor_ = 0;
     bool want_out_open_     = false;
     bool want_out_close_    = false;

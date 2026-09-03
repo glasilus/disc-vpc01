@@ -253,7 +253,7 @@ void RtGui::render(EngineSettings& settings, float fps, GLuint display_tex) {
     ImGui::Separator();
     draw_presets_panel(settings);
     ImGui::Separator();
-    draw_output_panel();
+    draw_output_panel(settings);
     ImGui::Separator();
     draw_midi_panel();
     ImGui::EndChild();
@@ -264,7 +264,8 @@ void RtGui::render(EngineSettings& settings, float fps, GLuint display_tex) {
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
-void RtGui::draw_video_preview(GLuint tex, int win_w, int win_h) {
+void RtGui::draw_video_preview(GLuint tex, int win_w, int win_h,
+                               bool mirror_h, bool mirror_v) {
     // Сохраняем аспект канваса внутри выделенного прямоугольника превью
     // (letterbox / pillarbox с чёрными полосами).
     int cw = engine_->canvas_width();
@@ -284,9 +285,12 @@ void RtGui::draw_video_preview(GLuint tex, int win_w, int win_h) {
     ImVec2 img_pos = {origin.x + (win_w - img_w) * 0.5f,
                       origin.y + (win_h - img_h) * 0.5f};
     if (tex != 0) {
+        // база перевёрнута по вертикали под GL-FBO; зеркало - обмен концов оси
+        ImVec2 uv0 = { mirror_h ? 1.f : 0.f, mirror_v ? 0.f : 1.f };
+        ImVec2 uv1 = { mirror_h ? 0.f : 1.f, mirror_v ? 1.f : 0.f };
         dl->AddImage((ImTextureID)(intptr_t)tex,
                      img_pos, {img_pos.x + img_w, img_pos.y + img_h},
-                     {0, 1}, {1, 0});
+                     uv0, uv1);
     } else {
         dl->AddText({origin.x + win_w * 0.5f - 40, origin.y + win_h * 0.5f},
                     IM_COL32(128,128,128,255), "No video loaded");
@@ -720,9 +724,40 @@ void RtGui::draw_chroma_panel(EngineSettings& s) {
     }
 }
 
-void RtGui::draw_output_panel() {
+// кнопка-переключатель; активная заливается тем же тёмно-синим, что и title bar
+static void mirror_toggle(const char* label, bool* value) {
+    const bool on = *value;
+    if (on) {
+        ImGui::PushStyleColor(ImGuiCol_Button,        IM_COL32(  0,   0, 128, 255));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(  0,   0, 160, 255));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive,  IM_COL32(  0,   0, 192, 255));
+        ImGui::PushStyleColor(ImGuiCol_Text,          IM_COL32(255, 255, 255, 255));
+    }
+    bool clicked = ImGui::Button(label, {30.f, 0.f});
+    if (on) ImGui::PopStyleColor(4);
+    if (clicked) *value = !on;
+}
+
+void RtGui::draw_output_panel(EngineSettings& s) {
     ImGui::TextUnformatted("OUTPUT");
     ImGui::Separator();
+
+    // до проверки мониторов: зеркало работает и в bare-режиме, без output-окна
+    ImGui::TextUnformatted("Mirror");
+    ImGui::SameLine();
+    mirror_toggle("H##mirror", &s.out_mirror_h);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Flip output horizontally (key: H)");
+    ImGui::SameLine();
+    mirror_toggle("V##mirror", &s.out_mirror_v);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Flip output vertically (key: V)");
+
+    ImGui::Checkbox("Fade on open/close##ow", &s.out_fade);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Output window fades up from black, and fades out before closing.");
+    if (s.out_fade) {
+        ImGui::SetNextItemWidth(110.f);
+        ImGui::SliderFloat("Fade##ow", &s.out_fade_sec, 0.1f, 5.f, "%.2f s");
+    }
 
     int mon_count = 0;
     GLFWmonitor** monitors = glfwGetMonitors(&mon_count);
@@ -760,7 +795,7 @@ void RtGui::draw_output_panel() {
     if (ImGui::Button("Open Output##ow"))  want_out_open_  = true;
     ImGui::SameLine();
     if (ImGui::Button("Close Output##ow")) want_out_close_ = true;
-    ImGui::TextDisabled("(Tab=hide GUI  F11=fs  Esc=close)");
+    ImGui::TextDisabled("(Tab=hide GUI  F11=fs  Esc=close  H/V=mirror)");
 }
 
 void RtGui::apply_pending_preset(EngineSettings& s) {
@@ -847,7 +882,8 @@ void RtGui::draw_midi_panel() {
     if (ImGui::Button("Save Map##midi")) midi_->save("midi.json");
 }
 
-void RtGui::render_bare(GLuint display_tex, int win_w, int win_h) {
+void RtGui::render_bare(GLuint display_tex, int win_w, int win_h,
+                        bool mirror_h, bool mirror_v) {
     // Even in bare mode we need to run an ImGui frame (otherwise the GLFW
     // callbacks installed by imgui_impl_glfw can assert on missing state).
     // We draw a transparent fullscreen window whose sole content is the
@@ -863,7 +899,7 @@ void RtGui::render_bare(GLuint display_tex, int win_w, int win_h) {
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove     | ImGuiWindowFlags_NoBringToFrontOnFocus |
         ImGuiWindowFlags_NoScrollbar| ImGuiWindowFlags_NoDecoration);
-    draw_video_preview(display_tex, win_w, win_h);
+    draw_video_preview(display_tex, win_w, win_h, mirror_h, mirror_v);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();

@@ -32,6 +32,12 @@ struct EngineSettings {
     float gate_ck_softness  = 5.f;
     float gate_ck_r = 0.f, gate_ck_g = 255.f, gate_ck_b = 0.f;
     int   aspect_mode       = 1;   // AspectMode: 0=Contain 1=Cover 2=Stretch 3=Native
+    // зеркало на выводе: output-окно и bare-режим, но не превью в GUI
+    bool  out_mirror_h      = false;
+    bool  out_mirror_v      = false;
+    // фейд при открытии и закрытии output-окна
+    bool  out_fade          = false;
+    float out_fade_sec      = 0.5f;  // 0.1..5.0
     EffectParams fx[(int)FxId::COUNT];
 
     // Разумные дефолты trigger-mode для каждого эффекта, чтобы цепочка выглядела

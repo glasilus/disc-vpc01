@@ -74,6 +74,10 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("sequential"))       out.sequential       = j["sequential"].get<bool>();
     if (j.contains("cut_mode"))           out.cut_mode          = std::clamp(j["cut_mode"].get<int>(), 0, 2);
     if (j.contains("aspect_mode"))        out.aspect_mode       = std::clamp(j["aspect_mode"].get<int>(), 0, 3);
+    if (j.contains("out_mirror_h"))       out.out_mirror_h      = j["out_mirror_h"].get<bool>();
+    if (j.contains("out_mirror_v"))       out.out_mirror_v      = j["out_mirror_v"].get<bool>();
+    if (j.contains("out_fade"))           out.out_fade          = j["out_fade"].get<bool>();
+    if (j.contains("out_fade_sec"))       out.out_fade_sec      = std::clamp(j["out_fade_sec"].get<float>(), 0.1f, 5.f);
     if (j.contains("overlay_placement"))  out.overlay_placement = std::clamp(j["overlay_placement"].get<int>(), 0, 2);
     if (j.contains("overlay_scale"))      out.overlay_scale     = j["overlay_scale"].get<float>();
     if (j.contains("ck_mode")) {
@@ -139,6 +143,10 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     j["sequential"]       = s.sequential;
     j["cut_mode"]         = s.cut_mode;
     j["aspect_mode"]      = s.aspect_mode;
+    j["out_mirror_h"]     = s.out_mirror_h;
+    j["out_mirror_v"]     = s.out_mirror_v;
+    j["out_fade"]         = s.out_fade;
+    j["out_fade_sec"]     = s.out_fade_sec;
     j["overlay_placement"]= s.overlay_placement;
     j["overlay_scale"]    = s.overlay_scale;
     j["ck_mode"]          = ck_modes[std::clamp(s.ck_mode, 0, 3)];

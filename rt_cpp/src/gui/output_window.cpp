@@ -14,32 +14,44 @@ static const char* k_vert =
 // Те же четыре режима аспекта, что и в canvas_place: Contain / Cover /
 // Stretch / Native. Режим нужно передавать сюда явно - у output-окна свой
 // шейдер, независимый от того, как скомпонован сам канвас.
+//
+// uMirror - отражение по осям (1.0 = отражать), считается до вписывания по
+// аспекту, поэтому работает одинаково во всех четырёх режимах.
+// uFade - множитель яркости.
 static const char* k_frag =
     "#version 330 core\n"
     "in vec2 vUV;\n"
     "out vec4 fragColor;\n"
     "uniform sampler2D uTex;\n"
-    "uniform vec2 uCanvasSize;\n"
-    "uniform vec2 uWindowSize;\n"
-    "uniform int  uMode;\n"
+    "uniform vec2  uCanvasSize;\n"
+    "uniform vec2  uWindowSize;\n"
+    "uniform int   uMode;\n"
+    "uniform vec2  uMirror;\n"
+    "uniform float uFade;\n"
     "void main(){\n"
-    "  if (uMode == 2) { fragColor = texture(uTex, vUV); return; }\n"
-    "  float cA = uCanvasSize.x / uCanvasSize.y;\n"
-    "  float wA = uWindowSize.x / uWindowSize.y;\n"
-    "  vec2 frac;\n"
-    "  if (uMode == 3) {\n"
-    "      frac = uCanvasSize / uWindowSize;\n"
-    "  } else if (uMode == 1) {\n"
-    "      // Cover: обрезаем, чтобы заполнить весь экран без чёрных полос.\n"
-    "      frac = (cA > wA) ? vec2(cA / wA, 1.0) : vec2(1.0, wA / cA);\n"
+    "  vec2 base = mix(vUV, vec2(1.0) - vUV, step(0.5, uMirror));\n"
+    "  vec3 rgb;\n"
+    "  if (uMode == 2) {\n"
+    "      rgb = texture(uTex, base).rgb;\n"
     "  } else {\n"
-    "      // Contain: letterbox/pillarbox.\n"
-    "      frac = (cA > wA) ? vec2(1.0, wA / cA) : vec2(cA / wA, 1.0);\n"
+    "      float cA = uCanvasSize.x / uCanvasSize.y;\n"
+    "      float wA = uWindowSize.x / uWindowSize.y;\n"
+    "      vec2 frac;\n"
+    "      if (uMode == 3) {\n"
+    "          frac = uCanvasSize / uWindowSize;\n"
+    "      } else if (uMode == 1) {\n"
+    "          // Cover: обрезаем, чтобы заполнить весь экран без чёрных полос.\n"
+    "          frac = (cA > wA) ? vec2(cA / wA, 1.0) : vec2(1.0, wA / cA);\n"
+    "      } else {\n"
+    "          // Contain: letterbox/pillarbox.\n"
+    "          frac = (cA > wA) ? vec2(1.0, wA / cA) : vec2(cA / wA, 1.0);\n"
+    "      }\n"
+    "      vec2 uv = (base - 0.5) / frac + 0.5;\n"
+    "      if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))\n"
+    "           rgb = vec3(0.0);\n"
+    "      else rgb = texture(uTex, uv).rgb;\n"
     "  }\n"
-    "  vec2 uv = (vUV - 0.5) / frac + 0.5;\n"
-    "  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))\n"
-    "       fragColor = vec4(0.0);\n"
-    "  else fragColor = texture(uTex, uv);\n"
+    "  fragColor = vec4(rgb * uFade, 1.0);\n"
     "}\n";
 
 static GLuint compile_shader(GLenum type, const char* src) {
@@ -86,7 +98,7 @@ bool OutputWindow::init(GLFWwindow* share) {
 }
 
 void OutputWindow::destroy() {
-    close();
+    close_now();
 }
 
 void OutputWindow::ensure_gl_objects() {
@@ -112,13 +124,27 @@ void OutputWindow::ensure_gl_objects() {
     prog_ = link_program(k_vert, k_frag);
 }
 
-bool OutputWindow::open(int monitor_index) {
-    if (window_) close();
-
+bool OutputWindow::open(int monitor_index, float fade_sec) {
     int count = 0;
     GLFWmonitor** mons = glfwGetMonitors(&count);
     if (count <= 0) return false;
     if (monitor_index < 0 || monitor_index >= count) monitor_index = 0;
+
+    // повторный Open на том же мониторе разворачивает фейд обратно вверх с
+    // текущей яркости, без пересоздания окна. индекс тут уже проверенный.
+    if (window_ && monitor_index == mon_idx_) {
+        closing_ = false;
+        glfwSetWindowShouldClose(window_, GLFW_FALSE);
+        g_close_requested = false;
+        if (fade_sec > 0.f) {
+            fade_speed_ = 1.f / fade_sec;
+            last_time_  = glfwGetTime();
+        } else {
+            alpha_ = 1.f; fade_speed_ = 0.f;
+        }
+        return true;
+    }
+    if (window_) close_now();
 
     GLFWmonitor* mon = mons[monitor_index];
     const GLFWvidmode* mode = glfwGetVideoMode(mon);
@@ -162,10 +188,48 @@ bool OutputWindow::open(int monitor_index) {
     g_close_requested = false;
     win_w_ = mode->width;
     win_h_ = mode->height;
+
+    closing_    = false;
+    last_time_  = glfwGetTime();
+    if (fade_sec > 0.f) {
+        alpha_      = 0.f;
+        fade_speed_ = 1.f / fade_sec;
+    } else {
+        alpha_      = 1.f;
+        fade_speed_ = 0.f;
+    }
     return true;
 }
 
-void OutputWindow::close() {
+void OutputWindow::close(float fade_sec) {
+    if (!window_) return;
+    if (fade_sec <= 0.f) { close_now(); return; }
+
+    // should_close взведён по Esc или крестику; снимаем, иначе render() убьёт
+    // окно на первом же кадре. до early-return: повторный Esc взводит снова.
+    glfwSetWindowShouldClose(window_, GLFW_FALSE);
+    if (closing_) return;
+
+    closing_    = true;
+    fade_speed_ = -1.f / fade_sec;
+    last_time_  = glfwGetTime();
+}
+
+void OutputWindow::tick_fade() {
+    if (fade_speed_ == 0.f) return;
+    double now = glfwGetTime();
+    float  dt  = (float)(now - last_time_);
+    last_time_ = now;
+    // без потолка один долгий кадр съедает весь фейд целиком
+    if (dt < 0.f)  dt = 0.f;
+    if (dt > 0.1f) dt = 0.1f;
+
+    alpha_ += fade_speed_ * dt;
+    if (alpha_ >= 1.f) { alpha_ = 1.f; fade_speed_ = 0.f; }
+    if (alpha_ <= 0.f) { alpha_ = 0.f; fade_speed_ = 0.f; }
+}
+
+void OutputWindow::close_now() {
     if (!window_) return;
     GLFWwindow* prev = glfwGetCurrentContext();
     glfwMakeContextCurrent(window_);
@@ -180,9 +244,14 @@ void OutputWindow::close() {
     mon_idx_ = -1;
 }
 
-void OutputWindow::render(GLuint canvas_tex, int canvas_w, int canvas_h, int aspect_mode) {
+void OutputWindow::render(GLuint canvas_tex, int canvas_w, int canvas_h,
+                          const OutputView& view) {
     if (!window_) return;
-    if (glfwWindowShouldClose(window_)) { close(); return; }
+    // во время фейд-аута закрываем сами, по нулю альфы, а не по should_close
+    if (!closing_ && glfwWindowShouldClose(window_)) { close_now(); return; }
+
+    tick_fade();
+    if (closing_ && alpha_ <= 0.f) { close_now(); return; }
 
     GLFWwindow* prev = glfwGetCurrentContext();
     glfwMakeContextCurrent(window_);
@@ -205,7 +274,10 @@ void OutputWindow::render(GLuint canvas_tex, int canvas_w, int canvas_h, int asp
                     (float)canvas_w, (float)canvas_h);
         glUniform2f(glGetUniformLocation(prog_, "uWindowSize"),
                     (float)fb_w,     (float)fb_h);
-        glUniform1i(glGetUniformLocation(prog_, "uMode"), aspect_mode);
+        glUniform1i(glGetUniformLocation(prog_, "uMode"), view.aspect_mode);
+        glUniform2f(glGetUniformLocation(prog_, "uMirror"),
+                    view.mirror_h ? 1.f : 0.f, view.mirror_v ? 1.f : 0.f);
+        glUniform1f(glGetUniformLocation(prog_, "uFade"), alpha_);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLES, 0, 6);
         glBindVertexArray(0);
