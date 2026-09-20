@@ -1,0 +1,33 @@
+{
+  "format": "disc-vpc-preset",
+  "version": 1,
+  "name": "Kaleidoscope",
+  "builtin": true,
+  "note": "Geometry only: kali mirror on drops, gentle vortex and fractal warps, hue rolling every 8 beats.",
+  "config": {
+    "chaos_level": 0.5,
+    "crf": 20,
+    "export_preset": "medium",
+    "fps": 24,
+    "fx_fractal_warp": true,
+    "fx_fractal_warp_chance": 0.3,
+    "fx_fractal_warp_octaves": 3,
+    "fx_huecycle": true,
+    "fx_huecycle_beats": 8,
+    "fx_huecycle_chance": 0.5,
+    "fx_huecycle_glide": 0.6,
+    "fx_huecycle_sync": "beat",
+    "fx_kali": true,
+    "fx_kali_chance": 0.5,
+    "fx_vortex_warp": true,
+    "fx_vortex_warp_chance": 0.3,
+    "min_cut_duration": 0.1,
+    "resolution": "720p",
+    "resolution_mode": "preset",
+    "silence_mode": "blur",
+    "snap_to_beat": false,
+    "threshold": 1.2,
+    "transient_thresh": 0.45,
+    "tune": "none"
+  }
+}

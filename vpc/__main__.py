@@ -42,6 +42,14 @@ if _sys.platform == 'win32':
 
     _subprocess.Popen.__init__ = _silent_popen_init
 
+def _app_version() -> str:
+    try:
+        from vpc.version import __version__
+        return __version__
+    except Exception:
+        return 'unknown'
+
+
 def _write_crash_log(exc: BaseException) -> str:
     """Сбрасывает полный traceback в файл `crash.log` рядом с exe.
 

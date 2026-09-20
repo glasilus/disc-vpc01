@@ -3,6 +3,8 @@
 **Version:** 0.7.0
 **Offline editor:** Python 3.10.x · Windows 10/11 (macOS, Ubuntu 22.* best-effort)
 **Realtime (R-T):** native C++ binary · Windows 10/11 · Linux · macOS
+**License:** GPL-3.0-or-later (see §8)
+**Bug reports:** [GitHub Issues](https://github.com/glasilus/sync-break-ultimate/issues) · Telegram [@glasilus](https://t.me/glasilus)
 
 ---
 
@@ -10,6 +12,7 @@
 
 - [Disc VPC 01 - User Manual](#disc-vpc-01--user-manual)
   - [Table of Contents](#table-of-contents)
+  - [0. Quick Start](#0-quick-start)
   - [1. Overview](#1-overview)
   - [2. Installation](#2-installation)
     - [Offline editor (Python)](#offline-editor-python)
@@ -69,6 +72,60 @@
     - [Disc VPC 01 - Iterative editing](#disc-vpc-01--iterative-editing)
     - [Disc VPC 01 R-T - Live performance](#disc-vpc-01-r-t--live-performance)
   - [7. Troubleshooting](#7-troubleshooting)
+  - [8. License](#8-license)
+
+---
+
+## 0. Quick Start
+
+**First launch on Windows.** Unzip the bundle anywhere you can write to (your
+Desktop or Documents, not `C:\Program Files`) - both programs keep presets
+and logs next to their exe.
+
+- `DiscVPC01.exe` (offline editor) is a single ~230 MB file that unpacks
+  itself into a temp folder every time it starts. The **first launch takes
+  1-5 minutes** behind the splash screen while Windows Defender scans the
+  unpacked files; later launches are faster but still not instant. The
+  program is not frozen - wait for the window.
+- Windows SmartScreen shows *"Windows protected your PC"* because the exe is
+  not code-signed. Click **More info → Run anyway**. This happens once.
+- `DiscVPC01-RT.exe` (realtime) starts in a second.
+
+**Offline editor - a finished clip in four steps.**
+
+1. Launch `DiscVPC01.exe` and wait for the window.
+2. **Load Audio** - the track that drives everything. **Load Source Video** -
+   one or more clips to cut from (drag-and-drop works for both).
+3. Pick a preset in the sidebar and double-click it. `Just Cuts` has no
+   effects at all - start there to hear how the editor listens. Then try
+   `Rental Tape`, `Broken Stream`, `Caretaker`, `Laundromat`.
+4. Press **DRAFT** for a 5-second 480p check, then **RENDER FULL VIDEO**.
+
+**R-T - live in three steps.**
+
+1. Launch `DiscVPC01-RT.exe`.
+2. In *Audio*, pick the device that hears your music - a **loopback** /
+   "Stereo Mix" device to react to what the PC is playing, or a microphone -
+   and press **START**. Meters should move.
+3. Drop a few clips into *Sources*, toggle effects in *Effects*.
+   `F11` = fullscreen, `Shift+O` closes the output window (§4.7).
+
+**What to feed it.**
+
+- *Audio:* anything with clear hits - drums, transients, a beat. 1-4
+  minutes is a good length for a first render. WAV / FLAC / MP3 / OGG.
+  Ambient or heavily side-chained material makes the engine hesitate; raise
+  **CHAOS** or lower **Beat Threshold** if the cuts feel sparse.
+- *Video:* 3-10 clips, each 20 seconds or longer, 720p or better, **with
+  motion** - most effects (optical flow, datamosh, ghosts, feedback) work
+  on movement, so static shots look dull. Mixed sources cut best: found
+  footage, your own phone clips, VHS rips, game captures. Letterboxed
+  material gets its black bars glitched too - crop it first unless you
+  want that.
+- *Free material to start with:* Prelinger Archives on archive.org (public
+  domain films), Pexels / Pixabay video (free license), Free Music Archive
+  and ccMixter for Creative-Commons audio. Check each item's license before
+  publishing what you make.
 
 ---
 
@@ -178,11 +235,19 @@ Disc-VPC-01-windows/
 ├── presets/
 │   └── rt_blank.json        ← blank R-T preset (loaded automatically)
 ├── README.MD                ← this document (English)
-└── README_RU.MD             ← this document (Russian)
+├── README_RU.MD             ← this document (Russian)
+├── LICENSE                  ← GPL-3.0-or-later
+├── THIRD_PARTY_NOTICES.md   ← licenses of bundled libraries
+└── .itch.toml               ← launch manifest for the itch.io app
 ```
 
-Run `DiscVPC01-RT.exe` directly. A `vpc01rt.log` file gets written next to the
-executable on every launch - see §4.15.
+Both programs write into the folder they run from: the offline editor seeds
+its starter presets into `presets/` on first launch and keeps `crash.log`
+there if startup fails; R-T writes `vpc01rt.log` on every launch (§4.15)
+and saves its own presets as `presets/rt_*.json`. Keep the bundle in a
+folder you can write to.
+
+See §0 for what to expect on the very first launch (slow unpack, SmartScreen).
 
 ---
 
@@ -1515,23 +1580,50 @@ Developers running from source get `python tools/check_hw_encoders.py`, which ru
 
 ### 3.12 Presets
 
-The **Presets** panel (sidebar) lists every preset stored in `presets.json` in the program directory.
+The **Presets** panel (sidebar) lists every preset in the `presets/` folder
+next to the program - one file per preset, so a preset can be shared by
+sending a single `.json`. Files you drop into that folder show up after a
+restart (or the next Save / Import); a file holding a list of presets (an export from an older
+version) is split into separate files automatically.
 
-**Built-in presets:**
+**Starter presets** ship with the build and are marked `[B]`. On first
+launch they are copied into `presets/` once. They never overwrite a preset
+of yours with the same name, and a starter you delete stays deleted - the
+program remembers what it already offered and only adds starters that are
+new in a later version.
 
-| Preset | Character |
+| Preset | What it shows |
 |---|---|
-| **Empty** | All effects off, all sliders at 0, mystery zeroed, silence treatment `none`. The neutral starting point. |
+| **Empty** | All effects off. The neutral starting point; regenerated if deleted. |
+| **Just Cuts** | No effects - only the cut logic, snapped to the beat with an intensity arc. Start here. |
+| **Rental Tape** | Tape family only: composite VHS with dust, colour bleed, tracking loss, faint ghost. |
+| **Broken Stream** | Codec family only: true datamosh melt, P-frame lag, wrong motion vectors, block glitch, bit rot. |
+| **Sorted** | Pixel sort in the spotlight, always-on sharpen, a little RGB split. |
+| **Kaleidoscope** | Geometry only: kali mirror on drops, gentle vortex and fractal warps, hue rolling every 8 beats. |
+| **Caretaker** | Slow hauntological rot: ghost trails, resonant ripples, self-displace. 12 fps, grain. |
+| **Acid Cartoon** | Feedback + FFT phase + game of life + a sine formula. Cartoon-bright hallucination. |
+| **Laundromat** | Fast breakcore edit: stutter, freeze+corrupt, zoom punches, resonant rows. Snaps to beat. |
+| **Wiretap** | Malware family: cursor storm, self-cannibalize, echo, vortex. Slow cuts, 12 fps. |
+| **Win95 Tears** | The Win95 pipes screensaver eats the frame; dotted stutter, true datamosh, novelty pressure on. |
+| **Shape of Noise** | Tape rot + dtype reinterpret + FFT phase, VESSEL mystery. Source resolution, 20 fps. |
+| **Stage Dive** | Everything-at-once live look: pixel sort, block glitch, VHS, feedback, game of life. |
+| **Exit** | Codec rot with visualizers: true datamosh, wrong motion vectors, alchemy and flow fields. |
 
-That's the only built-in. The old "stylistic" presets - Drillcore, Datamosh, ASCII Rave, Death Grips, Rhythm Flash, Vortex Dream - have been removed. They were placeholders, never curated for production use. New curated presets will show up later.
-
-If you upgrade from an older release that wrote those built-ins into your `presets.json`, the program drops them on first launch and keeps whatever presets you saved yourself. The `Empty` entry regenerates automatically.
+Starters never carry file paths, subtitles or paint canvases - those are
+yours to add. Presets sourced from the author's own sets keep their fps /
+CRF choices because those are part of the look; change them in EXPORT.
 
 **Working with presets:**
 
-- **Double-click** or select + **Load** - applies the stored parameter values to the entire UI (effects, sliders, mystery, export, formula, silence mode, custom resolution).
-- **Save Current** - prompts for a name and writes the current state to `presets.json` as a non-builtin entry.
-- **Delete** - removes the selected preset (the `Empty` builtin is regenerated if you delete it).
+- **Double-click** or select + **Load** - applies the stored values to the
+  entire UI (effects, sliders, mystery, export, formula, silence mode,
+  custom resolution). Keys missing from an older preset fall back to
+  defaults, so an old preset never leaves stale effects switched on.
+- **Save** - prompts for a name and writes the current state as a
+  non-builtin file. Saving over an existing name overwrites that file.
+- **Delete** - removes the selected file (`Empty` is regenerated if deleted).
+- **Import...** - copies a preset file (or a bundle) someone sent you into the folder.
+- **Folder** - reveals `presets/` in the file manager.
 - Active preset name shows below the list.
 
 ---
@@ -2402,6 +2494,32 @@ Effects declare which segment types they respond to. An effect will not fire on 
 
 If something isn't working, don't panic. Almost every issue has a one-line cause and a one-line fix, and most of them are listed below.
 
+**Reporting a bug.** Open an issue at
+<https://github.com/glasilus/sync-break-ultimate/issues> or message
+[@glasilus](https://t.me/glasilus) on Telegram. Please include:
+
+- the version (window title, or the first line of `vpc01rt.log` / `crash.log`);
+- for R-T: `vpc01rt.log` from next to the exe;
+- for the offline editor: `crash.log` if startup failed, otherwise the
+  status log (**Copy** button in the log strip) and the preset you used;
+- what you did, what you expected, what happened instead.
+
+**Windows: "Windows protected your PC" (SmartScreen)**
+
+The executables are not code-signed, so SmartScreen warns on first run.
+Click **More info → Run anyway**. Some antivirus products flag PyInstaller
+bundles as suspicious for the same reason; if yours quarantines
+`DiscVPC01.exe`, restore it and add the folder to the exclusions.
+
+**Offline editor: the first launch takes minutes / nothing happens**
+
+`DiscVPC01.exe` is a single-file bundle that unpacks several hundred megabytes of libraries
+into a temp folder on every start, and Windows Defender scans every file it
+writes. The first launch can take 1-5 minutes behind the splash screen;
+subsequent launches are faster. If the splash disappears and no window
+follows, look for `crash.log` next to the exe and send it along with the
+bug report.
+
 For the live (R-T) program, there's a file called `vpc01rt.log` written next to the program every time you start it. It records what audio devices were seen, what happened when you tried to open one, what happened when a video was loaded, and, if the program crashes, where it crashed. Open that file in any text editor - most issues become obvious within a few lines.
 
 **R-T: audio meters flat - no reaction to sound**
@@ -2545,6 +2663,27 @@ The provided `rt_cpp/CMakeLists.txt` adds explicit `jack` and `asound` link
 deps, because vcpkg's static portaudio embeds `pa_jack.c` / `pa_alsa.c`
 without propagating the transitive link requirements. Make sure `libjack-dev`
 and `libasound2-dev` are installed system-wide before configuring.
+
+---
+
+## 8. License
+
+Disc VPC 01 and Disc VPC 01 R-T are free software, distributed under the
+**GNU General Public License v3.0 or later** - see `LICENSE`. In practice:
+
+- Use both programs for anything, including paid work: videos, VJ sets,
+  streams, commissions. The output is yours; the license places no
+  conditions on it. A credit ("made with Disc VPC 01") is appreciated but
+  not required.
+- Modify and share the code freely, under the same license.
+- Software built on this code must be distributed under the GPL as well,
+  with source. If you want to build a closed-source or commercial product
+  on top of it, that needs a separate license from the author - message
+  [@glasilus](https://t.me/glasilus).
+
+Bundled third-party components and their licenses are listed in
+`THIRD_PARTY_NOTICES.md`. The realtime binary statically links FFTW, which
+is itself GPL.
 
 ---
 

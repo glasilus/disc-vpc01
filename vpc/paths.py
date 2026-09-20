@@ -84,3 +84,11 @@ def presets_dir() -> Path:
 
 def temp_preview_path() -> Path:
     return data_home() / 'temp_preview.mp4'
+
+
+def bundled_starters_dir() -> Path:
+    """стартовые пресеты из сборки (read-only): _MEIPASS в exe, presets/starters в чекауте."""
+    meipass = getattr(sys, '_MEIPASS', None)
+    if meipass:
+        return Path(meipass) / 'presets' / 'starters'
+    return _REPO_ROOT / 'presets' / 'starters'

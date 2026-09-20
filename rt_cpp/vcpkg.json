@@ -1,6 +1,6 @@
 {
   "name": "discvpc01-rt",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "dependencies": [
     "glfw3",
     {

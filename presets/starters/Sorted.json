@@ -1,0 +1,33 @@
+{
+  "format": "disc-vpc-preset",
+  "version": 1,
+  "name": "Sorted",
+  "builtin": true,
+  "note": "Pixel sort in the spotlight: luminance streaks on hits, always-on sharpen, a little RGB split.",
+  "config": {
+    "chaos_level": 0.5,
+    "crf": 20,
+    "export_preset": "medium",
+    "fps": 24,
+    "fx_psort": true,
+    "fx_psort_chance": 0.8,
+    "fx_psort_int": 0.7,
+    "fx_psort_mode": "streaks",
+    "fx_psort_threshold": 0.35,
+    "fx_rgb": true,
+    "fx_rgb_chance": 0.3,
+    "fx_sharpen": true,
+    "fx_sharpen_always": true,
+    "fx_sharpen_always_int": 0.5,
+    "fx_sharpen_amount": 1.2,
+    "fx_sharpen_chance": 0.5,
+    "min_cut_duration": 0.08,
+    "resolution": "720p",
+    "resolution_mode": "preset",
+    "silence_mode": "none",
+    "snap_to_beat": false,
+    "threshold": 1.2,
+    "transient_thresh": 0.45,
+    "tune": "none"
+  }
+}

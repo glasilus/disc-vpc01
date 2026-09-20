@@ -1,0 +1,18 @@
+# itch.io app manifest for the Linux zip - see windows.itch.toml.
+[[actions]]
+name = "Disc VPC 01 - offline editor"
+path = "DiscVPC01"
+platform = "linux"
+
+[[actions]]
+name = "Disc VPC 01 R-T - realtime"
+path = "DiscVPC01-RT"
+platform = "linux"
+
+[[actions]]
+name = "User manual (English)"
+path = "README.MD"
+
+[[actions]]
+name = "Руководство (Russian)"
+path = "README_RU.MD"

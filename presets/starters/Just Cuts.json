@@ -1,0 +1,22 @@
+{
+  "format": "disc-vpc-preset",
+  "version": 1,
+  "name": "Just Cuts",
+  "builtin": true,
+  "note": "No effects at all - only the cut logic. Start here to hear how the editor listens.",
+  "config": {
+    "arc_enabled": true,
+    "chaos_level": 0.5,
+    "crf": 20,
+    "export_preset": "medium",
+    "fps": 24,
+    "min_cut_duration": 0.08,
+    "resolution": "720p",
+    "resolution_mode": "preset",
+    "silence_mode": "none",
+    "snap_to_beat": true,
+    "threshold": 1.2,
+    "transient_thresh": 0.45,
+    "tune": "none"
+  }
+}

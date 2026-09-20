@@ -47,6 +47,10 @@
 // и попадает в include path через target_include_directories.
 #include "audio_icon_png.h"
 
+#ifndef DISCVPC_VERSION
+#define DISCVPC_VERSION "0.0.0-dev"
+#endif
+
 static constexpr int kDefaultW = 1280;
 static constexpr int kDefaultH = 720;
 
@@ -359,7 +363,7 @@ int main() {
     // можно было восстановить всю диагностику (включая записанную до того, как
     // подключилась хоть какая-то консоль). Логи пишутся рядом с рабочей директорией.
     Log::init();
-    fprintf(stderr, "Disc VPC 01 - Realtime  (C++ edition)\n");
+    fprintf(stderr, "Disc VPC 01 - Realtime  v%s  (C++ edition)\n", DISCVPC_VERSION);
     fprintf(stderr, "Keybindings: Space=start/stop  B=blackout  F=freeze  M=mode  Tab=gui  F11=fullscreen\n");
     fprintf(stderr, "  1..9,0 = active video (` = release)   Shift+1..0 = load preset\n");
     fprintf(stderr, "  Q..P = toggle fx in current bank   \\ = next fx bank   Enter = tap tempo\n");
@@ -376,7 +380,7 @@ int main() {
 #endif
 
     GLFWwindow* window = glfwCreateWindow(kDefaultW, kDefaultH,
-        "Disc VPC 01 - RT", nullptr, nullptr);
+        "Disc VPC 01 - RT  v" DISCVPC_VERSION, nullptr, nullptr);
     if (!window) { fprintf(stderr, "Window creation failed\n"); glfwTerminate(); return 1; }
 
     install_window_icon(window);

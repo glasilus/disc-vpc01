@@ -190,6 +190,51 @@ class PresetStore:
             self.save(e['name'], e['config'], builtin=False)
         return len(found)
 
+    # ── стартовые пресеты ───────────────────────────────────────────────────
+    SEED_MARKER = '.starters_seeded.json'
+
+    def seed_starters(self, src_dir) -> int:
+        """докладывает стартовые пресеты в папку пользователя; возвращает, сколько записано.
+
+        одноимённый пользовательский не трогаем; однажды предложенный (и удалённый)
+        не воскрешаем - предложенные имена лежат в маркере рядом с пресетами.
+        """
+        src = Path(src_dir)
+        if not src.is_dir():
+            return 0
+        # старый общий файл разобрать до досева, иначе одноимённый
+        # пользовательский лёг бы поверх стартового с флагом builtin
+        self._migrate_legacy_file()
+        self._split_bundles()
+        marker = self.folder / self.SEED_MARKER
+        offered: set = set()
+        try:
+            offered = set(json.loads(marker.read_text(encoding='utf-8')))
+        except (OSError, ValueError):
+            pass
+        seeded = 0
+        for path in sorted(src.glob('*.json')):
+            found = self._read(path)
+            if len(found) != 1:
+                continue
+            e = found[0]
+            key = e['name'].strip().lower()
+            if key in offered:
+                continue
+            offered.add(key)
+            if self.find(e['name']) is not None:
+                continue
+            self.save(e['name'], e['config'], builtin=True)
+            seeded += 1
+        try:
+            marker.write_text(json.dumps(sorted(offered), ensure_ascii=False),
+                              encoding='utf-8')
+        except OSError:
+            pass
+        if seeded:
+            self._log(f'Added {seeded} starter preset(s)')
+        return seeded
+
     # ── миграция ────────────────────────────────────────────────────────────
     def _migrate_legacy_file(self) -> int:
         """Разбирает старый общий presets.json, если он ещё лежит рядом."""

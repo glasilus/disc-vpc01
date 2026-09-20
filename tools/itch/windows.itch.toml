@@ -1,0 +1,20 @@
+# itch.io app manifest - copied to the zip root as .itch.toml by the
+# workflow. Two executables in one bundle: without this the itch app
+# guesses which one to launch.
+[[actions]]
+name = "Disc VPC 01 - offline editor"
+path = "DiscVPC01.exe"
+platform = "windows"
+
+[[actions]]
+name = "Disc VPC 01 R-T - realtime"
+path = "DiscVPC01-RT.exe"
+platform = "windows"
+
+[[actions]]
+name = "User manual (English)"
+path = "README.MD"
+
+[[actions]]
+name = "Руководство (Russian)"
+path = "README_RU.MD"

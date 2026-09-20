@@ -30,6 +30,7 @@ from PIL import Image, ImageTk
 from vpc.registry import EFFECTS, default_cfg, bi
 from vpc.render.quality import QUALITY_PRESETS
 from vpc.paths import presets_path, temp_preview_path
+from vpc.version import __version__
 from vpc.render.preview_player import PreviewPlayer
 from vpc.ui.theme import (C_SILVER, C_DARK_GRAY, C_BLACK, C_WHITE, C_TITLE_BAR, C_TEXT, C_BLUE_LIGHT, C_GREEN_DOT, C_BSOD_BG)
 from vpc.ui.tooltip import Tooltip
@@ -83,7 +84,7 @@ PRESETS = {
 class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin, ColorPanelMixin, EffectsAccordionMixin, MysteryPanelMixin, FormulaPanelMixin, ExportPanelMixin, SubtitleEditorMixin, WidgetPrimitivesMixin, PanelBuilderMixin, tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Disc VPC 01')
+        self.title(f'Disc VPC 01  v{__version__}')
         # Ограничиваем начальный размер экраном, чтобы окно не открывалось больше
         # дисплея (частый случай на ноутбуках / небольших Mac, где фиксированные
         # 1500x900 вылезли бы за границы экрана и скрыли элементы управления).
@@ -1110,6 +1111,8 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
 
     def _load_presets_file(self):
         """Читает ВСЕ файлы пресетов из папки, а не один общий json."""
+        from vpc.paths import bundled_starters_dir
+        self._store.seed_starters(bundled_starters_dir())
         self._user_presets = self._store.load_all()
 
         # Empty-пресет должен быть всегда: с него начинается чистый лист.

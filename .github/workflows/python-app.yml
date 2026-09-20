@@ -67,6 +67,8 @@ jobs:
             --splash CDDRIVE.png ^
             --manifest tools/disc_vpc_utf8.manifest ^
             --add-data "CDDRIVE.png;." ^
+            --add-data "VERSION;." ^
+            --add-data "presets/starters;presets/starters" ^
             --collect-all numpy ^
             --collect-all PIL ^
             --collect-all cv2 ^
@@ -139,17 +141,28 @@ jobs:
           cmake --build rt_cpp\build --config Release || exit /b 1
           copy /Y rt_cpp\build\DiscVPC01-RT.exe dist\DiscVPC01-RT.exe || exit /b 1
 
+      - name: Stage release layout (Windows)
+        # upload-artifact keeps paths relative to the common ancestor, so
+        # listing dist/*.exe next to README.MD used to ship the exes buried
+        # in dist/ and presets/ one level above them - R-T then never found
+        # rt_blank.json. Stage the flat layout the README documents instead.
+        shell: bash
+        run: |
+          set -e
+          rm -rf stage && mkdir -p stage/presets
+          cp dist/DiscVPC01.exe dist/DiscVPC01-RT.exe stage/
+          cp presets/rt_blank.json stage/presets/
+          cp README.MD README_RU.MD LICENSE THIRD_PARTY_NOTICES.md stage/
+          cp tools/itch/windows.itch.toml stage/.itch.toml
+          ls -laR stage
+
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: Disc-VPC-01-windows
           if-no-files-found: error
-          path: |
-            dist/DiscVPC01.exe
-            dist/DiscVPC01-RT.exe
-            README.MD
-            README_RU.MD
-            presets/rt_blank.json
+          include-hidden-files: true
+          path: stage/
 
   # ───────────────────────────────────────────────────────────────────────────
   # 2. macOS
@@ -193,6 +206,8 @@ jobs:
             --name DiscVPC01 \
             --icon CDDRIVE.icns \
             --add-data "CDDRIVE.png:." \
+            --add-data "VERSION:." \
+            --add-data "presets/starters:presets/starters" \
             --collect-all numpy \
             --collect-all PIL \
             --collect-all cv2 \
@@ -319,6 +334,7 @@ jobs:
           cp -R dist/DiscVPC01.app    "$STAGE/" || true
           cp -R dist/DiscVPC01-RT.app "$STAGE/" || true
           cp README.MD README_RU.MD   "$STAGE/" || true
+          cp LICENSE THIRD_PARTY_NOTICES.md "$STAGE/" || true
           mkdir -p "$STAGE/presets"
           cp presets/rt_blank.json    "$STAGE/presets/" || true
           # Convenience link so users can drag-install if they prefer.
@@ -400,6 +416,8 @@ jobs:
             --name DiscVPC01 \
             --splash CDDRIVE.png \
             --add-data "CDDRIVE.png:." \
+            --add-data "VERSION:." \
+            --add-data "presets/starters:presets/starters" \
             --collect-all numpy \
             --collect-all PIL \
             --collect-all cv2 \
@@ -461,17 +479,23 @@ jobs:
           cp rt_cpp/build/DiscVPC01-RT dist/DiscVPC01-RT
           chmod +x dist/DiscVPC01-RT
 
+      - name: Stage release layout (Linux)
+        run: |
+          set -e
+          rm -rf stage && mkdir -p stage/presets
+          cp dist/DiscVPC01 dist/DiscVPC01-RT stage/
+          cp presets/rt_blank.json stage/presets/
+          cp README.MD README_RU.MD LICENSE THIRD_PARTY_NOTICES.md stage/
+          cp tools/itch/linux.itch.toml stage/.itch.toml
+          ls -laR stage
+
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: Disc-VPC-01-linux
           if-no-files-found: warn
-          path: |
-            dist/DiscVPC01
-            dist/DiscVPC01-RT
-            README.MD
-            README_RU.MD
-            presets/rt_blank.json
+          include-hidden-files: true
+          path: stage/
 
   # ───────────────────────────────────────────────────────────────────────────
   # 4. GitHub Release  (only on version tag)
@@ -511,7 +535,7 @@ jobs:
             mv macos-files/Disc-VPC-01-macos.dmg ./Disc-VPC-01-macos.dmg
           fi
           if [ -d linux-files ]; then
-            chmod +x linux-files/dist/DiscVPC01 linux-files/dist/DiscVPC01-RT 2>/dev/null || true
+            chmod +x linux-files/DiscVPC01 linux-files/DiscVPC01-RT 2>/dev/null || true
             cd linux-files && zip -r ../Disc-VPC-01-linux.zip . && cd ..
           fi
 
