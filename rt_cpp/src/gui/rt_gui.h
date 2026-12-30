@@ -58,7 +58,7 @@ private:
     void draw_master_panel(EngineSettings& s);
     void draw_effects_panel(EngineSettings& s);
     void draw_effect_row(EngineSettings& s, int i, int bank_lo, int bank_hi);
-    void draw_video_panel();
+    void draw_video_panel(EngineSettings& settings);
     void draw_audio_panel(EngineSettings& s);
     void draw_overlay_panel(EngineSettings& s);
     void draw_chroma_panel(EngineSettings& s);

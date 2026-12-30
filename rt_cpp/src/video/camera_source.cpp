@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <chrono>
 #include <thread>
+#include <future>
+#include <utility>
+#include <cerrno>
 
 extern "C" {
 #include <libavutil/error.h>
@@ -87,9 +90,9 @@ std::vector<CameraInfo> enumerate_cameras() {
 
 static std::string camera_url(int index) {
     auto cams = enumerate_cameras();
-    if (index >= 0 && index < (int)cams.size())
-        return "video=" + cams[index].name;
-    return "video=0";
+    for (const auto& cam : cams)
+        if (cam.index == index) return "video=" + cam.name;
+    return {};
 }
 
 static const char* camera_format() { return "dshow"; }
@@ -146,19 +149,35 @@ CameraSource::CameraSource(int device_index) {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    open_ = open_device(device_index);
+    std::promise<bool> opened;
+    auto result = opened.get_future();
+    capture_thread_ = std::thread([this, device_index, opened = std::move(opened)]() mutable {
+#if defined(_WIN32)
+        HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+#endif
+        bool ok = open_device(device_index);
+        opened.set_value(ok);
+        if (ok) capture_thread_fn();
+        if (sws_ctx_) { sws_freeContext(sws_ctx_); sws_ctx_ = nullptr; }
+        if (av_frame_) av_frame_free(&av_frame_);
+        if (codec_ctx_) avcodec_free_context(&codec_ctx_);
+        if (fmt_ctx_) avformat_close_input(&fmt_ctx_);
+#if defined(_WIN32)
+        if (SUCCEEDED(com)) CoUninitialize();
+#endif
+    });
+    open_ = result.get();
     if (!open_) {
+        capture_thread_.join();
         fprintf(stderr, "[camera] failed to open device #%d\n", device_index);
         return;
     }
 
     auto cams = enumerate_cameras();
-    if (device_index >= 0 && device_index < (int)cams.size())
-        label_ = "[CAM] " + cams[device_index].name;
-    else
-        label_ = "[CAM] #" + std::to_string(device_index);
+    label_ = "[CAM] #" + std::to_string(device_index);
+    for (const auto& cam : cams)
+        if (cam.index == device_index) label_ = "[CAM] " + cam.name;
 
-    capture_thread_ = std::thread(&CameraSource::capture_thread_fn, this);
 }
 
 CameraSource::~CameraSource() {
@@ -166,10 +185,6 @@ CameraSource::~CameraSource() {
     queue_cv_.notify_all();
     if (capture_thread_.joinable()) capture_thread_.join();
 
-    if (sws_ctx_)   sws_freeContext(sws_ctx_);
-    if (av_frame_)  av_frame_free(&av_frame_);
-    if (codec_ctx_) avcodec_free_context(&codec_ctx_);
-    if (fmt_ctx_)   avformat_close_input(&fmt_ctx_);
     glDeleteTextures(kCamTexPool, tex_pool_);
 }
 
@@ -181,6 +196,7 @@ bool CameraSource::open_device(int device_index) {
     }
 
     std::string url = camera_url(device_index);
+    if (url.empty()) return false;
     fprintf(stderr, "[camera] opening %s via %s\n", url.c_str(), camera_format());
 
     // Раньше здесь ЖЁСТКО задавались video_size=1280x720 и framerate=30. Если
@@ -196,6 +212,14 @@ bool CameraSource::open_device(int device_index) {
         { "640x480",   nullptr },
     };
 
+#if defined(_WIN32)
+    auto cameras = enumerate_cameras();
+    int duplicate = 0;
+    for (const auto& cam : cameras) {
+        if (cam.index == device_index) break;
+        if ("video=" + cam.name == url) ++duplicate;
+    }
+#endif
     int err = -1;
     for (const Attempt& a : kAttempts) {
         AVDictionary* opts = nullptr;
@@ -205,6 +229,7 @@ bool CameraSource::open_device(int device_index) {
         // не выдаёт HD-режимы вовсе.
 #if defined(_WIN32)
         av_dict_set(&opts, "rtbufsize", "64M", 0);
+        av_dict_set_int(&opts, "video_device_number", duplicate, 0);
 #endif
         fmt_ctx_ = nullptr;
         err = avformat_open_input(&fmt_ctx_, url.c_str(), ifmt, &opts);
@@ -242,19 +267,26 @@ bool CameraSource::open_device(int device_index) {
     }
 
     codec_ctx_ = avcodec_alloc_context3(codec);
-    avcodec_parameters_to_context(codec_ctx_, stream->codecpar);
+    if (!codec_ctx_) return false;
+    err = avcodec_parameters_to_context(codec_ctx_, stream->codecpar);
+    if (err < 0) { log_cam_error("avcodec_parameters_to_context", err); return false; }
     codec_ctx_->thread_count = 2;
 
     err = avcodec_open2(codec_ctx_, codec, nullptr);
     if (err < 0) { log_cam_error("avcodec_open2", err); return false; }
 
     av_frame_ = av_frame_alloc();
+    if (!av_frame_) return false;
     fprintf(stderr, "[camera] opened device #%d (%dx%d)\n", device_index, src_w_, src_h_);
     return true;
 }
 
 void CameraSource::capture_thread_fn() {
     AVPacket* pkt = av_packet_alloc();
+    if (!pkt) return;
+    bool received_frame = false;
+    int last_decode_error = 0;
+    int last_read_error = 0;
 
     while (!stop_thread_.load()) {
         {
@@ -265,28 +297,38 @@ void CameraSource::capture_thread_fn() {
         }
         if (stop_thread_.load()) break;
 
-        if (av_read_frame(fmt_ctx_, pkt) < 0) {
+        int read_error = av_read_frame(fmt_ctx_, pkt);
+        if (read_error < 0) {
+            if (read_error != last_read_error) log_cam_error("av_read_frame", read_error);
+            last_read_error = read_error;
             // Камеру выдернули / поток встал: без паузы этот цикл сожрёт
             // ядро на 100%. 10 мс - незаметно для латентности, но снимает спин.
             av_packet_unref(pkt);
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
         }
+        last_read_error = 0;
         if (pkt->stream_index != video_stream_idx_) {
             av_packet_unref(pkt);
             continue;
         }
 
-        if (avcodec_send_packet(codec_ctx_, pkt) == 0) {
-            if (avcodec_receive_frame(codec_ctx_, av_frame_) == 0) {
+        int err;
+        do {
+            err = avcodec_send_packet(codec_ctx_, pkt);
+            if (err < 0 && err != AVERROR(EAGAIN)) {
+                if (err != last_decode_error) log_cam_error("avcodec_send_packet", err);
+                last_decode_error = err;
+                break;
+            }
+            int received;
+            while ((received = avcodec_receive_frame(codec_ctx_, av_frame_)) == 0) {
                 int tw = av_frame_->width;
                 int th = av_frame_->height;
-                if (!sws_ctx_) {
-                    sws_ctx_ = sws_getContext(
-                        tw, th, (AVPixelFormat)av_frame_->format,
-                        tw, th, AV_PIX_FMT_RGB24,
-                        SWS_BILINEAR, nullptr, nullptr, nullptr);
-                }
+                if (tw <= 0 || th <= 0) continue;
+                sws_ctx_ = sws_getCachedContext(
+                    sws_ctx_, tw, th, (AVPixelFormat)av_frame_->format,
+                    tw, th, AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
                 if (sws_ctx_) {
                     DecodedFrame frame;
                     frame.width  = tw;
@@ -294,16 +336,25 @@ void CameraSource::capture_thread_fn() {
                     frame.pixels.resize((size_t)tw * th * 3);
                     uint8_t* dst_data[4]     = { frame.pixels.data(), nullptr, nullptr, nullptr };
                     int      dst_linesize[4] = { tw * 3, 0, 0, 0 };
-                    sws_scale(sws_ctx_,
-                              av_frame_->data, av_frame_->linesize, 0, th,
-                              dst_data, dst_linesize);
+                    if (sws_scale(sws_ctx_, av_frame_->data, av_frame_->linesize,
+                                  0, th, dst_data, dst_linesize) != th) continue;
+
+                    if (!received_frame) {
+                        fprintf(stderr, "[camera] first frame decoded: %dx%d\n", tw, th);
+                        received_frame = true;
+                    }
 
                     std::lock_guard<std::mutex> lk(queue_mutex_);
+                    if (ready_queue_.size() >= kCamTexPool) ready_queue_.pop_front();
                     ready_queue_.push_back(std::move(frame));
                     queue_cv_.notify_one();
                 }
             }
-        }
+            if (received != AVERROR(EAGAIN) && received != AVERROR_EOF && received != last_decode_error) {
+                log_cam_error("avcodec_receive_frame", received);
+                last_decode_error = received;
+            }
+        } while (err == AVERROR(EAGAIN) && !stop_thread_.load());
         av_packet_unref(pkt);
     }
     av_packet_free(&pkt);

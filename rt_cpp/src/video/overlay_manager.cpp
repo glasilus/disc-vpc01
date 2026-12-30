@@ -11,6 +11,7 @@ namespace fs = std::filesystem;
 OverlayManager::~OverlayManager() { clear(); }
 
 void OverlayManager::clear() {
+    ++generation_;
     for (auto& e : entries_)
         if (e.tex) glDeleteTextures(1, &e.tex);
     entries_.clear();
@@ -79,6 +80,7 @@ bool OverlayManager::load_image(const fs::path& path) {
     OverlayEntry e;
     e.width  = w;
     e.height = h;
+    e.colors = common_colors(data, (size_t)w * h, 4);
     glGenTextures(1, &e.tex);
     glBindTexture(GL_TEXTURE_2D, e.tex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);

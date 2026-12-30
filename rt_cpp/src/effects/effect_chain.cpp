@@ -171,6 +171,7 @@ void FboPair::create(int w, int h) {
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
+
 }
 
 void FboPair::destroy() {
@@ -369,6 +370,17 @@ bool EffectChain::init(int w, int h) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
 
+    glGenTextures(1, &sample_tex_);
+    glBindTexture(GL_TEXTURE_2D, sample_tex_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 16, 16, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glGenFramebuffers(1, &sample_fbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sample_tex_, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     // Заранее выделяем текстуры и FBO для истории кадров
     glGenTextures(kHistoryLen, hist_tex_);
     glGenFramebuffers(kHistoryLen, hist_fbo_);
@@ -423,7 +435,9 @@ bool EffectChain::init(int w, int h) {
         "    vec3 dry_hsv = rgb2hsv(d);\n"
         "    float hue_diff = abs(dry_hsv.x - key_hsv.x);\n"
         "    hue_diff = min(hue_diff, 1.0 - hue_diff);\n"
-        "    float alpha = smoothstep(uTolerance - uSoftness, uTolerance, hue_diff);\n"
+        "    if (key_hsv.y < 0.1) hue_diff = length(d - uKeyColor) / 1.73205;\n"
+        "    else hue_diff = max(hue_diff, max(0.0, 0.1 - dry_hsv.y) * 2.0);\n"
+        "    float alpha = uSoftness > 0.0 ? smoothstep(uTolerance - uSoftness, uTolerance, hue_diff) : step(uTolerance, hue_diff);\n"
         "    if (uGatingMode == 1) {\n"
         "      blend *= alpha;\n"
         "    } else {\n"
@@ -499,6 +513,9 @@ void EffectChain::destroy() {
     if (hist_fbo_[0]) { glDeleteFramebuffers(kHistoryLen, hist_fbo_);std::memset(hist_fbo_, 0, sizeof(hist_fbo_)); }
     if (dry_fbo_) { glDeleteFramebuffers(1, &dry_fbo_); dry_fbo_ = 0; }
     if (dry_tex_) { glDeleteTextures(1, &dry_tex_);     dry_tex_ = 0; }
+    if (sample_fbo_) { glDeleteFramebuffers(1, &sample_fbo_); sample_fbo_ = 0; }
+    if (sample_tex_) { glDeleteTextures(1, &sample_tex_); sample_tex_ = 0; }
+    next_sample_ = -1.f;
     if (ascii_font_tex_) { glDeleteTextures(1, &ascii_font_tex_); ascii_font_tex_ = 0; }
 
     auto del = [](GLuint& p){ if(p){ glDeleteProgram(p); p=0; } };
@@ -791,6 +808,7 @@ GLuint EffectChain::apply(
     float               overlay_x, float overlay_y,
     float               overlay_w, float overlay_h,
     const ChromaKeyParams& chroma,
+    const FxGateParams& gate,
     float               overlay_alpha,
     const Segment&      seg,
     const AudioStats&   stats,
@@ -798,7 +816,9 @@ GLuint EffectChain::apply(
     float               master_intensity,
     float               time_sec,
     float               dt,
-    EffectParams        params[(int)FxId::COUNT])
+    EffectParams        params[(int)FxId::COUNT],
+    GLuint camera_tex, int camera_w, int camera_h,
+    const ChromaKeyParams& camera_chroma)
 {
     const int W = main_fbo_.width, H = main_fbo_.height;
     constexpr float kEps = 0.004f;
@@ -1159,22 +1179,9 @@ GLuint EffectChain::apply(
 
     // ── Композитинг оверлея ────────────────────────────────────────────────────
 
-    if (params[(int)FxId::OVERLAYS].enabled && overlay_tex && overlay_alpha > 0.01f) {
-        pass(prog_overlay_, main_fbo_.read_tex(), [&](GLuint p){
-            bind_tex(p, 1, overlay_tex, "uOverlay");
-            u2f(p,"uOverlayPos",  overlay_x, overlay_y);
-            u2f(p,"uOverlaySize", overlay_w, overlay_h);
-            u1f(p,"uTolerance",   chroma.tolerance / 180.f);
-            u1f(p,"uSoftness",    chroma.softness  / 180.f);
-            u3f(p,"uKeyColor",    chroma.r/255.f, chroma.g/255.f, chroma.b/255.f);
-            u1i(p,"uMode",        (int)chroma.mode);
-            u1f(p,"uOverlayAlpha",overlay_alpha);
-        });
-    }
-
     // ── Микс по master intensity (dry/wet) ────────────────────────────────────
     // master_intensity = 1 -> полностью с эффектами; 0 -> исходный кадр.
-    bool run_mix = (master_intensity < 0.999f) || (chroma.gate_fx && chroma.gate_ck_mode != ChromaMode::None);
+    bool run_mix = (master_intensity < 0.999f) || (gate.enabled && gate.key.mode != ChromaMode::None);
     if (run_mix && prog_mix_ != 0 && dry_tex_ != 0) {
         GLuint wet = main_fbo_.read_tex();
         glBindFramebuffer(GL_FRAMEBUFFER, main_fbo_.write_fbo());
@@ -1187,15 +1194,28 @@ GLuint EffectChain::apply(
         u1f(prog_mix_, "uMix", master_intensity);
 
         int gating_mode = 0;
-        if (chroma.gate_fx && chroma.gate_ck_mode != ChromaMode::None) {
-            gating_mode = chroma.gate_mode + 1; // 1 = передний план, 2 = фон
+        if (gate.enabled && gate.key.mode != ChromaMode::None) {
+            gating_mode = gate.region + 1;
         }
         u1i(prog_mix_, "uGatingMode", gating_mode);
 
         if (gating_mode != 0) {
-            u1f(prog_mix_, "uTolerance", chroma.gate_ck_tolerance / 180.f);
-            u1f(prog_mix_, "uSoftness",  chroma.gate_ck_softness / 180.f);
-            u3f(prog_mix_, "uKeyColor",  chroma.gate_ck_r / 255.f, chroma.gate_ck_g / 255.f, chroma.gate_ck_b / 255.f);
+            if (gate.key.mode != ChromaMode::Manual && sample_fbo_ &&
+                (time_sec >= next_sample_ || time_sec < next_sample_ - 0.25f)) {
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, dry_fbo_);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sample_fbo_);
+                glBlitFramebuffer(0, 0, W, H, 0, 0, 16, 16, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, sample_fbo_);
+                uint8_t pixels[16 * 16 * 3];
+                glReadPixels(0, 0, 16, 16, GL_RGB, GL_UNSIGNED_BYTE, pixels);
+                gate_colors_ = common_colors(pixels, 16 * 16, 3);
+                next_sample_ = time_sec + 0.25f;
+                glBindFramebuffer(GL_FRAMEBUFFER, main_fbo_.write_fbo());
+            }
+            auto key = resolve_key(gate.key, gate_colors_);
+            u1f(prog_mix_, "uTolerance", key.tolerance / 180.f);
+            u1f(prog_mix_, "uSoftness", key.softness / 180.f);
+            u3f(prog_mix_, "uKeyColor", key.r / 255.f, key.g / 255.f, key.b / 255.f);
         }
 
         glBindVertexArray(quad_vao_);
@@ -1205,10 +1225,43 @@ GLuint EffectChain::apply(
         main_fbo_.swap();
     }
 
+    if (params[(int)FxId::OVERLAYS].enabled && overlay_tex && overlay_alpha > 0.01f) {
+        pass(prog_overlay_, main_fbo_.read_tex(), [&](GLuint p){
+            u1i(p, "uBase", 0);
+            bind_tex(p, 1, overlay_tex, "uOverlay");
+            u1i(p, "uFlipOverlay", 0);
+            u2f(p, "uOverlayPos", overlay_x, overlay_y);
+            u2f(p, "uOverlaySize", overlay_w, overlay_h);
+            u1f(p, "uTolerance", chroma.tolerance / 180.f);
+            u1f(p, "uSoftness", chroma.softness / 180.f);
+            u3f(p, "uKeyColor", chroma.r / 255.f, chroma.g / 255.f, chroma.b / 255.f);
+            u1i(p, "uMode", (int)chroma.mode);
+            u1f(p, "uOverlayAlpha", overlay_alpha);
+        });
+    }
+
     // ── Кладём текущий результат в кольцо истории ─────────────────────────────
     // Полный блит канваса пропускаем, если ни один включённый эффект не читает
     // историю - иначе это ~6 МБ/кадр чистых трат на 1080p.
     if (needs_history(params)) push_history();
+
+    if (camera_tex && camera_w > 0 && camera_h > 0 && prog_overlay_) {
+        float ratio = ((float)camera_w / camera_h) / ((float)W / H);
+        float w = std::min(1.f, ratio);
+        float h = std::min(1.f, 1.f / ratio);
+        pass(prog_overlay_, main_fbo_.read_tex(), [&](GLuint p){
+            u1i(p, "uBase", 0);
+            bind_tex(p, 1, camera_tex, "uOverlay");
+            u1i(p, "uFlipOverlay", 1);
+            u2f(p, "uOverlayPos", (1.f - w) * 0.5f, (1.f - h) * 0.5f);
+            u2f(p, "uOverlaySize", w, h);
+            u1f(p, "uTolerance", camera_chroma.tolerance / 180.f);
+            u1f(p, "uSoftness", camera_chroma.softness / 180.f);
+            u3f(p, "uKeyColor", camera_chroma.r / 255.f, camera_chroma.g / 255.f, camera_chroma.b / 255.f);
+            u1i(p, "uMode", (int)camera_chroma.mode);
+            u1f(p, "uOverlayAlpha", 1.f);
+        });
+    }
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return main_fbo_.read_tex();

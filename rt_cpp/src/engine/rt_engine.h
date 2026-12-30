@@ -2,13 +2,19 @@
 #include <initializer_list>
 #include <string>
 #include <vector>
+#include <memory>
+#include <utility>
+#include <cstdint>
 #include "../audio/audio_analyzer.h"
 #include "../audio/segment.h"
 #include "../video/video_pool.h"
+#include "../video/camera_source.h"
 #include "../video/overlay_manager.h"
 #include "../effects/effect_chain.h"
 
 struct EngineSettings {
+    int camera_device = -1;
+    ChromaKeyParams camera_chroma{ChromaMode::Manual};
     float chaos             = 0.5f;
     float sensitivity       = 1.0f;
     float master_intensity  = 1.0f;
@@ -21,16 +27,8 @@ struct EngineSettings {
     //   1 = Cut        - случайные склейки на битах / импактах / дропах.
     int   cut_mode          = 1;
     bool  sequential        = false;  // легаси, оставлено ради старых пресетов
-    float ck_tolerance      = 30.f;
-    float ck_softness       = 5.f;
-    float ck_r = 0.f, ck_g = 255.f, ck_b = 0.f;
-    int   ck_mode           = 0;   // 0=none 1=dominant 2=secondary 3=manual
-    bool  ck_gate_fx        = false;
-    int   ck_gate_mode      = 0;   // 0=foreground, 1=background
-    int   gate_ck_mode      = 3;   // собственный chroma mode для гейтинга (3=manual)
-    float gate_ck_tolerance = 30.f;
-    float gate_ck_softness  = 5.f;
-    float gate_ck_r = 0.f, gate_ck_g = 255.f, gate_ck_b = 0.f;
+    ChromaKeyParams overlay_chroma;
+    FxGateParams fx_gate{false, 0, {ChromaMode::Manual}};
     int   aspect_mode       = 1;   // AspectMode: 0=Contain 1=Cover 2=Stretch 3=Native
     // зеркало на выводе: output-окно и bare-режим, но не превью в GUI
     bool  out_mirror_h      = false;
@@ -61,8 +59,8 @@ struct EngineSettings {
 struct Scene {
     std::string        name;
     EngineSettings     settings;
-    std::vector<bool>  source_muted;
-    int                active_source = -1;
+    std::vector<std::pair<uint64_t, bool>> source_muted;
+    uint64_t active_source = 0;
     bool               occupied      = false;
 };
 
@@ -101,6 +99,8 @@ public:
 
     AudioAnalyzer&  audio()    { return audio_; }
     VideoPool&      video()    { return pool_; }
+    bool set_camera_overlay(int index);
+    int camera_overlay() const { return camera_index_; }
     OverlayManager& overlays() { return overlays_; }
 
     Segment current_segment() const { return last_segment_; }
@@ -120,6 +120,8 @@ public:
 private:
     AudioAnalyzer  audio_;
     VideoPool      pool_;
+    std::shared_ptr<CameraSource> camera_overlay_;
+    int camera_index_ = -1;
     OverlayManager overlays_;
     EffectChain    fx_;
 
@@ -144,6 +146,8 @@ private:
 
     // Состояние активного оверлея (значения фиксируются по биту и держатся между кадрами)
     GLuint current_overlay_tex_ = 0;
+    KeyColors current_overlay_colors_{};
+    size_t overlay_generation_ = 0;
     float  current_overlay_x_   = 0.f;
     float  current_overlay_y_   = 0.f;
     float  current_overlay_w_   = 0.3f;

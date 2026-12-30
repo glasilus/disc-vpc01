@@ -10,6 +10,7 @@ uniform float uSoftness;    // мягкость края 0..1
 uniform vec3  uKeyColor;    // ключевой цвет в RGB [0..1]
 uniform int   uMode;        // 0=нет,1=доминантный,2=вторичный,3=вручную
 uniform float uOverlayAlpha;
+uniform int uFlipOverlay;
 
 vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0,-1.0/3.0,2.0/3.0,-1.0);
@@ -30,7 +31,9 @@ void main() {
         FragColor = base; return;
     }
 
-    vec4 ov = texture(uOverlay, rel);
+    vec2 uv = rel;
+    if (uFlipOverlay != 0) uv.y = 1.0 - uv.y;
+    vec4 ov = texture(uOverlay, uv);
 
     // Маска стартует с собственной альфы оверлея. Chroma key дополнительно
     // ослабляет её при uMode != 0; при uMode == 0 оверлей просто накладывается.
@@ -40,9 +43,13 @@ void main() {
         vec3  ov_hsv  = rgb2hsv(ov.rgb);
         float hue_diff = abs(ov_hsv.x - key_hsv.x);
         hue_diff = min(hue_diff, 1.0 - hue_diff);
+        if (key_hsv.y < 0.1) hue_diff = length(ov.rgb - uKeyColor) / 1.73205;
+        else hue_diff = max(hue_diff, max(0.0, 0.1 - ov_hsv.y) * 2.0);
         // Пиксели, близкие по оттенку к ключевому, маскируются (alpha → 0);
         // далёкие остаются (alpha → 1).
-        float alpha = smoothstep(uTolerance - uSoftness, uTolerance, hue_diff);
+        float alpha = uSoftness > 0.0
+            ? smoothstep(uTolerance - uSoftness, uTolerance, hue_diff)
+            : step(uTolerance, hue_diff);
         mask *= alpha;
     }
     mask *= uOverlayAlpha;

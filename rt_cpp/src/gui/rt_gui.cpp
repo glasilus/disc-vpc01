@@ -239,7 +239,7 @@ void RtGui::render(EngineSettings& settings, float fps, GLuint display_tex) {
     ImGui::SameLine(0.f, kGap);
     ImGui::BeginChild("##sources", {narrow, ctrl_h}, true);
     Win95::title_bar("Video / Overlays");
-    draw_video_panel();
+    draw_video_panel(settings);
     ImGui::Separator();
     draw_overlay_panel(settings);
     ImGui::Separator();
@@ -477,24 +477,30 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
                         fx_bank_ + 1, ((int)FxId::COUNT + 9) / 10);
 
     // Гейт FX-региона: собственный chroma key, не зависит от overlay chroma.
-    int gate = s.ck_gate_fx ? (s.ck_gate_mode == 1 ? 2 : 1) : 0;
+    int gate = s.fx_gate.enabled ? (s.fx_gate.region == 1 ? 2 : 1) : 0;
     static const char* kGateLabels[] = {"Everywhere", "Foreground only", "Background only"};
     ImGui::SetNextItemWidth(150.f);
     if (ImGui::Combo("FX Region", &gate, kGateLabels, 3)) {
-        s.ck_gate_fx   = (gate != 0);
-        s.ck_gate_mode = (gate == 2) ? 1 : 0;
+        s.fx_gate.enabled = (gate != 0);
+        s.fx_gate.region = (gate == 2) ? 1 : 0;
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Limit effects to the keyed foreground or background.\nUses its own chroma key settings below.");
     if (gate != 0) {
         static const char* ck_modes[] = {"None","Dominant","Secondary","Manual"};
         ImGui::SetNextItemWidth(120.f);
-        ImGui::Combo("Gate Key##gck", &s.gate_ck_mode, ck_modes, 4);
-        if (s.gate_ck_mode != 0) {
-            ImGui::SliderFloat("Tolerance##gck",  &s.gate_ck_tolerance, 0.f, 90.f, "%.1f");
-            ImGui::SliderFloat("Softness##gck",   &s.gate_ck_softness,  0.f, 30.f, "%.1f");
-            if (s.gate_ck_mode == 3)
-                ImGui::ColorEdit3("Key Color##gck", &s.gate_ck_r);
+        auto& key = s.fx_gate.key;
+        int mode = (int)key.mode;
+        if (ImGui::Combo("Gate Key##gck", &mode, ck_modes, 4)) key.mode = (ChromaMode)mode;
+        if (mode != 0) {
+            ImGui::SliderFloat("Tolerance##gck",  &key.tolerance, 0.f, 90.f, "%.1f");
+            ImGui::SliderFloat("Softness##gck",   &key.softness,  0.f, 30.f, "%.1f");
+            if (mode == 3) {
+                float color[] = {key.r / 255.f, key.g / 255.f, key.b / 255.f};
+                if (ImGui::ColorEdit3("Key Color##gck", color)) {
+                    key.r = color[0] * 255.f; key.g = color[1] * 255.f; key.b = color[2] * 255.f;
+                }
+            }
         }
     }
     ImGui::Separator();
@@ -533,7 +539,7 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
     }
 }
 
-void RtGui::draw_video_panel() {
+void RtGui::draw_video_panel(EngineSettings& settings) {
     ImGui::TextUnformatted("SOURCES");
     ImGui::Separator();
 
@@ -587,6 +593,27 @@ void RtGui::draw_video_panel() {
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(128, 0, 0, 255));
         ImGui::TextWrapped("%s", cam_err_.c_str());
         ImGui::PopStyleColor();
+    }
+
+    const char* camera_label = "Off";
+    for (const auto& c : cached_cams)
+        if (c.index == engine_->camera_overlay()) camera_label = c.name.c_str();
+    if (ImGui::BeginCombo("Camera overlay", camera_label)) {
+        if (ImGui::Selectable("Off", engine_->camera_overlay() < 0)) {
+            engine_->set_camera_overlay(-1);
+            settings.camera_device = -1;
+        }
+        for (const auto& c : cached_cams) {
+            if (ImGui::Selectable(c.name.c_str(), engine_->camera_overlay() == c.index)) {
+                if (engine_->set_camera_overlay(c.index)) {
+                    settings.camera_device = c.index;
+                    cam_err_.clear();
+                } else {
+                    cam_err_ = "Cannot open \"" + c.name + "\" - see vpc01rt.log";
+                }
+            }
+        }
+        ImGui::EndCombo();
     }
 
     ImGui::SameLine();
@@ -710,17 +737,37 @@ void RtGui::draw_overlay_panel(EngineSettings& s) {
 // Отдельная опция "гейтить эффекты по этой маске" живёт в панели Effects,
 // т.к. она про область применения эффектов, а не про сам ключ оверлея.
 void RtGui::draw_chroma_panel(EngineSettings& s) {
+    ImGui::TextUnformatted("CAMERA CHROMA KEY");
+    auto& key = s.camera_chroma;
+    bool camera_key = key.mode != ChromaMode::None;
+    if (ImGui::Checkbox("Key camera##cam", &camera_key))
+        key.mode = camera_key ? ChromaMode::Manual : ChromaMode::None;
+    if (camera_key) {
+        float color[] = {key.r / 255.f, key.g / 255.f, key.b / 255.f};
+        if (ImGui::ColorEdit3("Key color##cam", color)) {
+            key.r = color[0] * 255.f; key.g = color[1] * 255.f; key.b = color[2] * 255.f;
+        }
+        ImGui::SliderFloat("Tolerance##cam", &key.tolerance, 0.f, 90.f, "%.1f");
+        ImGui::SliderFloat("Softness##cam", &key.softness, 0.f, 30.f, "%.1f");
+    }
+    ImGui::Separator();
     ImGui::TextUnformatted("OVERLAY CHROMA KEY");
     ImGui::Separator();
     static const char* ck_modes[] = {"None","Dominant","Secondary","Manual"};
-    ImGui::Combo("Key##ck", &s.ck_mode, ck_modes, 4);
+    auto& overlay = s.overlay_chroma;
+    int mode = (int)overlay.mode;
+    if (ImGui::Combo("Key##ck", &mode, ck_modes, 4)) overlay.mode = (ChromaMode)mode;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Keys a colour OUT of the overlay image so the video shows through there.");
-    if (s.ck_mode != 0) {
-        ImGui::SliderFloat("Tolerance",   &s.ck_tolerance, 0.f, 90.f, "%.1f");
-        ImGui::SliderFloat("Softness##ck",&s.ck_softness,  0.f, 30.f, "%.1f");
-        if (s.ck_mode == 3)
-            ImGui::ColorEdit3("Key Color", &s.ck_r);
+    if (mode != 0) {
+        ImGui::SliderFloat("Tolerance",   &overlay.tolerance, 0.f, 90.f, "%.1f");
+        ImGui::SliderFloat("Softness##ck",&overlay.softness,  0.f, 30.f, "%.1f");
+        if (mode == 3) {
+            float color[] = {overlay.r / 255.f, overlay.g / 255.f, overlay.b / 255.f};
+            if (ImGui::ColorEdit3("Key Color", color)) {
+                overlay.r = color[0] * 255.f; overlay.g = color[1] * 255.f; overlay.b = color[2] * 255.f;
+            }
+        }
     }
 }
 
@@ -968,10 +1015,11 @@ void RtGui::recall_scene(int idx, EngineSettings& s) {
     s = sc.settings;
     auto& pool = engine_->video();
     for (int i = 0; i < pool.size(); i++) {
-        bool m = (i < (int)sc.source_muted.size()) ? sc.source_muted[i] : false;
-        pool.set_muted(i, m);
+        pool.set_muted(i, false);
+        for (const auto& entry : sc.source_muted)
+            if (entry.first == pool.source_id(i)) pool.set_muted(i, entry.second);
     }
-    pool.set_active(sc.active_source);
+    pool.set_active(pool.index_of(sc.active_source));
     current_scene_ = idx;
 }
 
@@ -980,10 +1028,10 @@ void RtGui::store_scene(int idx, const EngineSettings& s) {
     Scene& sc = scenes_[idx];
     sc.settings = s;
     auto& pool = engine_->video();
-    sc.source_muted.resize(pool.size());
+    sc.source_muted.clear();
     for (int i = 0; i < pool.size(); i++)
-        sc.source_muted[i] = pool.is_muted(i);
-    sc.active_source = pool.active();
+        sc.source_muted.emplace_back(pool.source_id(i), pool.is_muted(i));
+    sc.active_source = pool.source_id(pool.active());
     sc.name = "Scene " + std::to_string(idx + 1);
     sc.occupied = true;
     current_scene_ = idx;

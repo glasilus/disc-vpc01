@@ -136,6 +136,7 @@ public:
         float               overlay_x, float overlay_y,
         float               overlay_w, float overlay_h,
         const ChromaKeyParams& chroma,
+        const FxGateParams& gate,
         float               overlay_alpha,
         const Segment&      seg,
         const AudioStats&   stats,
@@ -143,7 +144,9 @@ public:
         float               master_intensity,
         float               time_sec,
         float               dt,
-        EffectParams        params[(int)FxId::COUNT]
+        EffectParams        params[(int)FxId::COUNT],
+        GLuint camera_tex, int camera_w, int camera_h,
+        const ChromaKeyParams& camera_chroma
     );
 
     int width()  const { return main_fbo_.width; }
@@ -182,6 +185,9 @@ private:
     // чтобы затухать обратно к необработанному изображению.
     GLuint dry_fbo_ = 0;
     GLuint dry_tex_ = 0;
+    GLuint sample_fbo_ = 0, sample_tex_ = 0;
+    KeyColors gate_colors_{};
+    float next_sample_ = -1.f;
     GLuint prog_derivwarp_   = 0;
     GLuint prog_flash_       = 0;
     GLuint prog_stutter_     = 0;

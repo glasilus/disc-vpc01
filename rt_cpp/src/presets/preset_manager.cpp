@@ -80,32 +80,40 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("out_fade_sec"))       out.out_fade_sec      = std::clamp(j["out_fade_sec"].get<float>(), 0.1f, 5.f);
     if (j.contains("overlay_placement"))  out.overlay_placement = std::clamp(j["overlay_placement"].get<int>(), 0, 2);
     if (j.contains("overlay_scale"))      out.overlay_scale     = j["overlay_scale"].get<float>();
+    out.camera_device = std::max(-1, j.value("camera_device", -1));
+    out.camera_chroma.mode = j.value("camera_key", true) ? ChromaMode::Manual : ChromaMode::None;
+    if (j.contains("camera_tolerance")) out.camera_chroma.tolerance = std::clamp(j["camera_tolerance"].get<float>(), 0.f, 90.f);
+    if (j.contains("camera_softness")) out.camera_chroma.softness = std::clamp(j["camera_softness"].get<float>(), 0.f, 30.f);
+    if (j.contains("camera_color") && j["camera_color"].is_array() && j["camera_color"].size() == 3) {
+        auto color = [&](int i) { return std::clamp(j["camera_color"][i].get<float>(), 0.f, 1.f) * 255.f; };
+        out.camera_chroma.r = color(0); out.camera_chroma.g = color(1); out.camera_chroma.b = color(2);
+    }
     if (j.contains("ck_mode")) {
         std::string m = j["ck_mode"].get<std::string>();
-        if      (m == "none")      out.ck_mode = 0;
-        else if (m == "dominant")  out.ck_mode = 1;
-        else if (m == "secondary") out.ck_mode = 2;
-        else if (m == "manual")    out.ck_mode = 3;
+        if      (m == "none")      out.overlay_chroma.mode = ChromaMode::None;
+        else if (m == "dominant")  out.overlay_chroma.mode = ChromaMode::Dominant;
+        else if (m == "secondary") out.overlay_chroma.mode = ChromaMode::Secondary;
+        else if (m == "manual")    out.overlay_chroma.mode = ChromaMode::Manual;
     }
-    if (j.contains("ck_tolerance")) out.ck_tolerance = j["ck_tolerance"].get<float>();
-    if (j.contains("ck_softness"))  out.ck_softness  = j["ck_softness"].get<float>();
-    if (j.contains("ck_r"))         out.ck_r         = j["ck_r"].get<float>();
-    if (j.contains("ck_g"))         out.ck_g         = j["ck_g"].get<float>();
-    if (j.contains("ck_b"))         out.ck_b         = j["ck_b"].get<float>();
-    if (j.contains("ck_gate_fx"))   out.ck_gate_fx   = j["ck_gate_fx"].get<bool>();
-    if (j.contains("ck_gate_mode")) out.ck_gate_mode = j["ck_gate_mode"].get<int>();
+    if (j.contains("ck_tolerance")) out.overlay_chroma.tolerance = j["ck_tolerance"].get<float>();
+    if (j.contains("ck_softness"))  out.overlay_chroma.softness = j["ck_softness"].get<float>();
+    if (j.contains("ck_r"))         out.overlay_chroma.r = j["ck_r"].get<float>();
+    if (j.contains("ck_g"))         out.overlay_chroma.g = j["ck_g"].get<float>();
+    if (j.contains("ck_b"))         out.overlay_chroma.b = j["ck_b"].get<float>();
+    if (j.contains("ck_gate_fx"))   out.fx_gate.enabled = j["ck_gate_fx"].get<bool>();
+    if (j.contains("ck_gate_mode")) out.fx_gate.region = std::clamp(j["ck_gate_mode"].get<int>(), 0, 1);
     if (j.contains("gate_ck_mode")) {
         std::string m = j["gate_ck_mode"].get<std::string>();
-        if      (m == "none")      out.gate_ck_mode = 0;
-        else if (m == "dominant")  out.gate_ck_mode = 1;
-        else if (m == "secondary") out.gate_ck_mode = 2;
-        else if (m == "manual")    out.gate_ck_mode = 3;
+        if      (m == "none")      out.fx_gate.key.mode = ChromaMode::None;
+        else if (m == "dominant")  out.fx_gate.key.mode = ChromaMode::Dominant;
+        else if (m == "secondary") out.fx_gate.key.mode = ChromaMode::Secondary;
+        else if (m == "manual")    out.fx_gate.key.mode = ChromaMode::Manual;
     }
-    if (j.contains("gate_ck_tolerance")) out.gate_ck_tolerance = j["gate_ck_tolerance"].get<float>();
-    if (j.contains("gate_ck_softness"))  out.gate_ck_softness  = j["gate_ck_softness"].get<float>();
-    if (j.contains("gate_ck_r"))         out.gate_ck_r         = j["gate_ck_r"].get<float>();
-    if (j.contains("gate_ck_g"))         out.gate_ck_g         = j["gate_ck_g"].get<float>();
-    if (j.contains("gate_ck_b"))         out.gate_ck_b         = j["gate_ck_b"].get<float>();
+    if (j.contains("gate_ck_tolerance")) out.fx_gate.key.tolerance = j["gate_ck_tolerance"].get<float>();
+    if (j.contains("gate_ck_softness"))  out.fx_gate.key.softness = j["gate_ck_softness"].get<float>();
+    if (j.contains("gate_ck_r"))         out.fx_gate.key.r = j["gate_ck_r"].get<float>();
+    if (j.contains("gate_ck_g"))         out.fx_gate.key.g = j["gate_ck_g"].get<float>();
+    if (j.contains("gate_ck_b"))         out.fx_gate.key.b = j["gate_ck_b"].get<float>();
 
     if (j.contains("fx_state")) {
         auto& fx = j["fx_state"];
@@ -149,20 +157,25 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     j["out_fade_sec"]     = s.out_fade_sec;
     j["overlay_placement"]= s.overlay_placement;
     j["overlay_scale"]    = s.overlay_scale;
-    j["ck_mode"]          = ck_modes[std::clamp(s.ck_mode, 0, 3)];
-    j["ck_tolerance"]     = s.ck_tolerance;
-    j["ck_softness"]      = s.ck_softness;
-    j["ck_r"]             = s.ck_r;
-    j["ck_g"]             = s.ck_g;
-    j["ck_b"]             = s.ck_b;
-    j["ck_gate_fx"]       = s.ck_gate_fx;
-    j["ck_gate_mode"]     = s.ck_gate_mode;
-    j["gate_ck_mode"]     = ck_modes[std::clamp(s.gate_ck_mode, 0, 3)];
-    j["gate_ck_tolerance"]= s.gate_ck_tolerance;
-    j["gate_ck_softness"] = s.gate_ck_softness;
-    j["gate_ck_r"]        = s.gate_ck_r;
-    j["gate_ck_g"]        = s.gate_ck_g;
-    j["gate_ck_b"]        = s.gate_ck_b;
+    j["camera_device"] = s.camera_device;
+    j["camera_key"] = s.camera_chroma.mode != ChromaMode::None;
+    j["camera_tolerance"] = s.camera_chroma.tolerance;
+    j["camera_softness"] = s.camera_chroma.softness;
+    j["camera_color"] = {s.camera_chroma.r / 255.f, s.camera_chroma.g / 255.f, s.camera_chroma.b / 255.f};
+    j["ck_mode"]          = ck_modes[(int)s.overlay_chroma.mode];
+    j["ck_tolerance"]     = s.overlay_chroma.tolerance;
+    j["ck_softness"]      = s.overlay_chroma.softness;
+    j["ck_r"]             = s.overlay_chroma.r;
+    j["ck_g"]             = s.overlay_chroma.g;
+    j["ck_b"]             = s.overlay_chroma.b;
+    j["ck_gate_fx"]       = s.fx_gate.enabled;
+    j["ck_gate_mode"]     = s.fx_gate.region;
+    j["gate_ck_mode"]     = ck_modes[(int)s.fx_gate.key.mode];
+    j["gate_ck_tolerance"]= s.fx_gate.key.tolerance;
+    j["gate_ck_softness"] = s.fx_gate.key.softness;
+    j["gate_ck_r"]        = s.fx_gate.key.r;
+    j["gate_ck_g"]        = s.fx_gate.key.g;
+    j["gate_ck_b"]        = s.fx_gate.key.b;
 
     json fx;
     for (int i = 0; i < (int)FxId::COUNT; ++i) {

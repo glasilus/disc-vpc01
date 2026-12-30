@@ -28,12 +28,33 @@ void RtEngine::set_canvas_size(int w, int h) {
 }
 
 void RtEngine::destroy() {
+    camera_overlay_.reset();
+    pool_.clear();
+    overlays_.clear();
     fx_.destroy();
     if (black_tex_) { glDeleteTextures(1, &black_tex_); black_tex_ = 0; }
     audio_.stop();
 }
 
+bool RtEngine::set_camera_overlay(int index) {
+    if (index == camera_index_) return true;
+    if (index < 0) {
+        camera_overlay_.reset();
+        camera_index_ = -1;
+        return true;
+    }
+    auto camera = pool_.camera(index);
+    if (!camera) return false;
+    camera_overlay_ = std::move(camera);
+    camera_index_ = index;
+    return true;
+}
+
 GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
+    if (settings.camera_device != camera_index_ && !set_camera_overlay(settings.camera_device)) {
+        fprintf(stderr, "[camera] cannot open overlay #%d\n", settings.camera_device);
+        settings.camera_device = camera_index_;
+    }
     elapsed_time_   += dt;
     time_since_cut_ += dt;
 
@@ -56,7 +77,9 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     // текстуры, на которые указывает last_frame_tex_, и "замороженная" картинка
     // будет заметно плыть. Поток декодера просто заблокируется на очереди, когда
     // забьётся его CPU-буфер (~0.1 сек запаса) - это нормально.
-    if (!freeze) pool_.pump_uploads();
+    if (!freeze) {
+        pool_.pump_uploads(camera_overlay_.get());
+    }
 
     GLuint frame_tex = 0;
     int    frame_w = 0, frame_h = 0;
@@ -147,6 +170,10 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     }
 
     // ── Оверлей ───────────────────────────────────────────────────────────────
+    if (overlay_generation_ != overlays_.generation()) {
+        overlay_generation_ = overlays_.generation();
+        current_overlay_tex_ = 0;
+    }
     if (settings.overlay_intensity <= 0.01f || overlays_.empty()) {
         current_overlay_tex_ = 0;
     } else {
@@ -164,6 +191,7 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
                 const OverlayEntry* ov = overlays_.random_entry();
                 if (ov) {
                     current_overlay_tex_ = ov->tex;
+                    current_overlay_colors_ = ov->colors;
                     float s = std::clamp(settings.overlay_scale, 0.1f, 1.f);
                     float scale = s * 0.6f + (float)rand() / RAND_MAX * s * 0.4f;
                     current_overlay_w_ = scale;
@@ -193,26 +221,16 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     }
 
     // ── Chroma key ────────────────────────────────────────────────────────────
-    ChromaKeyParams ck;
-    ck.mode      = (ChromaMode)settings.ck_mode;
-    ck.tolerance = settings.ck_tolerance;
-    ck.softness  = settings.ck_softness;
-    ck.r = settings.ck_r; ck.g = settings.ck_g; ck.b = settings.ck_b;
-    ck.gate_fx   = settings.ck_gate_fx;
-    ck.gate_mode = settings.ck_gate_mode;
-    ck.gate_ck_mode      = (ChromaMode)settings.gate_ck_mode;
-    ck.gate_ck_tolerance = settings.gate_ck_tolerance;
-    ck.gate_ck_softness  = settings.gate_ck_softness;
-    ck.gate_ck_r = settings.gate_ck_r;
-    ck.gate_ck_g = settings.gate_ck_g;
-    ck.gate_ck_b = settings.gate_ck_b;
+    auto ck = resolve_key(settings.overlay_chroma, current_overlay_colors_);
 
     // ── Применение эффектов ───────────────────────────────────────────────────
+    int camera_w = 0, camera_h = 0;
+    GLuint camera_tex = camera_overlay_ ? camera_overlay_->get_sequential_frame(0, 0, &camera_w, &camera_h) : 0;
     AspectMode am = (AspectMode)settings.aspect_mode;
     return fx_.apply(
         frame_tex, frame_w, frame_h, am,
         current_overlay_tex_, current_overlay_x_, current_overlay_y_,
-        current_overlay_w_, current_overlay_h_, ck,
+        current_overlay_w_, current_overlay_h_, ck, settings.fx_gate,
         settings.overlay_intensity,
         last_segment_,
         last_stats_,
@@ -220,6 +238,6 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
         settings.master_intensity,
         elapsed_time_,
         dt,
-        settings.fx
+        settings.fx, camera_tex, camera_w, camera_h, settings.camera_chroma
     );
 }

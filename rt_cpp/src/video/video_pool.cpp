@@ -12,6 +12,7 @@ void VideoPool::add_source(const std::string& path) {
     if (src->is_open()) {
         paths_.push_back(path);
         sources_.push_back(std::move(src));
+        ids_.push_back(next_id_++);
         muted_.push_back(false);
     } else {
         fprintf(stderr, "[pool] failed to open: %s\n", path.c_str());
@@ -24,6 +25,7 @@ void VideoPool::add_image(const std::string& path) {
     if (src->is_open()) {
         paths_.push_back(path);
         sources_.push_back(std::move(src));
+        ids_.push_back(next_id_++);
         muted_.push_back(false);
     } else {
         fprintf(stderr, "[pool] failed to open image: %s\n", path.c_str());
@@ -31,42 +33,65 @@ void VideoPool::add_image(const std::string& path) {
 }
 
 void VideoPool::add_camera(int device_index) {
-    auto src = std::make_unique<CameraSource>(device_index);
-    if (src->is_open()) {
+    auto src = camera(device_index);
+    if (src) {
+        if (std::find(sources_.begin(), sources_.end(), src) != sources_.end()) return;
         paths_.push_back(src->label());
         sources_.push_back(std::move(src));
+        ids_.push_back(next_id_++);
         muted_.push_back(false);
     } else {
         fprintf(stderr, "[pool] failed to open camera #%d\n", device_index);
     }
 }
 
+std::shared_ptr<CameraSource> VideoPool::camera(int device_index) {
+    if (device_index < 0) return {};
+    auto& cached = cameras_[device_index];
+    if (auto src = cached.lock()) return src;
+    auto src = std::make_shared<CameraSource>(device_index);
+    if (!src->is_open()) return {};
+    cached = src;
+    return src;
+}
+
 void VideoPool::add_frame_source(std::unique_ptr<IFrameSource> src, const std::string& display_label) {
     if (!src || !src->is_open()) return;
     paths_.push_back(display_label);
     sources_.push_back(std::move(src));
+    ids_.push_back(next_id_++);
     muted_.push_back(false);
 }
 
 void VideoPool::remove(int idx) {
     if (idx < 0 || idx >= (int)sources_.size()) return;
     sources_.erase(sources_.begin() + idx);
+    ids_.erase(ids_.begin() + idx);
     paths_.erase(paths_.begin() + idx);
     muted_.erase(muted_.begin() + idx);
     if (active_idx_ == idx)       active_idx_ = -1;
     else if (active_idx_ > idx)   active_idx_--;
+    if (cut_source_idx_ > idx) --cut_source_idx_;
+    if (round_robin_ > idx) --round_robin_;
     if (cut_source_idx_ >= (int)sources_.size()) cut_source_idx_ = 0;
     if (round_robin_ >= (int)sources_.size())    round_robin_ = 0;
 }
 
 void VideoPool::clear() {
     sources_.clear();
+    ids_.clear();
     paths_.clear();
     muted_.clear();
     round_robin_      = 0;
+    cut_source_idx_   = 0;
     rr_loop_baseline_ = 0;
     rr_hold_frames_   = 0;
     active_idx_       = -1;
+}
+
+int VideoPool::index_of(uint64_t id) const {
+    auto it = std::find(ids_.begin(), ids_.end(), id);
+    return it == ids_.end() ? -1 : (int)(it - ids_.begin());
 }
 
 void VideoPool::set_muted(int idx, bool m) {
@@ -113,10 +138,15 @@ void VideoPool::set_active(int idx) {
     }
 }
 
-void VideoPool::pump_uploads() {
+void VideoPool::pump_uploads(IFrameSource* extra) {
+    bool extra_pumped = false;
     for (int i = 0; i < (int)sources_.size(); i++) {
-        if (!muted_[i]) sources_[i]->pump_uploads();
+        if (!muted_[i]) {
+            sources_[i]->pump_uploads();
+            if (sources_[i].get() == extra) extra_pumped = true;
+        }
     }
+    if (extra && !extra_pumped) extra->pump_uploads();
 }
 
 GLuint VideoPool::get_random_frame(int w, int h, int* out_w, int* out_h) {
