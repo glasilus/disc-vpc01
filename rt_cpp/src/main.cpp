@@ -40,6 +40,7 @@
 #include "gui/output_window.h"
 #include "presets/preset_manager.h"
 #include "control/midi_control.h"
+#include "control/tablet.h"
 #include "core/log.h"
 
 // Встроенные байты AUDIO.png (генерируются cmake/embed_binary.cmake во
@@ -339,6 +340,131 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
     }
 }
 
+static void tablet_command(const nlohmann::json& cmd, App& app) {
+    try {
+        auto op = cmd.value("op", std::string());
+        auto& s = *app.settings;
+        auto& engine = *app.engine;
+        if (op == "freeze") engine.freeze = !engine.freeze;
+        else if (op == "blackout") engine.blackout = !engine.blackout;
+        else if (op == "tap") register_tap(&app);
+        else if (op == "source_auto") engine.video().set_active(-1);
+        else if (op == "source_mute" || op == "source_solo" || op == "source_move" || op == "source_remove") {
+            auto& pool = engine.video();
+            int i = pool.index_of(cmd.at("id").get<uint64_t>());
+            if (i < 0) return;
+            if (op == "source_mute") pool.set_muted(i, cmd.at("value").get<bool>());
+            else if (op == "source_solo") pool.set_active(cmd.at("value").get<bool>() ? i : -1);
+            else if (op == "source_move") {
+                int direction = cmd.at("value").get<int>();
+                if (direction == -1 || direction == 1) pool.move(i, i + direction);
+            } else pool.remove(i);
+        } else if (op == "audio_device") app.gui->select_audio_device(cmd.at("id").get<int>());
+        else if (op == "audio_refresh") app.gui->refresh_audio_devices();
+        else if (op == "audio_run") app.gui->request_audio(cmd.at("value").get<bool>());
+        else if (op == "output_monitor" || op == "output_open") {
+            int count = 0;
+            glfwGetMonitors(&count);
+            int monitor = cmd.at("id").get<int>();
+            if (monitor >= 0 && monitor < count) {
+                if (op == "output_open") app.gui->request_output(monitor);
+                else app.gui->select_output_monitor(monitor);
+            }
+        } else if (op == "output_close") app.gui->request_output_close();
+        else if (op == "mirror_h") s.out_mirror_h = cmd.at("value").get<bool>();
+        else if (op == "mirror_v") s.out_mirror_v = cmd.at("value").get<bool>();
+        else if (op == "scene") {
+            int i = cmd.at("id").get<int>();
+            if (i >= 0 && i < kMaxScenes && *app.gui->scene_name(i)) app.gui->request_scene(i);
+        } else if (op == "preset") {
+            int i = cmd.at("id").get<int>();
+            if (i >= 0 && i < (int)app.gui->preset_names().size()) app.gui->request_preset_by_index(i);
+        } else if (op == "fx" || op == "fx_level") {
+            int i = cmd.at("id").get<int>();
+            if (i < 0 || i >= (int)FxId::COUNT) return;
+            if (op == "fx") s.fx[i].enabled = cmd.at("value").get<bool>();
+            else s.fx[i].intensity = std::clamp(cmd.at("value").get<float>(), 0.f, 1.f);
+        } else if (op == "camera_key") {
+            s.camera_chroma.mode = cmd.at("value").get<bool>() ? ChromaMode::Manual : ChromaMode::None;
+        } else if (op == "camera_device") {
+            int i = cmd.at("id").get<int>();
+            if (i >= -1) s.camera_device = i;
+        } else if (op == "camera_color") {
+            auto color = cmd.at("value").get<std::string>();
+            if (color.size() != 7 || color[0] != '#') return;
+            unsigned r, g, b;
+            if (std::sscanf(color.c_str() + 1, "%2x%2x%2x", &r, &g, &b) == 3) {
+                s.camera_chroma.r = (float)r; s.camera_chroma.g = (float)g; s.camera_chroma.b = (float)b;
+            }
+        } else if (op == "param") {
+            auto id = cmd.at("id").get<std::string>();
+            float v = cmd.at("value").get<float>();
+            if (id == "chaos") s.chaos = std::clamp(v, 0.f, 1.f);
+            else if (id == "intensity") s.master_intensity = std::clamp(v, 0.f, 1.f);
+            else if (id == "cut") s.cut_interval = std::clamp(v, 0.05f, 2.f);
+            else if (id == "threshold") s.sensitivity = std::clamp(v, 0.1f, 3.f);
+            else if (id == "camera_tolerance") s.camera_chroma.tolerance = std::clamp(v, 0.f, 90.f);
+            else if (id == "camera_softness") s.camera_chroma.softness = std::clamp(v, 0.f, 30.f);
+        }
+    } catch (const nlohmann::json::exception&) {}
+}
+
+static nlohmann::json tablet_state(const App& app, const std::vector<CameraInfo>& cameras) {
+    const auto& s = *app.settings;
+    auto& pool = app.engine->video();
+    nlohmann::json state;
+    state["freeze"] = app.engine->freeze;
+    state["blackout"] = app.engine->blackout;
+    state["params"] = {s.chaos, s.master_intensity, s.cut_interval, s.sensitivity};
+    state["active"] = pool.active();
+    state["sources"] = nlohmann::json::array();
+    for (int i = 0; i < pool.size(); ++i) {
+        const auto& path = pool.paths()[i];
+        std::string name = path;
+        if (path.empty() || path[0] != '[') {
+            auto u8 = std::filesystem::u8path(path).filename().u8string();
+            name.assign(u8.begin(), u8.end());
+        }
+        state["sources"].push_back({{"id", pool.source_id(i)}, {"name", name},
+                                    {"muted", pool.is_muted(i)}, {"solo", pool.active() == i}});
+    }
+    state["presets"] = app.gui->preset_names();
+    state["audio_running"] = app.engine->audio().is_running();
+    state["audio_error"] = app.engine->audio().error();
+    state["audio_device"] = app.gui->selected_device();
+    state["audio_devices"] = nlohmann::json::array();
+    for (const auto& device : app.gui->audio_devices())
+        state["audio_devices"].push_back({device.index, device.name});
+    state["output_open"] = app.output->is_open();
+    state["monitor"] = app.gui->requested_output_monitor();
+    state["monitors"] = nlohmann::json::array();
+    int monitor_count = 0;
+    GLFWmonitor** monitors = glfwGetMonitors(&monitor_count);
+    for (int i = 0; i < monitor_count; ++i) {
+        const char* name = glfwGetMonitorName(monitors[i]);
+        state["monitors"].push_back({i, name ? name : "Monitor"});
+    }
+    state["mirror_h"] = s.out_mirror_h;
+    state["mirror_v"] = s.out_mirror_v;
+    state["scene"] = app.gui->current_scene();
+    state["scenes"] = nlohmann::json::array();
+    for (int i = 0; i < kMaxScenes; ++i) state["scenes"].push_back(app.gui->scene_name(i));
+    state["effects"] = nlohmann::json::array();
+    for (int i = 0; i < (int)FxId::COUNT; ++i)
+        state["effects"].push_back({{"name", fx_label((FxId)i)}, {"enabled", s.fx[i].enabled}, {"intensity", s.fx[i].intensity}});
+    state["camera_key"] = s.camera_chroma.mode != ChromaMode::None;
+    state["camera_device"] = s.camera_device;
+    state["cameras"] = nlohmann::json::array();
+    for (const auto& camera : cameras) state["cameras"].push_back({camera.index, camera.name});
+    state["camera_tolerance"] = s.camera_chroma.tolerance;
+    state["camera_softness"] = s.camera_chroma.softness;
+    char color[8];
+    std::snprintf(color, sizeof(color), "#%02x%02x%02x", (unsigned)s.camera_chroma.r,
+                  (unsigned)s.camera_chroma.g, (unsigned)s.camera_chroma.b);
+    state["camera_color"] = color;
+    return state;
+}
+
 int main() {
 #if defined(__APPLE__)
     // .app, запущенный из Finder/Dock, наследует рабочую директорию "/", которая
@@ -453,6 +579,11 @@ int main() {
     midi.register_action("tap",         [&](){ register_tap(&app); });
     app.midi = &midi;
     gui.set_midi(&midi);
+    TabletControl tablet;
+    gui.set_tablet(&tablet);
+    double next_tablet_state = 0;
+    bool tablet_was_running = false;
+    std::vector<CameraInfo> tablet_cameras;
 
     // ── Основной цикл ─────────────────────────────────────────────────────────
     double prev_time = glfwGetTime();
@@ -465,6 +596,16 @@ int main() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         midi.poll();
+        if (tablet.running()) {
+            if (!tablet_was_running) tablet_cameras = enumerate_cameras();
+            for (const auto& cmd : tablet.commands()) tablet_command(cmd, app);
+            double time = glfwGetTime();
+            if (time >= next_tablet_state) {
+                tablet.publish(tablet_state(app, tablet_cameras));
+                next_tablet_state = time + 0.2;
+            }
+        }
+        tablet_was_running = tablet.running();
 
         // Закрытие output-окна через его собственные ESC / X - детектим здесь,
         // чтобы освободить окно из главного потока.
@@ -552,6 +693,7 @@ int main() {
 
 
     midi.save("midi.json");
+    tablet.stop();
     output.destroy();
     gui.shutdown();
     engine.destroy();

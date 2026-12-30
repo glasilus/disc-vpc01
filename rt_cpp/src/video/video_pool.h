@@ -16,6 +16,7 @@ public:
     std::shared_ptr<CameraSource> camera(int device_index);
     void add_frame_source(std::unique_ptr<IFrameSource> src, const std::string& display_label);
     void remove(int idx);
+    void move(int from, int to);
     void clear();
     bool empty() const { return sources_.empty(); }
     int  size()  const { return (int)sources_.size(); }

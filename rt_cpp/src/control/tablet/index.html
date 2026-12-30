@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disc VPC RT</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><strong>Disc VPC 01 · RT</strong><small id="status" role="status">Connecting…</small></header>
+  <main>
+    <section>
+      <h2>Live</h2>
+      <div class="grid" id="live"></div>
+      <div id="master"></div>
+    </section>
+    <section>
+      <h2>Audio input</h2><select id="audioDevice" aria-label="Audio input"></select>
+      <div class="grid"><button id="audioStart">Start</button><button id="audioStop">Stop</button><button id="audioRefresh">Refresh</button></div>
+      <p id="audioError" role="status"></p>
+      <h2>Video output</h2><select id="monitor" aria-label="Monitor"></select>
+      <div class="grid"><button id="outputOpen">Open</button><button id="outputClose">Close</button></div>
+      <div class="grid"><button id="mirrorH">Mirror H</button><button id="mirrorV">Mirror V</button></div>
+    </section>
+    <section class="source-panel">
+      <h2>Sources</h2>
+      <button id="sourceAuto">Automatic</button>
+      <div id="sources"></div>
+      <h2>Scenes</h2><div class="grid" id="scenes"></div>
+      <h2>Presets</h2><select id="presets" aria-label="Preset"></select>
+    </section>
+    <section>
+      <h2>Camera overlay</h2><select id="cameraDevice" aria-label="Camera"></select>
+      <div id="camera"></div>
+      <h2>Effects</h2>
+      <input id="search" placeholder="Find effect" aria-label="Find effect">
+      <div id="effects"></div>
+    </section>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

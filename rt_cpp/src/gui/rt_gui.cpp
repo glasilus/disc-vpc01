@@ -4,6 +4,7 @@
 #include "win95.h"
 #include "../control/midi_control.h"
 #include "../video/camera_source.h"
+#include "../control/tablet.h"
 #include <imgui.h>
 #include <cfloat>
 #include <imgui_impl_glfw.h>
@@ -256,6 +257,22 @@ void RtGui::render(EngineSettings& settings, float fps, GLuint display_tex) {
     draw_output_panel(settings);
     ImGui::Separator();
     draw_midi_panel();
+    if (tablet_) {
+        ImGui::Separator();
+        ImGui::TextUnformatted("TABLET CONTROL");
+        if (tablet_->running()) {
+            if (ImGui::Button("Stop tablet control")) tablet_->stop();
+            for (const auto& address : tablet_->addresses()) {
+                ImGui::TextWrapped("%s", address.c_str());
+                ImGui::PushID(address.c_str());
+                if (ImGui::SmallButton("Copy address")) ImGui::SetClipboardText(address.c_str());
+                ImGui::PopID();
+            }
+        } else {
+            if (ImGui::Button("Start tablet control")) tablet_->start();
+            if (!tablet_->error().empty()) ImGui::TextWrapped("%s", tablet_->error().c_str());
+        }
+    }
     ImGui::EndChild();
 
     ImGui::End();
@@ -632,6 +649,7 @@ void RtGui::draw_video_panel(EngineSettings& settings) {
 
     ImGui::BeginChild("##vlist", {0, 140}, true);
     int to_remove = -1;
+    int move_from = -1, move_to = -1;
     for (int i = 0; i < (int)paths.size(); ++i) {
         ImGui::PushID(i);
         bool muted = pool.is_muted(i);
@@ -647,6 +665,14 @@ void RtGui::draw_video_panel(EngineSettings& settings) {
         if (ImGui::SmallButton("X##d")) to_remove = i;
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove");
 
+        ImGui::SameLine();
+        ImGui::BeginDisabled(i == 0);
+        if (ImGui::SmallButton("^##up")) { move_from = i; move_to = i - 1; }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(i + 1 == pool.size());
+        if (ImGui::SmallButton("v##down")) { move_from = i; move_to = i + 1; }
+        ImGui::EndDisabled();
         ImGui::SameLine();
         // Source name + solo
         std::string name;
@@ -671,7 +697,36 @@ void RtGui::draw_video_panel(EngineSettings& settings) {
         ImGui::PopID();
     }
     if (to_remove >= 0) pool.remove(to_remove);
+    else if (move_from >= 0) pool.move(move_from, move_to);
     ImGui::EndChild();
+}
+
+const std::vector<AudioDevice>& RtGui::audio_devices() {
+    if (devices_dirty_) {
+        devices_ = engine_->audio().enumerate_devices();
+        devices_dirty_ = false;
+    }
+    return devices_;
+}
+
+void RtGui::select_audio_device(int index) {
+    const auto& devices = audio_devices();
+    int selected = -1;
+    if (index >= 0) {
+        for (int i = 0; i < (int)devices.size(); ++i)
+            if (devices[i].index == index) { selected = i; break; }
+        if (selected < 0) return;
+    }
+    if (selected == selected_device_) return;
+    selected_device_ = selected;
+    if (engine_->audio().is_running()) want_start_ = true;
+}
+
+void RtGui::refresh_audio_devices() {
+    if (engine_->audio().is_running()) return;
+    selected_device_ = -1;
+    engine_->audio().refresh_devices();
+    devices_dirty_ = true;
 }
 
 void RtGui::draw_audio_panel(EngineSettings& s) {
@@ -1030,6 +1085,11 @@ void RtGui::recall_scene(int idx, EngineSettings& s) {
     const Scene& sc = scenes_[idx];
     s = sc.settings;
     auto& pool = engine_->video();
+    int position = 0;
+    for (uint64_t id : sc.source_order) {
+        int index = pool.index_of(id);
+        if (index >= 0) pool.move(index, position++);
+    }
     for (int i = 0; i < pool.size(); i++) {
         pool.set_muted(i, false);
         for (const auto& entry : sc.source_muted)
@@ -1045,8 +1105,11 @@ void RtGui::store_scene(int idx, const EngineSettings& s) {
     sc.settings = s;
     auto& pool = engine_->video();
     sc.source_muted.clear();
-    for (int i = 0; i < pool.size(); i++)
+    sc.source_order.clear();
+    for (int i = 0; i < pool.size(); i++) {
         sc.source_muted.emplace_back(pool.source_id(i), pool.is_muted(i));
+        sc.source_order.push_back(pool.source_id(i));
+    }
     sc.active_source = pool.source_id(pool.active());
     sc.name = "Scene " + std::to_string(idx + 1);
     sc.occupied = true;

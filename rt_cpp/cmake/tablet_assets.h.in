@@ -1,0 +1,7 @@
+#pragma once
+
+static constexpr const char tablet_html[] = R"dvpc(@TABLET_HTML@)dvpc";
+static constexpr const char tablet_css[] = R"dvpc(@TABLET_CSS@)dvpc";
+static constexpr const char tablet_app[] = R"dvpc(@TABLET_APP@)dvpc";
+static constexpr const char tablet_state_js[] = R"dvpc(@TABLET_STATE@)dvpc";
+static constexpr const char tablet_controls[] = R"dvpc(@TABLET_CONTROLS@)dvpc";

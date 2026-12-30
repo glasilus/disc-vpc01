@@ -1,0 +1,55 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #c0c0c0; color: #111; font: 16px Arial, sans-serif; }
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  background: #000080;
+  color: white;
+}
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+}
+section { min-width: 0; padding: 12px; border: 2px outset #eee; }
+h2 { margin: 16px 0 12px; padding: 6px 9px; background: #000080; color: white; font-size: 18px; }
+h2:first-child { margin-top: 0; }
+button, select, input { font: inherit; }
+button, select {
+  min-height: 46px;
+  padding: 7px 10px;
+  border: 2px outset #eee;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #111;
+}
+button { cursor: pointer; touch-action: manipulation; }
+button.active { background: #000080; color: white; border-style: inset; }
+button:active { border-style: inset; }
+select, #search { width: 100%; }
+#search { min-height: 42px; }
+#status { font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 7px; }
+.control { margin: 10px 0; }
+.row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.row label { flex: 1; }
+.row output { min-width: 42px; text-align: right; }
+input[type=range] { width: 100%; min-height: 42px; accent-color: #000080; touch-action: pan-y; }
+.effect { border-top: 1px solid #888; padding: 8px 0; }
+.effect button { width: 100%; text-align: left; }
+.effect input { margin: 0; }
+#sourceAuto { width: 100%; }
+.source-panel { grid-column: 1 / -1; }
+.source { display: flex; gap: 5px; margin-top: 6px; }
+.source button { min-width: 44px; padding: 6px; }
+.source-name { flex: 1; align-self: center; text-align: left; overflow-wrap: anywhere; }
+.source button:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 420px) {
+  .source { flex-wrap: wrap; }
+  .source-name { flex-basis: 100%; }
+  .source button { flex: 1; }
+}

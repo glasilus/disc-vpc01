@@ -77,6 +77,29 @@ void VideoPool::remove(int idx) {
     if (round_robin_ >= (int)sources_.size())    round_robin_ = 0;
 }
 
+void VideoPool::move(int from, int to) {
+    if (from < 0 || to < 0 || from >= size() || to >= size() || from == to) return;
+    auto reorder = [from, to](auto& items) {
+        if (from < to)
+            std::rotate(items.begin() + from, items.begin() + from + 1, items.begin() + to + 1);
+        else
+            std::rotate(items.begin() + to, items.begin() + from, items.begin() + from + 1);
+    };
+    auto index = [from, to](int i) {
+        if (i == from) return to;
+        if (from < to && i > from && i <= to) return i - 1;
+        if (from > to && i >= to && i < from) return i + 1;
+        return i;
+    };
+    reorder(sources_);
+    reorder(ids_);
+    reorder(paths_);
+    reorder(muted_);
+    active_idx_ = index(active_idx_);
+    cut_source_idx_ = index(cut_source_idx_);
+    round_robin_ = index(round_robin_);
+}
+
 void VideoPool::clear() {
     sources_.clear();
     ids_.clear();

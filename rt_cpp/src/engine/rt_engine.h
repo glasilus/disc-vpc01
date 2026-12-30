@@ -60,6 +60,7 @@ struct Scene {
     std::string        name;
     EngineSettings     settings;
     std::vector<std::pair<uint64_t, bool>> source_muted;
+    std::vector<uint64_t> source_order;
     uint64_t active_source = 0;
     bool               occupied      = false;
 };

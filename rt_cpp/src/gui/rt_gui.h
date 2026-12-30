@@ -5,6 +5,7 @@
 
 struct GLFWwindow;
 class  MidiControl;
+class TabletControl;
 
 class RtGui {
 public:
@@ -14,6 +15,12 @@ public:
 
     // Связь с main, настраивается один раз при старте.
     void set_midi(MidiControl* m) { midi_ = m; }
+    void set_tablet(TabletControl* t) { tablet_ = t; }
+    const char* scene_name(int i) const {
+        return i >= 0 && i < kMaxScenes && scenes_[i].occupied ? scenes_[i].name.c_str() : "";
+    }
+    int current_scene() const { return current_scene_; }
+    const std::vector<std::string>& preset_names() const { return presets_.names(); }
     void set_fx_bank(int b)       { fx_bank_ = b; }
     // Переход к следующему пресету в списке (дергается из MIDI-действия).
     void request_next_preset();
@@ -27,6 +34,10 @@ public:
         if (selected_device_ < 0 || selected_device_ >= (int)devices_.size()) return -1;
         return devices_[selected_device_].index;
     }
+    const std::vector<AudioDevice>& audio_devices();
+    void select_audio_device(int index);
+    void refresh_audio_devices();
+    void request_audio(bool start) { if (start) want_start_ = true; else want_stop_ = true; }
 
     // Вызывается из GLFW drop-колбэка (кроссплатформенно). Добавляет видео,
     // а если в перетащенной папке есть изображения - грузит их как оверлеи.
@@ -36,6 +47,9 @@ public:
     bool want_output_open()          { bool v = want_out_open_;  want_out_open_  = false; return v; }
     bool want_output_close()         { bool v = want_out_close_; want_out_close_ = false; return v; }
     int  requested_output_monitor() const { return requested_monitor_; }
+    void select_output_monitor(int monitor) { requested_monitor_ = monitor; }
+    void request_output(int monitor) { requested_monitor_ = monitor; want_out_open_ = true; }
+    void request_output_close() { want_out_close_ = true; }
 
     // Загрузка пресета по нажатию цифровой клавиши. Список пресетов хранит
     // GUI, main просто пробрасывает сюда номер клавиши, а мы применяем его
@@ -55,6 +69,7 @@ public:
                      bool mirror_h = false, bool mirror_v = false);
 
 private:
+    TabletControl* tablet_ = nullptr;
     void draw_master_panel(EngineSettings& s);
     void draw_effects_panel(EngineSettings& s);
     void draw_effect_row(EngineSettings& s, int i, int bank_lo, int bank_hi);

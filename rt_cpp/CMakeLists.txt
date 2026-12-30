@@ -67,6 +67,17 @@ set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/effects/shaders")
 set(SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${SHADER_OUT}")
 
+set(TABLET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/control/tablet")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${TABLET_DIR}/index.html" "${TABLET_DIR}/style.css" "${TABLET_DIR}/app.js"
+    "${TABLET_DIR}/state.js" "${TABLET_DIR}/controls.js")
+file(READ "${TABLET_DIR}/index.html" TABLET_HTML)
+file(READ "${TABLET_DIR}/style.css" TABLET_CSS)
+file(READ "${TABLET_DIR}/app.js" TABLET_APP)
+file(READ "${TABLET_DIR}/state.js" TABLET_STATE)
+file(READ "${TABLET_DIR}/controls.js" TABLET_CONTROLS)
+configure_file(cmake/tablet_assets.h.in "${SHADER_OUT}/tablet_assets.h" @ONLY)
+
 set(SHADER_FILES
     passthrough canvas_place
     rgb_shift flash zoom_glitch mosaic scanlines negative interlace
@@ -137,6 +148,7 @@ set(SOURCES
     src/gui/win95.cpp
     src/presets/preset_manager.cpp
     src/control/midi_control.cpp
+    src/control/tablet.cpp
 )
 
 # Windows: compile the .rc resource into the PE so Explorer / taskbar pick
@@ -206,7 +218,7 @@ target_link_libraries(DiscVPC01-RT PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(DiscVPC01-RT PRIVATE ole32 uuid comdlg32 shell32 d3d11 dxgi shlwapi winmm version strmiids oleaut32)
+    target_link_libraries(DiscVPC01-RT PRIVATE ole32 uuid comdlg32 shell32 d3d11 dxgi shlwapi winmm version strmiids oleaut32 ws2_32 iphlpapi)
     if(MSVC)
         # WIN32 subsystem hides the console, but our entry point is int main().
         # Without /ENTRY the linker expects WinMain and fails with LNK2019.
