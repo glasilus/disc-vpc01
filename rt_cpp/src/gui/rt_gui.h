@@ -94,7 +94,6 @@ private:
 
     bool want_start_ = false;
     bool want_stop_  = false;
-    bool running_    = false;
 
     // Список аудиоустройств
     std::vector<AudioDevice> devices_;

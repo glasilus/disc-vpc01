@@ -300,7 +300,6 @@ void VideoSource::pump_uploads() {
 }
 
 GLuint VideoSource::get_random_frame(int /*w*/, int /*h*/, int* out_w, int* out_h) {
-    pump_uploads();
     if (tex_ready_count_ == 0) return 0;
     int idx = rand() % tex_ready_count_;
     if (out_w) *out_w = tex_w_[idx];
@@ -309,7 +308,6 @@ GLuint VideoSource::get_random_frame(int /*w*/, int /*h*/, int* out_w, int* out_
 }
 
 GLuint VideoSource::get_sequential_frame(int /*w*/, int /*h*/, int* out_w, int* out_h) {
-    pump_uploads();
     if (tex_ready_count_ == 0) return 0;
     // Показываем самый свежий залитый слот. pump_uploads сама ограничена
     // темпом src_fps_, так что воспроизведение идет на нативной скорости

@@ -37,6 +37,8 @@ public:
     ~AudioAnalyzer();
 
     std::vector<AudioDevice> enumerate_devices();
+    bool refresh_devices();
+    const std::string& error() const { return error_; }
     bool   start(int device_index);
     void   stop();
     bool   is_running() const { return running_.load(); }
@@ -70,6 +72,8 @@ private:
     void analyze_window();
 
     PaStream*             stream_    = nullptr;
+    bool                  initialized_ = false;
+    std::string           error_;
     std::atomic<bool>     running_   = false;
 
     // FFTW (размер kFftSize)

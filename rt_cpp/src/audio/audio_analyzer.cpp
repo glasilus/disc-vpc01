@@ -61,7 +61,9 @@ static std::string lower_ascii(const std::string& s) {
 
 AudioAnalyzer::AudioAnalyzer() {
     PaError e = Pa_Initialize();
+    initialized_ = e == paNoError;
     if (e != paNoError) {
+        error_ = Pa_GetErrorText(e);
         fprintf(stderr, "[audio] Pa_Initialize failed: %s\n", Pa_GetErrorText(e));
     } else {
         fprintf(stderr, "[audio] Pa_Initialize OK (%s)\n", Pa_GetVersionText());
@@ -110,10 +112,21 @@ AudioAnalyzer::~AudioAnalyzer() {
     fftwf_destroy_plan(fft_plan_);
     fftwf_free(fft_in_);
     fftwf_free(fft_out_);
-    Pa_Terminate();
+    if (initialized_) Pa_Terminate();
+}
+
+bool AudioAnalyzer::refresh_devices() {
+    if (running_.load()) return false;
+    stop();
+    if (initialized_) Pa_Terminate();
+    PaError err = Pa_Initialize();
+    initialized_ = err == paNoError;
+    error_ = initialized_ ? std::string() : Pa_GetErrorText(err);
+    return initialized_;
 }
 
 std::vector<AudioDevice> AudioAnalyzer::enumerate_devices() {
+    if (!initialized_) return {};
     // 1) Собираем все устройства с input-каналами, имя в UTF-8 + инфо об API.
     std::vector<AudioDevice> all;
     int count = Pa_GetDeviceCount();
@@ -139,50 +152,36 @@ std::vector<AudioDevice> AudioAnalyzer::enumerate_devices() {
         all.push_back(std::move(d));
     }
 
-    // 2) Дедуп: группируем по базовому имени (без суффикса "[Loopback]",
-    //    в нижнем регистре), для каждой группы оставляем API с высшим приоритетом.
-    struct Best { int idx; int prio; };
-    std::unordered_map<std::string, Best> best;
-    for (int i = 0; i < (int)all.size(); ++i) {
-        const auto& d = all[i];
-        std::string key = lower_ascii(d.name);
-        // Помечаем loopback отдельным суффиксом ключа, чтобы микрофон "Foo"
-        // и "Foo (loopback)" не схлопывались в одну запись - а вот
-        // DirectSound "Foo" и MME "Foo" должны схлопнуться.
-        if (d.is_loopback) key += "#lb";
-        int prio = host_api_priority((PaHostApiTypeId)d.host_api_type);
-        auto it = best.find(key);
-        if (it == best.end() || prio > it->second.prio) {
-            best[key] = {i, prio};
-        }
-    }
-
-    // 3) Собираем финальный список, добавляя host API в имя, чтобы разные
-    //    физические устройства с одинаковым именем оставались различимыми.
-    std::vector<AudioDevice> result;
-    result.reserve(best.size());
-    for (auto& kv : best) {
-        AudioDevice d = all[kv.second.idx];
+    // Одинаковые имена у разных host API могут иметь разную работоспособность.
+    for (auto& d : all) {
         if (!d.host_api.empty())
             d.name = "[" + d.host_api + "] " + d.name;
-        result.push_back(std::move(d));
+        d.name += " #" + std::to_string(d.index);
     }
 
-    // 4) Стабильный порядок: сначала обычные устройства, loopback - в конце, дальше по алфавиту.
-    std::sort(result.begin(), result.end(), [](const AudioDevice& a, const AudioDevice& b){
+    std::sort(all.begin(), all.end(), [](const AudioDevice& a, const AudioDevice& b){
         if (a.is_loopback != b.is_loopback) return !a.is_loopback;
+        int ap = host_api_priority((PaHostApiTypeId)a.host_api_type);
+        int bp = host_api_priority((PaHostApiTypeId)b.host_api_type);
+        if (ap != bp) return ap > bp;
         return a.name < b.name;
     });
-    return result;
+    return all;
 }
 
 bool AudioAnalyzer::start(int device_index) {
     stop();
+    error_.clear();
+    if (!initialized_) {
+        error_ = "PortAudio is not initialized. Refresh devices to retry.";
+        return false;
+    }
 
     // Если GUI ещё ничего не выбрал, подбираем разумный дефолт сами.
     if (device_index < 0) {
         device_index = default_input_device();
         if (device_index < 0) {
+            error_ = "No default input device. Select an input or refresh devices.";
             fprintf(stderr, "[audio] no input device available\n");
             return false;
         }
@@ -191,6 +190,7 @@ bool AudioAnalyzer::start(int device_index) {
 
     const PaDeviceInfo* dev = Pa_GetDeviceInfo(device_index);
     if (!dev) {
+        error_ = "Input device is no longer available. Refresh devices.";
         fprintf(stderr, "[audio] invalid device index %d\n", device_index);
         return false;
     }
@@ -204,6 +204,7 @@ bool AudioAnalyzer::start(int device_index) {
     // родное число каналов (даунмикс в моно делаем уже в callback'е).
     int channels = 1;
     if (dev->maxInputChannels < 1) {
+        error_ = "Selected device has no input channels.";
         fprintf(stderr, "[audio] device has no input channels\n");
         return false;
     }
@@ -213,7 +214,7 @@ bool AudioAnalyzer::start(int device_index) {
     // WASAPI shared mode на современной Windows почти всегда работает на
     // 48 кГц и напрямую отклонит запрос 44.1 кГц.
     double requested_sr = (dev->defaultSampleRate >= 16000.0 &&
-                           dev->defaultSampleRate <= 96000.0)
+                           dev->defaultSampleRate <= 384000.0)
                         ? dev->defaultSampleRate : (double)kSampleRateDefault;
 
     // Перебираем пары (число каналов, frames_per_buffer, latency), пока
@@ -229,13 +230,16 @@ bool AudioAnalyzer::start(int device_index) {
         {channels, paFramesPerBufferUnspecified,     dev->defaultHighInputLatency, "ch=N fpb=auto high"},
         {1,        paFramesPerBufferUnspecified,     dev->defaultLowInputLatency,  "ch=1 fpb=auto low"},
         {1,        paFramesPerBufferUnspecified,     dev->defaultHighInputLatency, "ch=1 fpb=auto high"},
-        {std::min(dev->maxInputChannels, 2), paFramesPerBufferUnspecified,
+        {dev->maxInputChannels, paFramesPerBufferUnspecified,
                                                      dev->defaultHighInputLatency, "ch=max fpb=auto high"},
     };
 
     PaError last_err = paNoError;
     bool opened = false;
-    for (const auto& a : attempts) {
+    const double rates[] = {requested_sr, 48000.0, 44100.0};
+    for (int r = 0; r < 3 && !opened; ++r) {
+      if (r > 0 && rates[r] == rates[0]) continue;
+      for (const auto& a : attempts) {
         PaStreamParameters params{};
         params.device                    = device_index;
         params.channelCount              = a.ch;
@@ -244,22 +248,29 @@ bool AudioAnalyzer::start(int device_index) {
         params.hostApiSpecificStreamInfo = nullptr;
 
         PaError err = Pa_OpenStream(&stream_, &params, nullptr,
-                                    requested_sr, a.fpb, paClipOff,
+                                    rates[r], a.fpb, paClipOff,
                                     &AudioAnalyzer::pa_callback, this);
         if (err != paNoError) {
-            fprintf(stderr, "[audio] attempt \"%s\" failed: %s\n",
-                    a.tag, Pa_GetErrorText(err));
+            fprintf(stderr, "[audio] attempt \"%s\" sr=%.0f failed: %s\n",
+                    a.tag, rates[r], Pa_GetErrorText(err));
+            if (err == paUnanticipatedHostError) {
+                const PaHostErrorInfo* host = Pa_GetLastHostErrorInfo();
+                if (host) fprintf(stderr, "[audio] host error %ld: %s\n", host->errorCode,
+                                  host->errorText ? host->errorText : "?");
+            }
             last_err = err;
             stream_  = nullptr;
             continue;
         }
         channel_count_ = a.ch;
-        sample_rate_   = (int)requested_sr;
+        sample_rate_   = (int)rates[r];
         opened = true;
         fprintf(stderr, "[audio] opened with \"%s\" (sr=%d)\n", a.tag, sample_rate_);
         break;
+      }
     }
     if (!opened) {
+        error_ = Pa_GetErrorText(last_err);
         fprintf(stderr, "[audio] all Pa_OpenStream attempts failed; last error: %s\n",
                 Pa_GetErrorText(last_err));
         stream_ = nullptr;
@@ -291,19 +302,20 @@ bool AudioAnalyzer::start(int device_index) {
     flux_std_          = 0.f;
     level_max_         = 1e-4f;
 
+    const PaStreamInfo* si = Pa_GetStreamInfo(stream_);
+    if (si && si->sampleRate > 0) sample_rate_ = (int)si->sampleRate;
     PaError err = Pa_StartStream(stream_);
     if (err != paNoError) {
+        error_ = Pa_GetErrorText(err);
         fprintf(stderr, "[audio] Pa_StartStream failed: %s\n", Pa_GetErrorText(err));
         Pa_CloseStream(stream_);
         stream_ = nullptr;
         return false;
     }
     running_.store(true);
-    const PaStreamInfo* si = Pa_GetStreamInfo(stream_);
     if (si) {
         fprintf(stderr, "[audio] stream running: actual sr=%.0f input_lat=%.3fs\n",
                 si->sampleRate, si->inputLatency);
-        sample_rate_ = (int)si->sampleRate;  // берём фактический sample rate
     } else {
         fprintf(stderr, "[audio] stream running (Pa_GetStreamInfo returned null)\n");
     }

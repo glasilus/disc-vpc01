@@ -141,7 +141,7 @@ void VideoPool::set_active(int idx) {
 void VideoPool::pump_uploads(IFrameSource* extra) {
     bool extra_pumped = false;
     for (int i = 0; i < (int)sources_.size(); i++) {
-        if (!muted_[i]) {
+        if (!muted_[i] || i == active_idx_) {
             sources_[i]->pump_uploads();
             if (sources_[i].get() == extra) extra_pumped = true;
         }

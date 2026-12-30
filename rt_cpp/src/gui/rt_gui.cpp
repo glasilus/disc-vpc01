@@ -299,10 +299,10 @@ void RtGui::draw_video_preview(GLuint tex, int win_w, int win_h,
 
 void RtGui::draw_transport(EngineSettings& s, float fps) {
     // Слева: большая кнопка START/STOP + переключатели.
-    if (!running_) {
-        if (Win95::button("START", 110.f, 32.f)) { want_start_ = true; running_ = true; }
+    if (!engine_->audio().is_running()) {
+        if (Win95::button("START", 110.f, 32.f)) want_start_ = true;
     } else {
-        if (Win95::button("STOP",  110.f, 32.f)) { want_stop_  = true; running_ = false; }
+        if (Win95::button("STOP",  110.f, 32.f)) want_stop_ = true;
     }
     ImGui::SameLine();
     ImGui::BeginGroup();
@@ -683,16 +683,32 @@ void RtGui::draw_audio_panel(EngineSettings& s) {
         devices_dirty_ = false;
     }
 
-    if (ImGui::Button("Refresh##dev")) devices_dirty_ = true;
+    ImGui::BeginDisabled(engine_->audio().is_running());
+    if (ImGui::Button("Refresh##dev")) {
+        selected_device_ = -1;
+        engine_->audio().refresh_devices();
+        devices_dirty_ = true;
+    }
+    ImGui::EndDisabled();
+    if (!engine_->audio().error().empty())
+        ImGui::TextWrapped("Audio: %s", engine_->audio().error().c_str());
+    if (devices_.empty())
+        ImGui::TextDisabled("No audio inputs found. Refresh to rescan.");
 
     // Выпадающий список устройств
     const char* preview = (selected_device_ >= 0 && selected_device_ < (int)devices_.size())
-        ? devices_[selected_device_].name.c_str() : "(none)";
+        ? devices_[selected_device_].name.c_str() : "Default";
     if (ImGui::BeginCombo("Device", preview)) {
+        if (ImGui::Selectable("Default", selected_device_ < 0) && selected_device_ >= 0) {
+            selected_device_ = -1;
+            if (engine_->audio().is_running()) want_start_ = true;
+        }
         for (int i = 0; i < (int)devices_.size(); ++i) {
             bool sel = (selected_device_ == i);
-            if (ImGui::Selectable(devices_[i].name.c_str(), sel))
+            if (ImGui::Selectable(devices_[i].name.c_str(), sel) && !sel) {
                 selected_device_ = i;
+                if (engine_->audio().is_running()) want_start_ = true;
+            }
         }
         ImGui::EndCombo();
     }

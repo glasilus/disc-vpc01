@@ -1,5 +1,18 @@
 #include "effect_chain.h"
 #include <algorithm>
+#include <unordered_map>
+#include <string>
+
+static std::unordered_map<GLuint, std::unordered_map<std::string, GLint>> uniform_locations;
+
+static GLint uniform_location(GLuint program, const char* name) {
+    auto& locations = uniform_locations[program];
+    auto it = locations.find(name);
+    if (it != locations.end()) return it->second;
+    GLint location = glGetUniformLocation(program, name);
+    locations.emplace(name, location);
+    return location;
+}
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -507,6 +520,7 @@ void EffectChain::resize(int w, int h) {
 }
 
 void EffectChain::destroy() {
+    uniform_locations.clear();
     main_fbo_.destroy();
     accum_fbo_.destroy();
     if (hist_tex_[0]) { glDeleteTextures(kHistoryLen, hist_tex_);    std::memset(hist_tex_, 0, sizeof(hist_tex_)); }
@@ -578,7 +592,7 @@ void EffectChain::pass(GLuint prog, GLuint src_tex,
     // Привязываем src как texture unit 0 (uTex)
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, src_tex);
-    glUniform1i(glGetUniformLocation(prog, "uTex"), 0);
+    glUniform1i(uniform_location(prog, "uTex"), 0);
 
     set_uniforms(prog);
 
@@ -589,15 +603,23 @@ void EffectChain::pass(GLuint prog, GLuint src_tex,
 }
 
 // Короткие обёртки для установки uniform-ов
-static inline void u1f(GLuint p, const char* n, float v)           { glUniform1f(glGetUniformLocation(p,n),v); }
-static inline void u1i(GLuint p, const char* n, int   v)           { glUniform1i(glGetUniformLocation(p,n),v); }
-static inline void u2f(GLuint p, const char* n, float a, float b)  { glUniform2f(glGetUniformLocation(p,n),a,b); }
-static inline void u3f(GLuint p, const char* n, float a, float b, float c) { glUniform3f(glGetUniformLocation(p,n),a,b,c); }
+static inline void u1f(GLuint p, const char* n, float v) {
+    if (GLint loc = uniform_location(p, n); loc >= 0) glUniform1f(loc, v);
+}
+static inline void u1i(GLuint p, const char* n, int v) {
+    if (GLint loc = uniform_location(p, n); loc >= 0) glUniform1i(loc, v);
+}
+static inline void u2f(GLuint p, const char* n, float a, float b) {
+    if (GLint loc = uniform_location(p, n); loc >= 0) glUniform2f(loc, a, b);
+}
+static inline void u3f(GLuint p, const char* n, float a, float b, float c) {
+    if (GLint loc = uniform_location(p, n); loc >= 0) glUniform3f(loc, a, b, c);
+}
 
 static inline void bind_tex(GLuint prog, int unit, GLuint tex, const char* name) {
     glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glUniform1i(glGetUniformLocation(prog, name), unit);
+    glUniform1i(uniform_location(prog, name), unit);
 }
 
 // ── Cursor Storm: отрисовка геометрией вместо полноэкранного скана ───────────
@@ -616,7 +638,7 @@ void EffectChain::draw_cursor_storm(float intensity, int W, int H) {
     glUseProgram(prog_pass_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, main_fbo_.read_tex());
-    glUniform1i(glGetUniformLocation(prog_pass_, "uTex"), 0);
+    glUniform1i(uniform_location(prog_pass_, "uTex"), 0);
     glBindVertexArray(quad_vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 
@@ -654,7 +676,7 @@ void EffectChain::draw_cursor_storm(float intensity, int W, int H) {
     u2f(prog_cursor_storm_, "uResolution", (float)W, (float)H);
     u2f(prog_cursor_storm_, "uShape",      12.f, 18.f);
     u1f(prog_cursor_storm_, "uPxScale",    scale);
-    glUniform3fv(glGetUniformLocation(prog_cursor_storm_, "uInst"), n, inst);
+    glUniform3fv(uniform_location(prog_cursor_storm_, "uInst"), n, inst);
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -822,6 +844,7 @@ GLuint EffectChain::apply(
 {
     const int W = main_fbo_.width, H = main_fbo_.height;
     constexpr float kEps = 0.004f;
+    const bool run_mix = master_intensity < 0.999f || (gate.enabled && gate.key.mode != ChromaMode::None);
 
     // Продвигаем аудио-огибающую каждого эффекта на этот кадр. После этого
     // strength(id) = env_[id] * intensity дает плавную величину применения 0..1.
@@ -846,7 +869,7 @@ GLuint EffectChain::apply(
             u1f(p,"uTreble",    vtreb);
             u1f(p,"uLevel",     stats.level);
             u1f(p,"uBeat",      vbeat);
-            glUniform1fv(glGetUniformLocation(p,"uBins"), kVizBins, stats.bins);
+            glUniform1fv(uniform_location(p,"uBins"), kVizBins, stats.bins);
         });
     };
 
@@ -855,9 +878,9 @@ GLuint EffectChain::apply(
     // размещения не скомпилировался - откатываемся к простому блиту.
     if (src_w > 0 && src_h > 0 && input_tex != 0 && prog_place_ != 0) {
         pass(prog_place_, input_tex, [&](GLuint p){
-            glUniform2f(glGetUniformLocation(p, "uSrcSize"),    (float)src_w, (float)src_h);
-            glUniform2f(glGetUniformLocation(p, "uCanvasSize"), (float)W,     (float)H);
-            glUniform1i(glGetUniformLocation(p, "uMode"),       (int)aspect);
+            glUniform2f(uniform_location(p, "uSrcSize"),    (float)src_w, (float)src_h);
+            glUniform2f(uniform_location(p, "uCanvasSize"), (float)W,     (float)H);
+            glUniform1i(uniform_location(p, "uMode"),       (int)aspect);
         });
     } else {
         pass(prog_pass_, input_tex, [](GLuint){});
@@ -866,7 +889,7 @@ GLuint EffectChain::apply(
     // Сохраняем размещённый на канвасе кадр как "dry"-референс для финального
     // микса по master_intensity. glBlitFramebuffer корректно работает для
     // блитов одинакового размера и не требует лишнего fullscreen quad.
-    if (dry_fbo_ != 0) {
+    if (dry_fbo_ != 0 && run_mix) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, main_fbo_.read_fbo());
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dry_fbo_);
         glBlitFramebuffer(0, 0, W, H, 0, 0, W, H,
@@ -963,8 +986,8 @@ GLuint EffectChain::apply(
         glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_.write_fbo());
         glViewport(0,0,W,H);
         glUseProgram(prog_feedback_);
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, cur);        glUniform1i(glGetUniformLocation(prog_feedback_,"uTex"),  0);
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, prev_accum); glUniform1i(glGetUniformLocation(prog_feedback_,"uAccum"),1);
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, cur);        glUniform1i(uniform_location(prog_feedback_,"uTex"),  0);
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, prev_accum); glUniform1i(uniform_location(prog_feedback_,"uAccum"),1);
         u1f(prog_feedback_,"uIntensity", fi);
 
         // Модулируем масштаб и поворот басами/мидами для эффекта аналогового видео-feedback
@@ -1181,7 +1204,6 @@ GLuint EffectChain::apply(
 
     // ── Микс по master intensity (dry/wet) ────────────────────────────────────
     // master_intensity = 1 -> полностью с эффектами; 0 -> исходный кадр.
-    bool run_mix = (master_intensity < 0.999f) || (gate.enabled && gate.key.mode != ChromaMode::None);
     if (run_mix && prog_mix_ != 0 && dry_tex_ != 0) {
         GLuint wet = main_fbo_.read_tex();
         glBindFramebuffer(GL_FRAMEBUFFER, main_fbo_.write_fbo());
