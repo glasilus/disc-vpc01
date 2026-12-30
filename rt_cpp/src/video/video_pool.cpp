@@ -48,7 +48,7 @@ void VideoPool::add_camera(int device_index) {
 std::shared_ptr<CameraSource> VideoPool::camera(int device_index) {
     if (device_index < 0) return {};
     auto& cached = cameras_[device_index];
-    if (auto src = cached.lock()) return src;
+    if (auto src = cached.lock(); src && src->is_open()) return src;
     auto src = std::make_shared<CameraSource>(device_index);
     if (!src->is_open()) return {};
     cached = src;
@@ -65,6 +65,7 @@ void VideoPool::add_frame_source(std::unique_ptr<IFrameSource> src, const std::s
 
 void VideoPool::remove(int idx) {
     if (idx < 0 || idx >= (int)sources_.size()) return;
+    ++generation_;
     sources_.erase(sources_.begin() + idx);
     ids_.erase(ids_.begin() + idx);
     paths_.erase(paths_.begin() + idx);
@@ -75,6 +76,11 @@ void VideoPool::remove(int idx) {
     if (round_robin_ > idx) --round_robin_;
     if (cut_source_idx_ >= (int)sources_.size()) cut_source_idx_ = 0;
     if (round_robin_ >= (int)sources_.size())    round_robin_ = 0;
+}
+
+void VideoPool::remove_failed_cameras() {
+    for (int i = size() - 1; i >= 0; --i)
+        if (sources_[i]->kind() == SourceKind::Camera && !sources_[i]->is_open()) remove(i);
 }
 
 void VideoPool::move(int from, int to) {
@@ -101,6 +107,7 @@ void VideoPool::move(int from, int to) {
 }
 
 void VideoPool::clear() {
+    ++generation_;
     sources_.clear();
     ids_.clear();
     paths_.clear();
@@ -214,7 +221,7 @@ GLuint VideoPool::get_sequential_frame(int w, int h, int* out_w, int* out_h) {
             rr_hold_frames_   = 0;
         }
     }
-    if (playable_count() == 0) return 0;
+    if (active_idx_ < 0 && playable_count() == 0) return 0;
     return sources_[idx]->get_sequential_frame(w, h, out_w, out_h);
 }
 

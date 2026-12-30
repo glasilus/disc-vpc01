@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT, MONO_FONT
 import os
 import io
 import base64
@@ -330,7 +331,7 @@ class CutLogicMixin:
             rb = tk.Radiobutton(sf, text=lbl, variable=self.var_silence_mode,
                                 value=val, bg=sf.cget('bg'), fg=C_TEXT,
                                 selectcolor=C_WHITE,
-                                font=('MS Sans Serif', 9))
+                                font=(UI_FONT, 9))
             rb.pack(side='left', padx=4)
             self._silence_radios[val] = rb
         self._sync_silence_radio_visibility()
@@ -375,7 +376,7 @@ class CutLogicMixin:
         if spec.tooltip:
             help_lbl = tk.Label(hr, text='[?]', bg=C_WHITE, fg='#3060A0',
                                 cursor='question_arrow',
-                                font=('MS Sans Serif', 8, 'bold'))
+                                font=(UI_FONT, 8, 'bold'))
             help_lbl.pack(side='left', padx=(2, 0))
             Tooltip(cb, spec.tooltip); Tooltip(help_lbl, spec.tooltip)
 
@@ -396,7 +397,7 @@ class CutLogicMixin:
 
         if spec.note:
             tk.Label(block, text=spec.note, bg=C_WHITE, fg=C_DARK_GRAY,
-                     font=('MS Sans Serif', 7, 'italic')).pack(
+                     font=(UI_FONT, 7, 'italic')).pack(
                 anchor='w', padx=22, pady=(0, 2))
 
         # `inner` несёт все ручки настройки эффекта и целиком скрывается,
@@ -713,11 +714,11 @@ class CutLogicMixin:
             # стандартный запасной список шрифтов
             fallback = {
                 'Arial': 'arial.ttf',
-                'Courier New': 'cour.ttf',
+                MONO_FONT: 'cour.ttf',
                 'Times New Roman': 'times.ttf',
                 'Tahoma': 'tahoma.ttf',
                 'Verdana': 'verdana.ttf',
-                'MS Sans Serif': 'micross.ttf'
+                UI_FONT: 'micross.ttf'
             }
             for name, path in fallback.items():
                 if name not in fonts:
@@ -804,7 +805,7 @@ class CutLogicMixin:
         canvas.bind('<ButtonRelease-3>', on_release)
 
         # 1. Секция инструментов
-        tk.Label(toolbar, text="Tools / Инстр.", font=('MS Sans Serif', 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
+        tk.Label(toolbar, text="Tools / Инстр.", font=(UI_FONT, 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
         
         tools_frame = tk.Frame(toolbar, bg=C_SILVER)
         tools_frame.pack(fill='x', pady=2)
@@ -844,7 +845,7 @@ class CutLogicMixin:
         Tooltip(btn_text, bi("Type text on canvas (click to place)", "Написать текст на холсте (кликните для размещения)"))
 
         # 1б. Настройки текста (под инструментами)
-        tk.Label(toolbar, text="Text / Текст", font=('MS Sans Serif', 8), bg=C_SILVER).pack(anchor='w', padx=2, pady=(4, 0))
+        tk.Label(toolbar, text="Text / Текст", font=(UI_FONT, 8), bg=C_SILVER).pack(anchor='w', padx=2, pady=(4, 0))
         text_entry = ttk.Entry(toolbar, width=12)
         text_entry.insert(0, "VPC")
         text_entry.pack(fill='x', padx=4, pady=1)
@@ -856,8 +857,8 @@ class CutLogicMixin:
         Tooltip(font_combo, bi("Select text font", "Выберите шрифт текста"))
 
         # 2. Секция размера
-        tk.Label(toolbar, text="Size / Размер", font=('MS Sans Serif', 8), bg=C_SILVER).pack(anchor='w', padx=2, pady=(6, 0))
-        size_label = tk.Label(toolbar, text=f"{win.brush_size} px", font=('MS Sans Serif', 8), bg=C_SILVER)
+        tk.Label(toolbar, text="Size / Размер", font=(UI_FONT, 8), bg=C_SILVER).pack(anchor='w', padx=2, pady=(6, 0))
+        size_label = tk.Label(toolbar, text=f"{win.brush_size} px", font=(UI_FONT, 8), bg=C_SILVER)
         
         def on_size_change(val):
             win.brush_size = int(float(val))
@@ -871,7 +872,7 @@ class CutLogicMixin:
         tk.Frame(toolbar, bg=C_DARK_GRAY, height=2).pack(fill='x', pady=6)
 
         # 3. Секция действий с холстом (кнопки в ряд, чтобы не растягивать панель по вертикали)
-        tk.Label(toolbar, text="Canvas / Холст", font=('MS Sans Serif', 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
+        tk.Label(toolbar, text="Canvas / Холст", font=(UI_FONT, 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
 
         def clear_canvas():
             if messagebox.askyesno("Clear? / Очистить?", "Clear the whole canvas?\nОчистить весь холст?", parent=win):
@@ -903,7 +904,7 @@ class CutLogicMixin:
             tk.Label(
                 dialog,
                 text="Choose image import mode / Выберите режим импорта:",
-                font=('MS Sans Serif', 9, 'bold'),
+                font=(UI_FONT, 9, 'bold'),
                 bg=C_SILVER,
                 padx=15,
                 pady=10
@@ -916,15 +917,15 @@ class CutLogicMixin:
                 choice[0] = mode
                 dialog.destroy()
 
-            b_contours = tk.Button(btn_frame, text="Contours / Контуры", font=('MS Sans Serif', 9), bg=C_SILVER, bd=2, relief='raised', command=lambda: choose('contours'))
+            b_contours = tk.Button(btn_frame, text="Contours / Контуры", font=(UI_FONT, 9), bg=C_SILVER, bd=2, relief='raised', command=lambda: choose('contours'))
             b_contours.pack(side='left', padx=5)
             Tooltip(b_contours, bi("Extract thin outlines of the image", "Извлечь тонкие контуры изображения (линии)"))
 
-            b_silhouette = tk.Button(btn_frame, text="Silhouette / Силуэт", font=('MS Sans Serif', 9), bg=C_SILVER, bd=2, relief='raised', command=lambda: choose('silhouette'))
+            b_silhouette = tk.Button(btn_frame, text="Silhouette / Силуэт", font=(UI_FONT, 9), bg=C_SILVER, bd=2, relief='raised', command=lambda: choose('silhouette'))
             b_silhouette.pack(side='left', padx=5)
             Tooltip(b_silhouette, bi("Binarize image into black and white regions", "Бинаризовать изображение на черные и белые области (заливка)"))
 
-            b_cancel = tk.Button(btn_frame, text="Cancel / Отмена", font=('MS Sans Serif', 9), bg=C_SILVER, bd=2, relief='raised', command=dialog.destroy)
+            b_cancel = tk.Button(btn_frame, text="Cancel / Отмена", font=(UI_FONT, 9), bg=C_SILVER, bd=2, relief='raised', command=dialog.destroy)
             b_cancel.pack(side='left', padx=5)
 
             parent.wait_window(dialog)
@@ -989,7 +990,7 @@ class CutLogicMixin:
         tk.Frame(toolbar, bg=C_DARK_GRAY, height=2).pack(fill='x', pady=6)
 
         # 4. Секция выбора цвета
-        tk.Label(toolbar, text="Overlay Color / Цвет", font=('MS Sans Serif', 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
+        tk.Label(toolbar, text="Overlay Color / Цвет", font=(UI_FONT, 8, 'bold'), bg=C_SILVER).pack(anchor='w', padx=2, pady=2)
 
         color_top_frame = tk.Frame(toolbar, bg=C_SILVER)
         color_top_frame.pack(fill='x', pady=2)
@@ -1055,7 +1056,7 @@ class CutLogicMixin:
                 rc, gc, bc = color_choice[0]
                 select_color(int(rc), int(gc), int(bc))
 
-        btn_palette = tk.Button(color_top_frame, text="Palette...", font=('MS Sans Serif', 8), bg=C_SILVER, bd=2, relief='raised', command=choose_custom_color)
+        btn_palette = tk.Button(color_top_frame, text="Palette...", font=(UI_FONT, 8), bg=C_SILVER, bd=2, relief='raised', command=choose_custom_color)
         btn_palette.pack(side='left', fill='x', expand=True, padx=4)
         Tooltip(btn_palette, bi("Open system color picker to select custom color", "Открыть системную палитру для выбора цвета"))
 
@@ -1075,7 +1076,7 @@ class CutLogicMixin:
         self._overlay_clear_btn.grid_remove()
         self.lbl_overlay_dir = tk.Label(bf, text='No folder selected',
                                         bg=C_WHITE, fg=C_DARK_GRAY,
-                                        font=('Courier New', 9))
+                                        font=(MONO_FONT, 9))
         self.lbl_overlay_dir.pack(anchor='w', pady=(2, 0))
 
     def _build_file_picker(self, parent, p):
@@ -1088,7 +1089,7 @@ class CutLogicMixin:
         bf = tk.Frame(parent, bg=C_WHITE)
         bf.pack(fill='x', padx=20, pady=2)
 
-        lbl = tk.Label(bf, bg=C_WHITE, fg=C_DARK_GRAY, font=('Courier New', 9),
+        lbl = tk.Label(bf, bg=C_WHITE, fg=C_DARK_GRAY, font=(MONO_FONT, 9),
                        anchor='w')
 
         def _refresh(*_a):
@@ -1128,7 +1129,7 @@ class CutLogicMixin:
         var = self.vars[p.key]
         bf = tk.Frame(parent, bg=C_WHITE)
         bf.pack(fill='x', padx=20, pady=2)
-        lbl = tk.Label(bf, bg=C_WHITE, fg=C_DARK_GRAY, font=('Courier New', 9),
+        lbl = tk.Label(bf, bg=C_WHITE, fg=C_DARK_GRAY, font=(MONO_FONT, 9),
                        anchor='w', justify='left')
 
         def _refresh(*_a):

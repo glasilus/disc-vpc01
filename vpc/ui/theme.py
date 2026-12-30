@@ -1,4 +1,5 @@
 """Палитра интерфейса."""
+from vpc.ui_fonts import UI_FONT
 
 # ── Win95 ──
 C_SILVER = '#C0C0C0'
@@ -27,4 +28,4 @@ C_BSOD_DIM = '#AAAAFF'
 C_BSOD_RED = '#FF5555'
 C_BSOD_HL = '#1A1ABB'
 
-FONT = 'MS Sans Serif'
+FONT = UI_FONT

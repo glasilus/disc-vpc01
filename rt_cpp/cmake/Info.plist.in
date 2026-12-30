@@ -32,5 +32,7 @@
 	     permission prompt. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Disc VPC 01 RT listens to your selected audio input to drive the live visuals in time with the music.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Disc VPC 01 RT uses the selected camera as a live video source.</string>
 </dict>
 </plist>

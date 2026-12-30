@@ -167,7 +167,7 @@ if(APPLE)
         PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
     list(APPEND SOURCES "${MAC_ICON_SRC}")
     # Cocoa file/folder pickers (Objective-C++).
-    list(APPEND SOURCES src/gui/mac_dialogs.mm)
+    list(APPEND SOURCES src/gui/mac_dialogs.mm src/video/mac_cameras.mm)
 endif()
 
 add_executable(DiscVPC01-RT WIN32 MACOSX_BUNDLE ${SOURCES} ${GENERATED_HEADERS})
@@ -245,6 +245,7 @@ if(APPLE)
         "-framework AudioToolbox"
         "-framework AudioUnit"
         "-framework CoreMedia"       # FFmpeg (VideoToolbox path)
+        "-framework AVFoundation"
         "-framework CoreVideo"
         "-framework VideoToolbox"
         "-framework Security"

@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT
 import base64
 import tkinter as tk
 from tkinter import filedialog, ttk
@@ -83,9 +84,9 @@ class GateRegionEditor(tk.Toplevel):
     def _build(self):
         top = tk.Frame(self, bg=C_SILVER); top.pack(fill='x', padx=8, pady=(8, 4))
         tk.Label(top, text='Grid', bg=C_SILVER, fg=C_BLACK,
-                 font=('MS Sans Serif', 9)).pack(side='left')
+                 font=(UI_FONT, 9)).pack(side='left')
         cb = ttk.Combobox(top, state='readonly', width=9, values=list(GRID_SIZES),
-                          textvariable=self._size_var, font=('MS Sans Serif', 9))
+                          textvariable=self._size_var, font=(UI_FONT, 9))
         cb.pack(side='left', padx=(4, 12))
         cb.bind('<<ComboboxSelected>>', lambda e: self._change_grid())
 
@@ -115,7 +116,7 @@ class GateRegionEditor(tk.Toplevel):
             tk.Frame(box, bg=color, width=12, height=12, bd=1,
                      relief='solid').pack(side='left', padx=(0, 4))
             tk.Label(box, text=text, bg=C_SILVER, fg=C_BLACK,
-                     font=('MS Sans Serif', 8)).pack(side='left')
+                     font=(UI_FONT, 8)).pack(side='left')
 
         bar = tk.Frame(self, bg=C_SILVER); bar.pack(fill='x', padx=8, pady=(0, 8))
         for text, cmd in (('Fill', self._fill), ('Invert', self._invert),

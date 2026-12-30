@@ -12,17 +12,7 @@ from typing import Optional
 
 
 def ffmpeg_bin() -> str:
-    """Путь к ffmpeg - сначала нативные сборки Homebrew/MacPorts на macOS,
-    потом бинарник из imageio-ffmpeg, потом системный PATH."""
-    if sys.platform == 'darwin':
-        # .app-бандлы на macOS не наследуют PATH пользователя. Сначала
-        # пробуем нативные глобальные установки (без накладных расходов
-        # Rosetta 2 и с аппаратным ускорением), потом fallback на бандл.
-        for p in ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg']:
-            resolved = shutil.which(p)
-            if resolved:
-                return resolved
-
+    """Путь к комплектному или системному FFmpeg."""
     try:
         import imageio_ffmpeg
 
@@ -50,6 +40,12 @@ def ffmpeg_bin() -> str:
     resolved = shutil.which('ffmpeg')
     if resolved:
         return resolved
+
+    if sys.platform == 'darwin':
+        for path in ('/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg'):
+            resolved = shutil.which(path)
+            if resolved:
+                return resolved
 
     return 'ffmpeg'
 

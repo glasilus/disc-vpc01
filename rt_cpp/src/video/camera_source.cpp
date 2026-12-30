@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <chrono>
 #include <thread>
-#include <future>
 #include <utility>
 #include <cerrno>
 
@@ -99,12 +98,6 @@ static const char* camera_format() { return "dshow"; }
 
 #elif defined(__APPLE__)
 
-std::vector<CameraInfo> enumerate_cameras() {
-    // AVFoundation камеры перечисляются через FFmpeg avfoundation input;
-    // для простоты отдаём дефолтные индексы.
-    return {{0, "Default Camera"}};
-}
-
 static std::string camera_url(int index) {
     return std::to_string(index);
 }
@@ -149,15 +142,25 @@ CameraSource::CameraSource(int device_index) {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    std::promise<bool> opened;
-    auto result = opened.get_future();
-    capture_thread_ = std::thread([this, device_index, opened = std::move(opened)]() mutable {
+    auto cams = enumerate_cameras();
+    label_ = "[CAM] #" + std::to_string(device_index);
+    for (const auto& cam : cams)
+        if (cam.index == device_index) label_ = "[CAM] " + cam.name;
+
+    capture_thread_ = std::thread([this, device_index] {
 #if defined(_WIN32)
         HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 #endif
         bool ok = open_device(device_index);
-        opened.set_value(ok);
-        if (ok) capture_thread_fn();
+        if (!ok) {
+            open_.store(false);
+            fprintf(stderr, "[camera] failed to open device #%d\n", device_index);
+        }
+        if (ok) {
+            ready_.store(true);
+            capture_thread_fn();
+        }
+        open_.store(false);
         if (sws_ctx_) { sws_freeContext(sws_ctx_); sws_ctx_ = nullptr; }
         if (av_frame_) av_frame_free(&av_frame_);
         if (codec_ctx_) avcodec_free_context(&codec_ctx_);
@@ -166,18 +169,6 @@ CameraSource::CameraSource(int device_index) {
         if (SUCCEEDED(com)) CoUninitialize();
 #endif
     });
-    open_ = result.get();
-    if (!open_) {
-        capture_thread_.join();
-        fprintf(stderr, "[camera] failed to open device #%d\n", device_index);
-        return;
-    }
-
-    auto cams = enumerate_cameras();
-    label_ = "[CAM] #" + std::to_string(device_index);
-    for (const auto& cam : cams)
-        if (cam.index == device_index) label_ = "[CAM] " + cam.name;
-
 }
 
 CameraSource::~CameraSource() {
@@ -222,6 +213,7 @@ bool CameraSource::open_device(int device_index) {
 #endif
     int err = -1;
     for (const Attempt& a : kAttempts) {
+        if (stop_thread_.load()) return false;
         AVDictionary* opts = nullptr;
         if (a.size) av_dict_set(&opts, "video_size", a.size, 0);
         if (a.fps)  av_dict_set(&opts, "framerate",  a.fps,  0);
@@ -231,7 +223,12 @@ bool CameraSource::open_device(int device_index) {
         av_dict_set(&opts, "rtbufsize", "64M", 0);
         av_dict_set_int(&opts, "video_device_number", duplicate, 0);
 #endif
-        fmt_ctx_ = nullptr;
+        fmt_ctx_ = avformat_alloc_context();
+        if (!fmt_ctx_) { av_dict_free(&opts); return false; }
+        fmt_ctx_->interrupt_callback.callback = [](void* opaque) -> int {
+            return static_cast<CameraSource*>(opaque)->stop_thread_.load() ? 1 : 0;
+        };
+        fmt_ctx_->interrupt_callback.opaque = this;
         err = avformat_open_input(&fmt_ctx_, url.c_str(), ifmt, &opts);
         av_dict_free(&opts);
         if (err >= 0) {
@@ -277,7 +274,7 @@ bool CameraSource::open_device(int device_index) {
 
     av_frame_ = av_frame_alloc();
     if (!av_frame_) return false;
-    fprintf(stderr, "[camera] opened device #%d (%dx%d)\n", device_index, src_w_, src_h_);
+    fprintf(stderr, "[camera] opened device #%d (%dx%d)\n", device_index, src_w_.load(), src_h_.load());
     return true;
 }
 
@@ -287,6 +284,7 @@ void CameraSource::capture_thread_fn() {
     bool received_frame = false;
     int last_decode_error = 0;
     int last_read_error = 0;
+    int read_failures = 0;
 
     while (!stop_thread_.load()) {
         {
@@ -301,6 +299,7 @@ void CameraSource::capture_thread_fn() {
         if (read_error < 0) {
             if (read_error != last_read_error) log_cam_error("av_read_frame", read_error);
             last_read_error = read_error;
+            if (++read_failures >= 200) break;
             // Камеру выдернули / поток встал: без паузы этот цикл сожрёт
             // ядро на 100%. 10 мс - незаметно для латентности, но снимает спин.
             av_packet_unref(pkt);
@@ -308,6 +307,7 @@ void CameraSource::capture_thread_fn() {
             continue;
         }
         last_read_error = 0;
+        read_failures = 0;
         if (pkt->stream_index != video_stream_idx_) {
             av_packet_unref(pkt);
             continue;

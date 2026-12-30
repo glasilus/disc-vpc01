@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT
 import tkinter as tk
 
 from tkinter import ttk
@@ -61,7 +62,7 @@ class ExportPanelMixin:
         for val, lbl in [('preset', 'Preset'), ('source', 'Match source'), ('custom', 'Custom')]:
             tk.Radiobutton(rmf, text=lbl, variable=self.var_resolution_mode, value=val,
                            bg=C_SILVER, fg=C_TEXT, selectcolor=C_WHITE,
-                           font=('MS Sans Serif', 9)).pack(side='left', padx=4)
+                           font=(UI_FONT, 9)).pack(side='left', padx=4)
 
         # Выпадающий список пресетов
         rr = tk.Frame(wr, bg=C_SILVER); rr.pack(fill='x', padx=20, pady=2)

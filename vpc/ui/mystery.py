@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import MONO_FONT
 import tkinter as tk
 
 from ..mystery import MYSTERY_KNOBS, MYSTERY_ALWAYS_LABELS
@@ -17,7 +18,7 @@ class MysteryPanelMixin:
         wr.pack(fill='both', expand=True, padx=4, pady=4)
         tk.Label(wr, text='[ UNKNOWN PARAMETERS - USE WITH CAUTION ]',
                  bg=C_SILVER, fg=C_DARK_GRAY,
-                 font=('Courier New', 8, 'italic')).pack(pady=(8, 6), padx=10, anchor='w')
+                 font=(MONO_FONT, 8, 'italic')).pack(pady=(8, 6), padx=10, anchor='w')
         # Сопоставляем ручку → уникальную always-подпись: порядок в
         # MYSTERY_KNOBS остаётся источником истины для раскладки, а
         # always-имена живут рядом с флагами движка в vpc/mystery.py.
@@ -39,7 +40,7 @@ class MysteryPanelMixin:
                            bg=C_SILVER, fg='#3A3A60',
                            activebackground=C_SILVER,
                            selectcolor=C_SILVER,
-                           font=('Courier New', 8, 'bold'),
+                           font=(MONO_FONT, 8, 'bold'),
                            padx=0, pady=0, bd=0,
                            highlightthickness=0).pack(side='left')
 

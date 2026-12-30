@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT
 import tkinter as tk
 
 from tkinter import ttk
@@ -113,7 +114,7 @@ class EffectsNavMixin:
         row1.pack(fill='x', padx=4, pady=(4, 2))
 
         srch = tk.Label(row1, text='🔍', bg=C_SILVER, fg=C_TEXT,
-                        font=('MS Sans Serif', 9))
+                        font=(UI_FONT, 9))
         srch.pack(side='left', padx=(2, 2))
         self.var_fx_search = tk.StringVar(value='')
         ent = ttk.Entry(row1, textvariable=self.var_fx_search, width=22)
@@ -124,7 +125,7 @@ class EffectsNavMixin:
         ent.bind('<Escape>', lambda e: self.var_fx_search.set(''))
         clr = tk.Button(row1, text='X', bg=C_SILVER, fg=C_TEXT,
                         relief='raised', bd=1, padx=2, pady=0,
-                        font=('MS Sans Serif', 8),
+                        font=(UI_FONT, 8),
                         command=lambda: self.var_fx_search.set(''))
         clr.pack(side='left', padx=(0, 2))
         Tooltip(ent,
@@ -181,7 +182,7 @@ class EffectsNavMixin:
         collapse_btn = tk.Button(
             row2, text='⊟ Collapse all', bg=C_SILVER, fg=C_TEXT,
             relief='raised', bd=2, padx=6, pady=0,
-            font=('MS Sans Serif', 8),
+            font=(UI_FONT, 8),
             cursor='hand2')
 
         def _toggle_all():
@@ -215,9 +216,9 @@ class EffectsNavMixin:
         jump_mb = tk.Menubutton(
             row2, text='⤓ Jump to group ▾', bg=C_SILVER, fg=C_TEXT,
             relief='raised', bd=2, padx=6, pady=0,
-            font=('MS Sans Serif', 8), cursor='hand2')
+            font=(UI_FONT, 8), cursor='hand2')
         jump_menu = tk.Menu(jump_mb, tearoff=0,
-                            font=('MS Sans Serif', 8),
+                            font=(UI_FONT, 8),
                             bg=C_SILVER, fg=C_TEXT,
                             activebackground=C_TITLE_BAR,
                             activeforeground=C_WHITE)
@@ -352,11 +353,11 @@ class EffectsNavMixin:
         arrow = tk.StringVar(value='▼' if open else '▶')
         ar_l = tk.Label(hdr, textvariable=arrow,
                         bg=hdr['bg'], fg=default_fg,
-                        font=('MS Sans Serif', 9))
+                        font=(UI_FONT, 9))
         ar_l.pack(side='left', padx=4)
         t_l = tk.Label(hdr, text=title, bg=hdr['bg'],
                        fg=default_fg,
-                       font=('MS Sans Serif', 10, 'bold'))
+                       font=(UI_FONT, 10, 'bold'))
         t_l.pack(side='left', pady=4)
         body = tk.Frame(g, bg=C_WHITE, bd=1, relief='sunken')
         if open:

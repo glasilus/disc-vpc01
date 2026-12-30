@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT
 import os
 import tkinter as tk
 
@@ -66,7 +67,7 @@ class FxRegionMixin:
         ttk.Button(map_wrap, text='Open Region Map...', style='W95.TButton',
                    command=self._open_gate_editor).pack(side='left')
         self._gate_map_lbl = tk.Label(map_wrap, text='', bg=bg,
-                                      fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
+                                      fg=C_DARK_GRAY, font=(UI_FONT, 8))
         self._gate_map_lbl.pack(side='left', padx=(8, 0))
         self._refresh_gate_map_label()
 
@@ -76,7 +77,7 @@ class FxRegionMixin:
         ttk.Button(clip_pick, text='Select Clip...', style='W95.TButton',
                    command=self._pick_gate_clip).pack(side='left')
         self._gate_clip_lbl = tk.Label(clip_pick, text='', bg=bg,
-                                       fg=C_DARK_GRAY, font=('MS Sans Serif', 8))
+                                       fg=C_DARK_GRAY, font=(UI_FONT, 8))
         self._gate_clip_lbl.pack(side='left', padx=(8, 0))
         self._refresh_gate_clip_label()
         csrc_row = self._row_with_help(body, 'Silhouette From', bi(

@@ -18,6 +18,9 @@ public:
     void remove(int idx);
     void move(int from, int to);
     void clear();
+    void remove_failed_cameras();
+    uint64_t generation() const { return generation_; }
+    bool has_playable() const { return active_idx_ >= 0 || playable_count() > 0; }
     bool empty() const { return sources_.empty(); }
     int  size()  const { return (int)sources_.size(); }
     const std::vector<std::string>& paths() const { return paths_; }
@@ -46,6 +49,7 @@ private:
     std::vector<std::shared_ptr<IFrameSource>> sources_;
     std::vector<uint64_t> ids_;
     uint64_t next_id_ = 1;
+    uint64_t generation_ = 0;
     std::unordered_map<int, std::weak_ptr<CameraSource>> cameras_;
     std::vector<std::string>                  paths_;
     std::vector<bool>                         muted_;

@@ -121,8 +121,8 @@ function updateSources(s) {
       element.className = 'source';
       const name = document.createElement('span');
       name.className = 'source-name';
-      const solo = button('Solo', () => send('source_solo', id, !current()?.solo));
-      const mute = button('M', () => send('source_mute', id, !current()?.muted));
+      const solo = button('Solo', () => send('source_solo', id));
+      const mute = button('M', () => send('source_mute', id));
       mute.setAttribute('aria-label', 'Mute');
       const up = button('↑', () => send('source_move', id, -1));
       up.setAttribute('aria-label', 'Move up');

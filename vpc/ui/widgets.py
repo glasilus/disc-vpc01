@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT, MONO_FONT
 import tkinter as tk
 
 from tkinter import ttk
@@ -73,13 +74,13 @@ class WidgetPrimitivesMixin:
         bg = self._parent_bg(parent)
         row = tk.Frame(parent, bg=bg)
         row.pack(fill='x', padx=(8, 8), pady=(2, 0))
-        f = ('Courier New', 9, 'bold') if mono else ('MS Sans Serif', 9)
+        f = (MONO_FONT, 9, 'bold') if mono else (UI_FONT, 9)
         lbl = tk.Label(row, text=text, bg=bg, fg=C_TEXT, font=f, anchor='w')
         lbl.pack(side='left')
         if tooltip:
             help_lbl = tk.Label(row, text='[?]', bg=bg, fg='#3060A0',
                                 cursor='question_arrow',
-                                font=('MS Sans Serif', 8, 'bold'))
+                                font=(UI_FONT, 8, 'bold'))
             help_lbl.pack(side='left', padx=(4, 0))
             Tooltip(lbl, tooltip); Tooltip(help_lbl, tooltip)
         return row
@@ -97,14 +98,14 @@ class WidgetPrimitivesMixin:
         bg = self._parent_bg(parent)
         row = tk.Frame(parent, bg=bg)
         row.pack(fill='x', padx=(8, 8), pady=(2, 0))
-        f = ('Courier New', 9, 'bold') if mono else ('MS Sans Serif', 9)
+        f = (MONO_FONT, 9, 'bold') if mono else (UI_FONT, 9)
         lbl = tk.Label(row, text=text, bg=bg, fg=C_TEXT, font=f, anchor='w')
         lbl.pack(side='left')
         # Отдельный курсор + подкрашенный фон, чтобы значок заметно отличался
         # от обычного [?] с тултипом - сигнализирует "кликни для подробностей".
         help_lbl = tk.Label(row, text='[ ? ]', bg='#E8E8FF', fg='#1A1A80',
                             cursor='hand2', bd=1, relief='raised',
-                            font=('MS Sans Serif', 8, 'bold'),
+                            font=(UI_FONT, 8, 'bold'),
                             padx=2)
         help_lbl.pack(side='left', padx=(6, 0))
         if short_tip:
@@ -132,7 +133,7 @@ class WidgetPrimitivesMixin:
         tb = tk.Frame(win, bg=C_TITLE_BAR, height=24)
         tb.pack(fill='x')
         tk.Label(tb, text=title, fg=C_WHITE, bg=C_TITLE_BAR,
-                 font=('MS Sans Serif', 10, 'bold')).pack(side='left',
+                 font=(UI_FONT, 10, 'bold')).pack(side='left',
                                                            padx=6, pady=2)
         # Тело: Text + Scrollbar (Text, а не Label, чтобы пользователь мог
         # выделять / копировать фрагменты вроде названий кодеков).
@@ -141,7 +142,7 @@ class WidgetPrimitivesMixin:
         sb = ttk.Scrollbar(body_frame, orient='vertical')
         sb.pack(side='right', fill='y')
         txt = tk.Text(body_frame, wrap='word',
-                      font=('MS Sans Serif', 10),
+                      font=(UI_FONT, 10),
                       bg=C_WHITE, fg=C_BLACK, bd=2, relief='sunken',
                       yscrollcommand=sb.set)
         txt.pack(side='left', fill='both', expand=True)
@@ -175,7 +176,7 @@ class WidgetPrimitivesMixin:
         if name in self._display_vars:
             tk.Label(f, textvariable=self._display_vars[name],
                      bg=bg, fg=C_TEXT,
-                     font=('MS Sans Serif', 9, 'bold'),
+                     font=(UI_FONT, 9, 'bold'),
                      width=7, anchor='e').pack(side='right')
         sc = ttk.Scale(f, from_=lo, to=hi, variable=self.vars[name],
                        orient=tk.HORIZONTAL, style='W95.Horizontal.TScale')
@@ -251,7 +252,7 @@ class WidgetPrimitivesMixin:
         holder = tk.Frame(parent, bg=bg)
         holder.pack(fill='x', padx=6, pady=(8, 2))
         tk.Label(holder, text=text, bg=bg, fg=C_TEXT,
-                 font=('MS Sans Serif', 9, 'bold')).pack(anchor='w')
+                 font=(UI_FONT, 9, 'bold')).pack(anchor='w')
         tk.Frame(holder, bg=C_DARK_GRAY, height=1).pack(fill='x', pady=(1, 0))
         return holder
 

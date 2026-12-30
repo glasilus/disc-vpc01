@@ -28,6 +28,7 @@ void RtEngine::set_canvas_size(int w, int h) {
 }
 
 void RtEngine::destroy() {
+    camera_pending_.reset();
     camera_overlay_.reset();
     pool_.clear();
     overlays_.clear();
@@ -37,21 +38,52 @@ void RtEngine::destroy() {
 }
 
 bool RtEngine::set_camera_overlay(int index) {
-    if (index == camera_index_) return true;
     if (index < 0) {
+        camera_pending_.reset();
+        pending_camera_index_ = -1;
         camera_overlay_.reset();
         camera_index_ = -1;
         return true;
     }
+    if (index == camera_index_) {
+        camera_pending_.reset();
+        pending_camera_index_ = -1;
+        return true;
+    }
+    if (index == pending_camera_index_) return true;
     auto camera = pool_.camera(index);
     if (!camera) return false;
-    camera_overlay_ = std::move(camera);
-    camera_index_ = index;
+    camera_pending_ = std::move(camera);
+    pending_camera_index_ = index;
     return true;
 }
 
 GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
-    if (settings.camera_device != camera_index_ && !set_camera_overlay(settings.camera_device)) {
+    pool_.remove_failed_cameras();
+    if (camera_overlay_ && !camera_overlay_->is_open()) {
+        camera_overlay_.reset();
+        if (settings.camera_device == camera_index_) settings.camera_device = -1;
+        camera_index_ = -1;
+    }
+    if (camera_pending_ && settings.camera_device == pending_camera_index_) {
+        if (!camera_pending_->is_open()) {
+            camera_pending_.reset();
+            pending_camera_index_ = -1;
+            settings.camera_device = camera_index_;
+        } else if (camera_pending_->is_ready()) {
+            camera_overlay_ = std::move(camera_pending_);
+            camera_index_ = pending_camera_index_;
+            pending_camera_index_ = -1;
+        }
+    }
+    if (last_pool_generation_ != pool_.generation()) {
+        last_frame_tex_ = 0;
+        last_frame_w_ = last_frame_h_ = 0;
+        last_pool_generation_ = pool_.generation();
+    }
+    if ((settings.camera_device != camera_index_ ||
+         (camera_pending_ && settings.camera_device != pending_camera_index_)) &&
+        !set_camera_overlay(settings.camera_device)) {
         fprintf(stderr, "[camera] cannot open overlay #%d\n", settings.camera_device);
         settings.camera_device = camera_index_;
     }
@@ -158,7 +190,11 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     }
 
     if (!freeze) {
-        if (!frame_tex) {
+        if (!pool_.has_playable()) {
+            last_frame_tex_ = 0;
+            frame_tex = black_tex_;
+            frame_w = frame_h = 1;
+        } else if (!frame_tex) {
             frame_tex = last_frame_tex_ ? last_frame_tex_ : black_tex_;
             frame_w   = last_frame_w_;
             frame_h   = last_frame_h_;

@@ -25,28 +25,46 @@ struct AudioStats {
     float bins[kVizBins]        = {};     // лог-спектр, 0..1, от низких к высоким
 };
 
-// Atomic-обёртка: пишет целиком audio-поток, читает render-поток.
-// Защита - seqlock (упрощённый вариант: без спинлока, со счётчиком поколений,
-// по которому читатель ловит "разорванную" запись).
+// Счётчик поколений связывает атомарные поля в один снимок.
 struct AtomicAudioStats {
     std::atomic<uint32_t> gen{0};  // нечётный во время записи
-    AudioStats data{};             // защищено полем gen
+    static constexpr int kValues = 8 + kVizBins;
+    std::atomic<float> values[kValues]{};
+    std::atomic<uint32_t> flags{0};
+
+    AtomicAudioStats() noexcept {
+        for (auto& value : values) std::atomic_init(&value, 0.f);
+    }
 
     void write(const AudioStats& s) noexcept {
-        gen.fetch_add(1, std::memory_order_release); // помечаем "грязным" (нечётный)
-        data = s;
-        gen.fetch_add(1, std::memory_order_release); // помечаем "чистым" (чётный)
+        const float data[] = {s.rms, s.rms_mean, s.bass, s.mid, s.treble,
+                              s.flatness, s.trend_slope};
+        gen.fetch_add(1);
+        for (int i = 0; i < 7; ++i) values[i].store(data[i]);
+        values[7].store(s.level);
+        for (int i = 0; i < kVizBins; ++i) values[8 + i].store(s.bins[i]);
+        flags.store((s.beat ? 1u : 0u) | (s.is_noisy ? 2u : 0u));
+        gen.fetch_add(1);
     }
 
     AudioStats read() const noexcept {
         AudioStats out;
-        uint32_t g1, g2;
-        do {
-            g1 = gen.load(std::memory_order_acquire);
-            if (g1 & 1) continue;   // писатель ещё не закончил
-            out = data;
-            g2 = gen.load(std::memory_order_acquire);
-        } while (g1 != g2);
-        return out;
+        for (;;) {
+            uint32_t g = gen.load();
+            if (g & 1) continue;
+            out.rms = values[0].load();
+            out.rms_mean = values[1].load();
+            out.bass = values[2].load();
+            out.mid = values[3].load();
+            out.treble = values[4].load();
+            out.flatness = values[5].load();
+            out.trend_slope = values[6].load();
+            out.level = values[7].load();
+            for (int i = 0; i < kVizBins; ++i) out.bins[i] = values[8 + i].load();
+            uint32_t f = flags.load();
+            out.beat = (f & 1) != 0;
+            out.is_noisy = (f & 2) != 0;
+            if (gen.load() == g) return out;
+        }
     }
 };

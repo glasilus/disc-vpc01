@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT
 import os
 import tkinter as tk
 
@@ -127,14 +128,14 @@ class ColorPanelMixin:
         hdr = tk.Frame(holder, bg=bg)
         hdr.pack(fill='x', padx=6, pady=(0, 2))
         tk.Label(hdr, text='References', bg=bg, fg=C_TEXT,
-                 font=('MS Sans Serif', 9, 'bold')).pack(side='left')
+                 font=(UI_FONT, 9, 'bold')).pack(side='left')
         ttk.Button(hdr, text='X', width=3, style='W95.TButton',
                    command=self._clear_grade_refs).pack(side='right')
         ttk.Button(hdr, text='Add...', width=8, style='W95.TButton',
                    command=self._add_grade_refs).pack(side='right', padx=(0, 4))
 
         self._grade_refs_hint = tk.Label(holder, text='', bg=bg, fg=C_DARK_GRAY,
-                                         font=('MS Sans Serif', 8),
+                                         font=(UI_FONT, 8),
                                          justify='left', anchor='w')
         self._grade_refs_hint.pack(fill='x', padx=6)
         self._grade_strip = tk.Frame(holder, bg=bg)
@@ -148,7 +149,7 @@ class ColorPanelMixin:
         holder = tk.Frame(parent, bg=C_SILVER)
         holder.pack(side='left', padx=(0, 6))
         tk.Label(holder, text=caption, bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 8)).pack(anchor='w')
+                 font=(UI_FONT, 8)).pack(anchor='w')
         # размер задаёт рамка: у Label width/height - это символы и строки
         w, h = self._GRADE_THUMB
         cage = tk.Frame(holder, width=w + 4, height=h + 4, bg=C_SILVER)
@@ -235,7 +236,7 @@ class ColorPanelMixin:
             row = tk.Frame(cell, bg=C_SILVER)
             row.pack(fill='x')
             tk.Label(row, text=(str(i + 1) if along else '-'), bg=C_SILVER,
-                     fg=C_TEXT, font=('MS Sans Serif', 8)).pack(side='left')
+                     fg=C_TEXT, font=(UI_FONT, 8)).pack(side='left')
             ttk.Button(row, text='x', width=2, style='W95Thin.TButton',
                        command=lambda k=i: self._remove_grade_ref(k)).pack(side='right')
             if along and n > 1:
@@ -306,7 +307,7 @@ class ColorPanelMixin:
         if src is None:
             for b in (box_o, box_m):
                 b.configure(image='', text='no source', fg=C_WHITE,
-                            font=('MS Sans Serif', 8))
+                            font=(UI_FONT, 8))
             self._grade_preview_imgs = []
             return
 

@@ -193,14 +193,11 @@ jobs:
           pip install pyinstaller
 
       - name: Build DiscVPC01 (Python)
-        # No --add-binary for ffmpeg: imageio-ffmpeg ships a fully
-        # self-contained static ffmpeg in its wheel (called via
-        # imageio_ffmpeg.get_ffmpeg_exe()) - the old approach of
-        # copying brew's ffmpeg dragged in a tree of homebrew dylibs
-        # that broke on every clean Mac.
+        # Preserve the wheel's executable as a binary in the bundle.
         # No --splash on macOS-arm64 (PyInstaller's Tk-based splash
         # window can't initialise on Apple Silicon runners).
         run: |
+          FFMPEG=$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
           pyinstaller \
             --onefile --windowed --clean --noupx \
             --name DiscVPC01 \
@@ -222,6 +219,7 @@ jobs:
             --collect-all lazy_loader \
             --collect-all joblib \
             --collect-all imageio_ffmpeg \
+            --add-binary "$FFMPEG:imageio_ffmpeg/binaries" \
             --collect-all numba \
             --collect-all llvmlite \
             --collect-all scenedetect \

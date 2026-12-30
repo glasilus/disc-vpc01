@@ -101,7 +101,7 @@ public:
     AudioAnalyzer&  audio()    { return audio_; }
     VideoPool&      video()    { return pool_; }
     bool set_camera_overlay(int index);
-    int camera_overlay() const { return camera_index_; }
+    int camera_overlay() const { return camera_pending_ ? pending_camera_index_ : camera_index_; }
     OverlayManager& overlays() { return overlays_; }
 
     Segment current_segment() const { return last_segment_; }
@@ -122,12 +122,15 @@ private:
     AudioAnalyzer  audio_;
     VideoPool      pool_;
     std::shared_ptr<CameraSource> camera_overlay_;
+    std::shared_ptr<CameraSource> camera_pending_;
     int camera_index_ = -1;
+    int pending_camera_index_ = -1;
     OverlayManager overlays_;
     EffectChain    fx_;
 
     GLuint black_tex_      = 0;
     GLuint last_frame_tex_ = 0;
+    uint64_t last_pool_generation_ = 0;
     int    last_frame_w_   = 0;
     int    last_frame_h_   = 0;
 

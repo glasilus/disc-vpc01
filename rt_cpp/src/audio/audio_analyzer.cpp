@@ -329,6 +329,7 @@ void AudioAnalyzer::stop() {
         stream_ = nullptr;
     }
     running_.store(false);
+    atomic_stats_.write(AudioStats{});
 }
 
 int AudioAnalyzer::pa_callback(const void* input, void* /*output*/,

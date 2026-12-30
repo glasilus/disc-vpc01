@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT, MONO_FONT
 import os
 import subprocess
 import sys
@@ -145,8 +146,8 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
     # ─── styles ───
     def _setup_styles(self):
         self.style.theme_use('clam')
-        self.option_add('*Font', 'MS_Sans_Serif 10')
-        base = {'background': C_SILVER, 'foreground': C_TEXT, 'font': 'MS_Sans_Serif 10'}
+        self.option_add('*Font', f'{{{UI_FONT}}} 10')
+        base = {'background': C_SILVER, 'foreground': C_TEXT, 'font': f'{{{UI_FONT}}} 10'}
         self.style.configure('.', **base)
         self.style.configure('W95.TButton', background=C_SILVER, foreground=C_TEXT,
                              relief='raised', borderwidth=2)
@@ -158,21 +159,21 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         # занимать лишнее место по вертикали/горизонтали.
         self.style.configure('W95Thin.TButton', background=C_SILVER,
                              foreground=C_TEXT, relief='raised', borderwidth=1,
-                             padding=(2, 0), font=('MS Sans Serif', 8))
+                             padding=(2, 0), font=(UI_FONT, 8))
         self.style.map('W95Thin.TButton',
                        background=[('active', '#D6D6D6'), ('disabled', C_SILVER)],
                        relief=[('pressed', 'sunken'), ('active', 'raised')])
         self.style.configure('Draft.TButton', background=C_BLUE_LIGHT, foreground=C_TEXT,
-                             relief='raised', borderwidth=2, font=('MS Sans Serif', 10, 'bold'))
+                             relief='raised', borderwidth=2, font=(UI_FONT, 10, 'bold'))
         self.style.configure('Preview.TButton', background='#D0EED0', foreground=C_TEXT,
-                             relief='raised', borderwidth=2, font=('MS Sans Serif', 10, 'bold'))
+                             relief='raised', borderwidth=2, font=(UI_FONT, 10, 'bold'))
         self.style.configure('Stop.TButton', background='#EE8888', foreground=C_WHITE,
-                             relief='raised', borderwidth=2, font=('MS Sans Serif', 10, 'bold'))
+                             relief='raised', borderwidth=2, font=(UI_FONT, 10, 'bold'))
         self.style.configure('FullRender.TButton', background='#404040', foreground=C_WHITE,
-                             relief='raised', borderwidth=3, font=('MS Sans Serif', 11, 'bold'))
+                             relief='raised', borderwidth=3, font=(UI_FONT, 11, 'bold'))
         self.style.configure('W95.TFrame', background=C_SILVER, relief='sunken', borderwidth=2)
         self.style.configure('W95.TCheckbutton', background=C_SILVER, foreground=C_TEXT,
-                             font=('MS Sans Serif', 10, 'bold'))
+                             font=(UI_FONT, 10, 'bold'))
         self.style.configure('W95.Horizontal.TScale', background=C_SILVER,
                              troughcolor=C_SILVER, relief='sunken', borderwidth=2)
         self.style.configure('W95.TCombobox', fieldbackground=C_WHITE,
@@ -387,7 +388,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         tk.Frame(sidebar, bg=C_TITLE_BAR, height=28).pack(fill='x')
         tk.Label(sidebar.winfo_children()[-1], text='Disc VPC 01',
                  fg=C_WHITE, bg=C_TITLE_BAR,
-                 font=('MS Sans Serif', 10, 'bold')).pack(side='left', padx=6, pady=3)
+                 font=(UI_FONT, 10, 'bold')).pack(side='left', padx=6, pady=3)
         self._build_source_files(sidebar)
         self._build_presets_panel(sidebar)
         tk.Frame(sidebar, bg=C_SILVER).pack(fill='both', expand=True)
@@ -408,12 +409,12 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         prf = tk.Frame(rf, bg=C_SILVER)
         prf.pack(fill='x', pady=(4, 0))
         tk.Label(prf, text='Excerpt', bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 9, 'bold')).pack(side='left')
+                 font=(UI_FONT, 9, 'bold')).pack(side='left')
         e_end = ttk.Entry(prf, textvariable=self.var_preview_end, width=6,
                           justify='center')
         e_end.pack(side='right')
         tk.Label(prf, text='→', bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 9)).pack(side='right', padx=2)
+                 font=(UI_FONT, 9)).pack(side='right', padx=2)
         e_start = ttk.Entry(prf, textvariable=self.var_preview_start, width=6,
                             justify='center')
         e_start.pack(side='right')
@@ -460,7 +461,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         tb_c.pack(fill='x')
         tk.Label(tb_c, text='Disc VPC 01  -  Effects',
                  fg=C_WHITE, bg=C_TITLE_BAR,
-                 font=('MS Sans Serif', 11, 'bold')).pack(side='left', padx=6, pady=3)
+                 font=(UI_FONT, 11, 'bold')).pack(side='left', padx=6, pady=3)
         tab_strip = tk.Frame(center, bg=C_SILVER)
         tab_strip.pack(fill='x', padx=2, pady=(2, 0))
         content_host = tk.Frame(center, bg=C_SILVER)
@@ -516,7 +517,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         tb2.pack(fill='x')
         tk.Label(tb2, text='Live Preview & Console',
                  fg=C_WHITE, bg=C_TITLE_BAR,
-                 font=('MS Sans Serif', 11, 'bold')).pack(side='left', padx=6, pady=3)
+                 font=(UI_FONT, 11, 'bold')).pack(side='left', padx=6, pady=3)
         cr = tk.Frame(right, bg=C_SILVER)
         cr.pack(fill='both', expand=True, padx=2, pady=2)
 
@@ -524,7 +525,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         pw, ph = self.PREVIEW
         pmon = tk.LabelFrame(cr, text='Preview Monitor (%d×%d)' % (pw, ph),
                              bg=C_SILVER, fg=C_TEXT, bd=2, relief='sunken',
-                             font=('MS Sans Serif', 10, 'bold'))
+                             font=(UI_FONT, 10, 'bold'))
         pmon.pack(fill='x', padx=8, pady=(6, 2))
         cage = tk.Frame(pmon, width=pw + 8, height=ph + 8, bg=C_SILVER)
         cage.pack(padx=4, pady=4)
@@ -550,7 +551,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
                                    state='disabled')
         self.btn_mute.pack(side='left', padx=(0, 4))
         tk.Label(pc, text='Vol', bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 9, 'bold')).pack(side='left')
+                 font=(UI_FONT, 9, 'bold')).pack(side='left')
         self.var_volume = tk.DoubleVar(value=80.0)
         self.var_volume.trace_add('write', lambda *_: self._on_volume_change())
         vol = ttk.Scale(pc, from_=0, to=100, variable=self.var_volume,
@@ -584,7 +585,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         # раскладки из-за HiDPI / движка темы не могли надвинуть кнопку
         # на содержимое лога.
         cp = tk.LabelFrame(cr, text='Status Log', bg=C_SILVER, fg=C_TEXT,
-                           bd=2, relief='sunken', font=('MS Sans Serif', 10, 'bold'))
+                           bd=2, relief='sunken', font=(UI_FONT, 10, 'bold'))
         cp.pack(fill='both', expand=True, padx=8, pady=(2, 6))
         log_top = tk.Frame(cp, bg=C_SILVER)
         log_top.pack(fill='x', padx=4, pady=(2, 0))
@@ -598,7 +599,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
                 'Copy the entire log to the clipboard.\n──\n'
                 'Скопировать весь лог в буфер обмена.')
         Tooltip(clr_btn, 'Clear the log.\n──\nОчистить лог.')
-        self.console = tk.Text(cp, height=6, font=('Courier New', 9),
+        self.console = tk.Text(cp, height=6, font=(MONO_FONT, 9),
                                bg=C_WHITE, fg=C_BLACK, bd=2, relief='sunken')
         self.console.pack(fill='both', expand=True, padx=4, pady=(2, 4))
 
@@ -618,10 +619,10 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
 
     def _build_source_files(self, parent):
         fp = tk.LabelFrame(parent, text='Source Files', bg=C_SILVER, fg=C_TEXT,
-                           bd=2, relief='groove', font=('MS Sans Serif', 10, 'bold'))
+                           bd=2, relief='groove', font=(UI_FONT, 10, 'bold'))
         fp.pack(pady=4, padx=6, fill='x')
         ar = tk.Frame(fp, bg=C_SILVER); ar.pack(fill='x', padx=6, pady=(4, 0))
-        self._audio_dot = tk.Label(ar, text='●', fg='#AAAAAA', bg=C_SILVER, font=('MS Sans Serif', 12))
+        self._audio_dot = tk.Label(ar, text='●', fg='#AAAAAA', bg=C_SILVER, font=(UI_FONT, 12))
         self._audio_dot.pack(side='left', padx=(0, 4))
         # Кэшируется, чтобы режим passthrough мог её отключить: аудиофайл не
         # используется, когда движок извлекает собственную звуковую дорожку
@@ -632,7 +633,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         self._audio_btn.pack(side='left', fill='x', expand=True)
         self.lbl_audio_name = tk.Label(fp, text='- not loaded -',
                                        bg=C_SILVER, fg=C_DARK_GRAY,
-                                       font=('Courier New', 9), anchor='w',
+                                       font=(MONO_FONT, 9), anchor='w',
                                        wraplength=self.SIDEBAR_W - 30,
                                        justify='left')
         self.lbl_audio_name.pack(fill='x', padx=24, pady=(0, 3))
@@ -644,7 +645,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         # успевает встать правый виджет.
         vr = tk.Frame(fp, bg=C_SILVER); vr.pack(fill='x', padx=6, pady=(2, 0))
         vr.grid_columnconfigure(1, weight=1)
-        self._video_dot = tk.Label(vr, text='●', fg='#AAAAAA', bg=C_SILVER, font=('MS Sans Serif', 12))
+        self._video_dot = tk.Label(vr, text='●', fg='#AAAAAA', bg=C_SILVER, font=(UI_FONT, 12))
         self._video_dot.grid(row=0, column=0, padx=(0, 4))
         ttk.Button(vr, text='Load Source Video',
                    command=self.sel_video, style='W95.TButton'
@@ -657,7 +658,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         self._video_clear_btn.grid_remove()   # покажется, когда что-то загрузят
         self.lbl_video_name = tk.Label(fp, text='- not loaded -',
                                        bg=C_SILVER, fg=C_DARK_GRAY,
-                                       font=('Courier New', 9), anchor='w',
+                                       font=(MONO_FONT, 9), anchor='w',
                                        wraplength=self.SIDEBAR_W - 30,
                                        justify='left')
         self.lbl_video_name.pack(fill='x', padx=24, pady=(0, 3))
@@ -675,10 +676,10 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         """
         row = tk.Frame(parent, bg=C_SILVER); row.pack(fill='x', padx=4, pady=(2, 0))
         tk.Label(row, text='Seed', bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 8)).pack(side='left', padx=(0, 3))
+                 font=(UI_FONT, 8)).pack(side='left', padx=(0, 3))
         self.var_seed_text = tk.StringVar(value='-')
         ent = ttk.Entry(row, textvariable=self.var_seed_text,
-                        font=('Courier New', 9), width=10)
+                        font=(MONO_FONT, 9), width=10)
         ent.pack(side='left', fill='x', expand=True)
         ttk.Button(row, text='Roll', width=5, style='W95.TButton',
                    command=self._roll_seed).pack(side='left', padx=(3, 0))
@@ -697,7 +698,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         ttk.Button(row2, text='Save', width=6, style='W95.TButton',
                    command=self._save_seed_favourite).pack(side='right')
         self.cmb_seed_fav = ttk.Combobox(row2, state='readonly', width=10,
-                                         values=[], font=('Courier New', 8))
+                                         values=[], font=(MONO_FONT, 8))
         self.cmb_seed_fav.pack(side='right', padx=(0, 3))
         self.cmb_seed_fav.bind('<<ComboboxSelected>>', self._recall_seed_favourite)
         Tooltip(self.cmb_seed_fav, 'Saved seeds / Сохранённые сиды')
@@ -728,14 +729,14 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
 
     def _build_presets_panel(self, parent):
         pp = tk.LabelFrame(parent, text='Presets', bg=C_SILVER, fg=C_TEXT,
-                           bd=2, relief='groove', font=('MS Sans Serif', 10, 'bold'))
+                           bd=2, relief='groove', font=(UI_FONT, 10, 'bold'))
         pp.pack(pady=4, padx=6, fill='x')
         lbf = tk.Frame(pp, bg=C_SILVER); lbf.pack(fill='x', padx=4, pady=(4, 2))
         sb = ttk.Scrollbar(lbf, orient='vertical')
         self._presets_listbox = tk.Listbox(
             lbf, height=8, yscrollcommand=sb.set,
             bg=C_WHITE, fg=C_TEXT, selectbackground=C_TITLE_BAR,
-            selectforeground=C_WHITE, font=('MS Sans Serif', 9),
+            selectforeground=C_WHITE, font=(UI_FONT, 9),
             activestyle='none', bd=2, relief='sunken')
         sb.config(command=self._presets_listbox.yview)
         self._presets_listbox.pack(side='left', fill='x', expand=True)
@@ -768,7 +769,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
         self._build_seed_panel(pp)
         self._active_preset_label = tk.Label(pp, text='Active: -',
                                              bg=C_SILVER, fg=C_DARK_GRAY,
-                                             font=('MS Sans Serif', 8))
+                                             font=(UI_FONT, 8))
         self._active_preset_label.pack(anchor='w', padx=6, pady=(0, 4))
 
     # Ступени сжатия полосы вкладок: отступы и кегль. Идём сверху вниз и
@@ -779,7 +780,7 @@ class MainGUI(FxRegionMixin, CutLogicMixin, EffectsNavMixin, RenderControlMixin,
     # (padx, кегль); ступени нужны для чужих систем, где метрики шрифта другие
     _TAB_STEPS = ((7, 9), (5, 9), (4, 8), (2, 8), (1, 7), (0, 7))
     _TAB_BTN_CHROME = 6          # bd 2+2 и pack padx 1+1
-    _tab_font = 'MS Sans Serif'
+    _tab_font = UI_FONT
     _tab_size = 9
 
     def _fit_tab_strip(self, _evt=None):

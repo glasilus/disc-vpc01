@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vpc.ui_fonts import UI_FONT, MONO_FONT
 import os
 import json
 import tkinter as tk
@@ -138,15 +139,15 @@ class SubtitleEditorMixin:
         meter = tk.Frame(left, bg=C_SILVER)
         meter.pack(fill='x', pady=(4, 0))
         lcd = tk.Label(meter, text='00:00.0', bg=C_BLACK, fg=C_TUI_FG,
-                       font=('Courier New', 15, 'bold'), bd=2, relief='sunken',
+                       font=(MONO_FONT, 15, 'bold'), bd=2, relief='sunken',
                        padx=8, width=9)
         lcd.pack(side='left')
         led = tk.Label(meter, text='000', bg=C_BLACK, fg=C_TUI_RED,
-                       font=('Courier New', 15, 'bold'), bd=2, relief='sunken',
+                       font=(MONO_FONT, 15, 'bold'), bd=2, relief='sunken',
                        padx=6, width=4)
         led.pack(side='right')
         tk.Label(meter, text='CUES', bg=C_SILVER, fg=C_TEXT,
-                 font=('MS Sans Serif', 8)).pack(side='right', padx=(0, 4))
+                 font=(UI_FONT, 8)).pack(side='right', padx=(0, 4))
 
         def _fmt_lcd(t):
             m = int(t // 60); s = t - m * 60
@@ -185,7 +186,7 @@ class SubtitleEditorMixin:
 
         # Кнопка воспроизведения аудио (слушать и одновременно смотреть кадр).
         play_btn = tk.Button(trans, text='▶ Play', bg=C_SILVER, bd=2,
-                             relief='raised', width=7, font=('MS Sans Serif', 8),
+                             relief='raised', width=7, font=(UI_FONT, 8),
                              command=lambda: toggle_play())
         play_btn.pack(side='left', padx=(0, 4))
         Tooltip(play_btn, bi('Play/stop the audio from the current position while the '
@@ -199,14 +200,14 @@ class SubtitleEditorMixin:
                              ('▶▶', 1.0, '+1 s'),
                              ('▶|', 1e9, 'To end / В конец')):
             b = tk.Button(trans, text=txt, bg=C_SILVER, bd=2, relief='raised',
-                          width=3, font=('MS Sans Serif', 8),
+                          width=3, font=(UI_FONT, 8),
                           command=lambda d=dt: _step(d))
             b.pack(side='left', padx=1)
             Tooltip(b, tip)
 
         snap_var = tk.BooleanVar(value=False)
         snap_chk = tk.Checkbutton(trans, text='snap beat', variable=snap_var,
-                                  bg=C_SILVER, font=('MS Sans Serif', 8),
+                                  bg=C_SILVER, font=(UI_FONT, 8),
                                   activebackground=C_SILVER)
         snap_chk.pack(side='right')
         Tooltip(snap_chk, bi('Snap set/typed timecodes to the nearest beat.',
@@ -245,32 +246,32 @@ class SubtitleEditorMixin:
 
         # ── правая панель: редактор выбранной реплики ──
         ed = tk.LabelFrame(right, text='Selected cue', bg=C_SILVER,
-                           font=('MS Sans Serif', 8, 'bold'))
+                           font=(UI_FONT, 8, 'bold'))
         ed.pack(fill='x')
 
-        tk.Label(ed, text='Text', bg=C_SILVER, font=('MS Sans Serif', 8)).pack(anchor='w', padx=4)
+        tk.Label(ed, text='Text', bg=C_SILVER, font=(UI_FONT, 8)).pack(anchor='w', padx=4)
         v_text = tk.StringVar()
         e_text = ttk.Entry(ed, textvariable=v_text)
         e_text.pack(fill='x', padx=4, pady=(0, 2))
 
-        tk.Label(ed, text='Font', bg=C_SILVER, font=('MS Sans Serif', 8)).pack(anchor='w', padx=4)
+        tk.Label(ed, text='Font', bg=C_SILVER, font=(UI_FONT, 8)).pack(anchor='w', padx=4)
         v_font = tk.StringVar(value=def_font)
         c_font = ttk.Combobox(ed, values=font_names, textvariable=v_font,
                               style='W95.TCombobox', state='readonly')
         c_font.pack(fill='x', padx=4, pady=(0, 2))
 
         srow = tk.Frame(ed, bg=C_SILVER); srow.pack(fill='x', padx=4)
-        tk.Label(srow, text='Size', bg=C_SILVER, font=('MS Sans Serif', 8)).pack(side='left')
+        tk.Label(srow, text='Size', bg=C_SILVER, font=(UI_FONT, 8)).pack(side='left')
         v_size = tk.IntVar(value=48)
         l_size = tk.Label(srow, textvariable=v_size, bg=C_SILVER, width=4,
-                          font=('MS Sans Serif', 8))
+                          font=(UI_FONT, 8))
         l_size.pack(side='right')
         s_size = ttk.Scale(ed, from_=8, to=200, orient='horizontal',
                            command=lambda v: (v_size.set(int(float(v))), on_field_change()))
         s_size.pack(fill='x', padx=4, pady=(0, 2))
 
         mrow = tk.Frame(ed, bg=C_SILVER); mrow.pack(fill='x', padx=4, pady=2)
-        tk.Label(mrow, text='Mode', bg=C_SILVER, font=('MS Sans Serif', 8)).pack(side='left')
+        tk.Label(mrow, text='Mode', bg=C_SILVER, font=(UI_FONT, 8)).pack(side='left')
         v_mode = tk.StringVar(value='overlay')
         c_mode = ttk.Combobox(mrow, values=['overlay', 'lag', 'warp_video', 'lag_warp'],
                               textvariable=v_mode, style='W95.TCombobox',
@@ -278,7 +279,7 @@ class SubtitleEditorMixin:
         c_mode.pack(side='right')
 
         crow = tk.Frame(ed, bg=C_SILVER); crow.pack(fill='x', padx=4, pady=2)
-        tk.Label(crow, text='Color', bg=C_SILVER, font=('MS Sans Serif', 8)).pack(side='left')
+        tk.Label(crow, text='Color', bg=C_SILVER, font=(UI_FONT, 8)).pack(side='left')
         v_color = [255, 255, 255]
         swatch = tk.Frame(crow, bg='#ffffff', width=22, height=16, bd=2, relief='sunken')
         swatch.pack(side='right'); swatch.pack_propagate(False)
@@ -304,13 +305,13 @@ class SubtitleEditorMixin:
         btn_color.pack(side='right', padx=(0, 3))
 
         trow = tk.Frame(ed, bg=C_SILVER); trow.pack(fill='x', padx=4, pady=2)
-        tk.Label(trow, text='Start', bg=C_SILVER, font=('MS Sans Serif', 8)).grid(row=0, column=0, sticky='w')
+        tk.Label(trow, text='Start', bg=C_SILVER, font=(UI_FONT, 8)).grid(row=0, column=0, sticky='w')
         v_start = tk.StringVar()
         ttk.Entry(trow, textvariable=v_start, width=7).grid(row=0, column=1, padx=2)
         tk.Button(trow, text='◉', bg=C_SILVER, bd=2, relief='raised', width=2,
                   command=lambda: (v_start.set(f'{snap_time(win.scrub_t):.2f}'), on_field_change())
                   ).grid(row=0, column=2)
-        tk.Label(trow, text='End', bg=C_SILVER, font=('MS Sans Serif', 8)).grid(row=1, column=0, sticky='w')
+        tk.Label(trow, text='End', bg=C_SILVER, font=(UI_FONT, 8)).grid(row=1, column=0, sticky='w')
         v_end = tk.StringVar()
         ttk.Entry(trow, textvariable=v_end, width=7).grid(row=1, column=1, padx=2)
         tk.Button(trow, text='◉', bg=C_SILVER, bd=2, relief='raised', width=2,
@@ -329,10 +330,10 @@ class SubtitleEditorMixin:
 
         # список реплик
         tk.Label(right, text='Cues', bg=C_SILVER,
-                 font=('MS Sans Serif', 8, 'bold')).pack(anchor='w', pady=(6, 0))
+                 font=(UI_FONT, 8, 'bold')).pack(anchor='w', pady=(6, 0))
         lb_frame = tk.Frame(right, bg=C_DARK_GRAY, bd=2, relief='sunken')
         lb_frame.pack(fill='both', expand=True)
-        listbox = tk.Listbox(lb_frame, bg=C_WHITE, font=('MS Sans Serif', 8),
+        listbox = tk.Listbox(lb_frame, bg=C_WHITE, font=(UI_FONT, 8),
                              activestyle='none', highlightthickness=0, bd=0)
         listbox.pack(fill='both', expand=True)
 
@@ -498,7 +499,7 @@ class SubtitleEditorMixin:
                                             dash=(2, 2) if ghost else (4, 2))
                     if ghost:
                         canvas.create_text(x, bb[1] - 8, text='(outside its time)',
-                                           fill=C_TUI_AMBER, font=('MS Sans Serif', 7))
+                                           fill=C_TUI_AMBER, font=(UI_FONT, 7))
 
         def redraw():
             canvas.delete('all')
@@ -513,7 +514,7 @@ class SubtitleEditorMixin:
             else:
                 canvas.create_rectangle(0, 0, cw, ch, fill=C_DARK_GRAY, outline='')
                 canvas.create_text(cw // 2, ch // 2, text='no video source',
-                                   fill=C_WHITE, font=('MS Sans Serif', 10))
+                                   fill=C_WHITE, font=(UI_FONT, 10))
             # активные реплики
             t = win.scrub_t
             selected_active = False

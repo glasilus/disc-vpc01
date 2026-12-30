@@ -353,8 +353,8 @@ static void tablet_command(const nlohmann::json& cmd, App& app) {
             auto& pool = engine.video();
             int i = pool.index_of(cmd.at("id").get<uint64_t>());
             if (i < 0) return;
-            if (op == "source_mute") pool.set_muted(i, cmd.at("value").get<bool>());
-            else if (op == "source_solo") pool.set_active(cmd.at("value").get<bool>() ? i : -1);
+            if (op == "source_mute") pool.set_muted(i, !pool.is_muted(i));
+            else if (op == "source_solo") pool.set_active(pool.active() == i ? -1 : i);
             else if (op == "source_move") {
                 int direction = cmd.at("value").get<int>();
                 if (direction == -1 || direction == 1) pool.move(i, i + direction);

@@ -28,6 +28,7 @@ public:
     ~CameraSource() override;
 
     bool               is_open()       const override { return open_; }
+    bool               is_ready()      const { return ready_.load() && open_.load(); }
     const std::string& label()         const override { return label_; }
     SourceKind         kind()          const override { return SourceKind::Camera; }
     int                native_width()  const override { return src_w_; }
@@ -48,8 +49,9 @@ private:
     bool open_device(int device_index);
 
     std::string label_;
-    bool        open_ = false;
-    int         src_w_ = 0, src_h_ = 0;
+    std::atomic<bool> open_{true};
+    std::atomic<bool> ready_{false};
+    std::atomic<int> src_w_{0}, src_h_{0};
 
     AVFormatContext* fmt_ctx_  = nullptr;
     AVCodecContext*  codec_ctx_ = nullptr;
