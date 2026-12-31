@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <algorithm>
 #include <filesystem>
+#include <charconv>
 #include <string>
 #if defined(__APPLE__)
 #  include <unistd.h>       // chdir
@@ -392,9 +393,13 @@ static void tablet_command(const nlohmann::json& cmd, App& app) {
         } else if (op == "camera_color") {
             auto color = cmd.at("value").get<std::string>();
             if (color.size() != 7 || color[0] != '#') return;
-            unsigned r, g, b;
-            if (std::sscanf(color.c_str() + 1, "%2x%2x%2x", &r, &g, &b) == 3) {
-                s.camera_chroma.r = (float)r; s.camera_chroma.g = (float)g; s.camera_chroma.b = (float)b;
+            unsigned rgb = 0;
+            const char* end = color.data() + color.size();
+            auto result = std::from_chars(color.data() + 1, end, rgb, 16);
+            if (result.ec == std::errc{} && result.ptr == end) {
+                s.camera_chroma.r = (float)((rgb >> 16) & 255);
+                s.camera_chroma.g = (float)((rgb >> 8) & 255);
+                s.camera_chroma.b = (float)(rgb & 255);
             }
         } else if (op == "param") {
             auto id = cmd.at("id").get<std::string>();

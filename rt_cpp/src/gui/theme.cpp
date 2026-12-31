@@ -51,7 +51,11 @@ void Theme::apply_win95() {
     c[ImGuiCol_HeaderActive]      = {0.000f, 0.000f, 0.502f, 1.f};
     c[ImGuiCol_Tab]               = {0.753f, 0.753f, 0.753f, 1.f};
     c[ImGuiCol_TabHovered]        = {0.878f, 0.878f, 1.f,    1.f};
+#if IMGUI_VERSION_NUM >= 19090
+    c[ImGuiCol_TabSelected]       = {0.878f, 0.878f, 1.f,    1.f};
+#else
     c[ImGuiCol_TabActive]         = {0.878f, 0.878f, 1.f,    1.f};
+#endif
     c[ImGuiCol_Text]              = {0.f,    0.f,    0.f,    1.f};
     c[ImGuiCol_TextDisabled]      = {0.502f, 0.502f, 0.502f, 1.f};
     c[ImGuiCol_Separator]         = {0.502f, 0.502f, 0.502f, 1.f};
