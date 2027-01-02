@@ -21,7 +21,6 @@ public:
     }
     int current_scene() const { return current_scene_; }
     const std::vector<std::string>& preset_names() const { return presets_.names(); }
-    void set_fx_bank(int b)       { fx_bank_ = b; }
     // Переход к следующему пресету в списке (дергается из MIDI-действия).
     void request_next_preset();
 
@@ -72,7 +71,7 @@ private:
     TabletControl* tablet_ = nullptr;
     void draw_master_panel(EngineSettings& s);
     void draw_effects_panel(EngineSettings& s);
-    void draw_effect_row(EngineSettings& s, int i, int bank_lo, int bank_hi);
+    void draw_effect_row(EngineSettings& s, int i);
     void draw_video_panel(EngineSettings& settings);
     void draw_audio_panel(EngineSettings& s);
     void draw_overlay_panel(EngineSettings& s);
@@ -85,7 +84,6 @@ private:
     void draw_midi_panel();
 
     MidiControl* midi_    = nullptr;
-    int          fx_bank_ = 0;
 
     // Tap-tempo из GUI (отдельный от tap по клавиатуре/MIDI в main).
     double       tap_times_[8] = {};

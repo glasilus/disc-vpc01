@@ -105,15 +105,38 @@ function updateEffects(s) {
       const toggle = button(effect.name, () => send('fx', i, !state.effects[i].enabled));
       row.append(toggle);
       const intensity = slider(row, 'Intensity', 0, 1, 0.01, value => send('fx_level', i, value));
+      const delay = effect.key === 'fx_motion_echo' || effect.key === 'fx_slit_scan'
+        ? slider(row, 'Delay (s)', 0.1, 0.8, 0.01, value => send('fx_delay', i, value)) : null;
+      const options = {};
+      if (effect.key === 'fx_posterize' || effect.key === 'fx_spectrum') {
+        options.variant = document.createElement('select');
+        options.variant.setAttribute('aria-label', effect.key === 'fx_posterize' ? 'Posterize mode' : 'Spectrum shape');
+        row.append(options.variant);
+      }
+      if (effect.key === 'fx_spectrum') {
+        options.palette = document.createElement('select');
+        options.palette.setAttribute('aria-label', 'Spectrum palette');
+        row.append(options.palette);
+      }
       $('effects').append(row);
-      return { row, toggle, intensity };
+      return { row, toggle, intensity, delay, options };
     });
     $('effects').dataset.signature = signature;
     filterEffects();
   }
-  effects.forEach(({ toggle, intensity }, i) => {
+  effects.forEach(({ toggle, intensity, delay, options }, i) => {
     toggle.classList.toggle('active', s.effects[i].enabled);
     intensity(s.effects[i].intensity);
+    if (delay) delay(s.effects[i].delay);
+    if (options.variant) {
+      const items = s.effects[i].key === 'fx_posterize'
+        ? [[0, 'Off'], [1, 'Quantize'], [2, 'Dither'], [3, 'Quantize + Dither']]
+        : [[0, 'Bars'], [1, 'Radial']];
+      selectOptions(options.variant, items, s.effects[i].variant, value => send('fx_variant', i, value));
+    }
+    if (options.palette)
+      selectOptions(options.palette, [[0, 'Neutral'], [1, 'Warm'], [2, 'Cool']],
+        s.effects[i].palette, value => send('fx_palette', i, value));
   });
 }
 

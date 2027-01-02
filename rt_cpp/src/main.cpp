@@ -111,9 +111,10 @@ struct App {
     bool  fullscreen_ctl = false; // переключается по F11 (на control-окне)
     int   windowed_x = 100, windowed_y = 100, windowed_w = kDefaultW, windowed_h = kDefaultH;
 
-    // Клавиатурный банк FX: Q..P переключают 10 эффектов; \ листает на следующий
-    // банк, чтобы были доступны все FxId::COUNT эффектов, а не только первые десять.
-    int   fx_bank = 0;
+    bool held_fx[10] = {};
+    bool held_prev[10] = {};
+    int held_id[10] = {};
+    int held_mode[10] = {};
 
     // Состояние tap-tempo (кольцевой буфер меток времени последних тапов).
     double tap_times[8] = {};
@@ -122,7 +123,6 @@ struct App {
     MidiControl* midi = nullptr;
 };
 
-static int fx_bank_count() { return ((int)FxId::COUNT + 9) / 10; }
 
 // Регистрирует тап; когда набирается ≥2 тапов в окне, выводим BPM и включаем
 // метроном движка. Пауза >2 сек с последнего тапа сбрасывает счётчик.
@@ -186,14 +186,14 @@ static void toggle_fullscreen_control(App* app) {
     }
 }
 
-// Переключаем по клавиатурному SLOT (порядок как в сгруппированном отображении),
-// а не по сырому FxId, чтобы ряд Q..P совпадал со сгруппированным списком в GUI.
-// fx_slot_to_id() проверяет границы и возвращает -1 для пустых хвостовых слотов,
-// которые мы игнорируем.
-static void toggle_effect(EngineSettings* s, int slot) {
-    int id = fx_slot_to_id(slot);
-    if (id < 0 || id >= (int)FxId::COUNT) return;
-    s->fx[id].enabled = !s->fx[id].enabled;
+static constexpr int fx_keys[10] = {
+    GLFW_KEY_Q, GLFW_KEY_W, GLFW_KEY_E, GLFW_KEY_R, GLFW_KEY_T,
+    GLFW_KEY_Y, GLFW_KEY_U, GLFW_KEY_I, GLFW_KEY_O, GLFW_KEY_P
+};
+
+static int fx_key_slot(int key) {
+    for (int i = 0; i < 10; ++i) if (fx_keys[i] == key) return i;
+    return -1;
 }
 
 // 0, если фейд выключен - тогда output открывается и закрывается мгновенно
@@ -214,6 +214,15 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
     App* app = static_cast<App*>(glfwGetWindowUserPointer(w));
     if (!app) return;
 
+    int slot = fx_key_slot(key);
+    if (slot >= 0 && action == GLFW_RELEASE && app->held_fx[slot]) {
+        auto& effect = app->settings->fx[app->held_id[slot]];
+        effect.enabled = app->held_prev[slot];
+        effect.mode = app->held_mode[slot];
+        app->held_fx[slot] = false;
+        return;
+    }
+
     // Игнорируем клавиши, пока клавиатурный фокус у ImGui (текстовые поля и
     // т.п.) - кроме Tab (переключение GUI) и Esc (универсальный выход/закрытие).
     // Замечание: ImGui WantCaptureKeyboard валиден только после NewFrame. Мы
@@ -226,6 +235,24 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
     }
 
     if (action != GLFW_PRESS && action != GLFW_REPEAT) return;
+
+    if (action == GLFW_PRESS && slot >= 0 && !(key == GLFW_KEY_O && (mods & GLFW_MOD_SHIFT))) {
+        int id = app->settings->fx_slots[slot];
+        if (id >= 0 && id < (int)FxId::COUNT) {
+            auto& effect = app->settings->fx[id];
+            if (app->settings->fx_hold[slot]) {
+                app->held_fx[slot] = true;
+                app->held_id[slot] = id;
+                app->held_prev[slot] = effect.enabled;
+                app->held_mode[slot] = effect.mode;
+                effect.enabled = true;
+                effect.mode = (int)TriggerMode::Manual;
+            } else {
+                effect.enabled = !effect.enabled;
+            }
+        }
+        return;
+    }
 
     // Дискретные действия только на нажатие
     if (action == GLFW_PRESS) {
@@ -298,29 +325,12 @@ static void key_callback(GLFWwindow* w, int key, int /*sc*/, int action, int mod
             case GLFW_KEY_GRAVE_ACCENT:
                 app->engine->video().set_active(-1);
                 return;
-            // Ряд переключения FX на Q W E R T Y U I O P → эффекты [bank*10 .. +9].
-            case GLFW_KEY_Q: toggle_effect(app->settings, app->fx_bank*10 + 0); return;
-            case GLFW_KEY_W: toggle_effect(app->settings, app->fx_bank*10 + 1); return;
-            case GLFW_KEY_E: toggle_effect(app->settings, app->fx_bank*10 + 2); return;
-            case GLFW_KEY_R: toggle_effect(app->settings, app->fx_bank*10 + 3); return;
-            case GLFW_KEY_T: toggle_effect(app->settings, app->fx_bank*10 + 4); return;
-            case GLFW_KEY_Y: toggle_effect(app->settings, app->fx_bank*10 + 5); return;
-            case GLFW_KEY_U: toggle_effect(app->settings, app->fx_bank*10 + 6); return;
-            case GLFW_KEY_I: toggle_effect(app->settings, app->fx_bank*10 + 7); return;
             case GLFW_KEY_O:
                 if (mods & GLFW_MOD_SHIFT) {
                     if (app->output) app->output->close(output_fade_sec(app->settings));
-                } else {
-                    toggle_effect(app->settings, app->fx_bank*10 + 8);
+                    return;
                 }
-                return;
-            case GLFW_KEY_P: toggle_effect(app->settings, app->fx_bank*10 + 9); return;
-            // Переключение клавиатурного банка FX, чтобы были доступны все эффекты.
-            case GLFW_KEY_BACKSLASH:
-                app->fx_bank = (app->fx_bank + 1) % fx_bank_count();
-                fprintf(stderr, "[fx] keyboard bank %d/%d\n",
-                        app->fx_bank + 1, fx_bank_count());
-                return;
+                break;
             // Tap tempo (включает метроном по сетке настуканного BPM).
             case GLFW_KEY_ENTER:
                 register_tap(app);
@@ -384,11 +394,19 @@ static void tablet_command(const nlohmann::json& cmd, App& app) {
         } else if (op == "preset") {
             int i = cmd.at("id").get<int>();
             if (i >= 0 && i < (int)app.gui->preset_names().size()) app.gui->request_preset_by_index(i);
-        } else if (op == "fx" || op == "fx_level") {
+        } else if (op == "fx" || op == "fx_level" || op == "fx_variant" || op == "fx_palette" || op == "fx_delay") {
             int i = cmd.at("id").get<int>();
             if (i < 0 || i >= (int)FxId::COUNT) return;
             if (op == "fx") s.fx[i].enabled = cmd.at("value").get<bool>();
-            else s.fx[i].intensity = std::clamp(cmd.at("value").get<float>(), 0.f, 1.f);
+            else if (op == "fx_level") s.fx[i].intensity = std::clamp(cmd.at("value").get<float>(), 0.f, 1.f);
+            else if (op == "fx_variant" && i == (int)FxId::POSTERIZE)
+                s.fx[i].variant = std::clamp(cmd.at("value").get<int>(), 0, 3);
+            else if (op == "fx_variant" && i == (int)FxId::SPECTRUM)
+                s.fx[i].variant = std::clamp(cmd.at("value").get<int>(), 0, 1);
+            else if (op == "fx_palette" && i == (int)FxId::SPECTRUM)
+                s.fx[i].palette = std::clamp(cmd.at("value").get<int>(), 0, 2);
+            else if (op == "fx_delay" && (i == (int)FxId::MOTION_ECHO || i == (int)FxId::SLIT_SCAN))
+                s.fx[i].delay = std::clamp(cmd.at("value").get<float>(), 0.1f, 0.8f);
         } else if (op == "camera_mode") {
             int mode = cmd.at("id").get<int>();
             if (mode >= 0 && mode <= 3) s.camera_chroma.mode = (ChromaMode)mode;
@@ -462,7 +480,9 @@ static nlohmann::json tablet_state(const App& app, const std::vector<CameraInfo>
     for (int i = 0; i < kMaxScenes; ++i) state["scenes"].push_back(app.gui->scene_name(i));
     state["effects"] = nlohmann::json::array();
     for (int i = 0; i < (int)FxId::COUNT; ++i)
-        state["effects"].push_back({{"name", fx_label((FxId)i)}, {"enabled", s.fx[i].enabled}, {"intensity", s.fx[i].intensity}});
+        state["effects"].push_back({{"name", fx_label((FxId)i)}, {"key", fx_key((FxId)i)},
+            {"enabled", s.fx[i].enabled}, {"intensity", s.fx[i].intensity},
+            {"variant", s.fx[i].variant}, {"palette", s.fx[i].palette}, {"delay", s.fx[i].delay}});
     state["camera_mode"] = (int)s.camera_chroma.mode;
     state["camera_device"] = s.camera_device;
     state["cameras"] = nlohmann::json::array();
@@ -503,7 +523,7 @@ int main() {
     fprintf(stderr, "Disc VPC 01 - Realtime  v%s  (C++ edition)\n", DISCVPC_VERSION);
     fprintf(stderr, "Keybindings: Space=start/stop  B=blackout  F=freeze  M=mode  Tab=gui  F11=fullscreen\n");
     fprintf(stderr, "  1..9,0 = active video (` = release)   Shift+1..0 = load preset\n");
-    fprintf(stderr, "  Q..P = toggle fx in current bank   \\ = next fx bank   Enter = tap tempo\n");
+    fprintf(stderr, "  Q..P = assigned fx   Enter = tap tempo\n");
     fprintf(stderr, "  [ ] = chaos   , . = cut interval   Shift+O = close output   Esc = exit\n\n");
 
     glfwSetErrorCallback(glfw_error_cb);
@@ -678,7 +698,6 @@ int main() {
         glClearColor(0.f, 0.f, 0.f, 1.f);
         glClear(GL_COLOR_BUFFER_BIT);
         if (app.show_gui) {
-            gui.set_fx_bank(app.fx_bank);
             gui.render(settings, fps, display_tex);
         } else {
             // GUI скрыт: рисуем канвас на весь control-window тоже (для VJ

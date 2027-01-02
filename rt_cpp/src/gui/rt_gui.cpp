@@ -351,7 +351,6 @@ void RtGui::draw_transport(EngineSettings& s, float fps) {
     ImGui::Checkbox("Metro##tr", &engine_->metronome);
     if (engine_->bpm() > 1.f) ImGui::Text("BPM: %.0f", engine_->bpm());
     else                      ImGui::TextDisabled("BPM: --");
-    ImGui::TextDisabled("FX bank %d/%d", fx_bank_ + 1, ((int)FxId::COUNT + 9) / 10);
     ImGui::EndGroup();
 
     ImGui::Separator();
@@ -433,37 +432,36 @@ void RtGui::draw_master_panel(EngineSettings& s) {
     ImGui::Combo("Scale Mode", &s.aspect_mode, kAspectLabels, 4);
 }
 
-// Рисует строку одного эффекта: цветной чекбокс (синий, если эффект в
-// активном банке клавиш) и, если включен, компактную строку настроек с отступом.
-void RtGui::draw_effect_row(EngineSettings& s, int i, int b0, int b1) {
-    static const char* modes[] = {"Auto", "Beat", "Sustain", "Manual"};
-    // Ряд клавиш клавиатуры, переключающий текущий банк, по порядку слотов.
-    static const char* kBankKeys[10] = {"Q","W","E","R","T","Y","U","I","O","P"};
-    ImGui::PushID(i);
-    int  slot    = fx_id_to_slot(i);
-    bool in_bank = (slot >= b0 && slot <= b1);
-    // Тот же тёмно-синий, что у заголовков и выделения в теме (ImGuiCol_Header).
-    // Светло-голубой, который стоял тут раньше, давал контраст ~1.2:1 на сером
-    // фоне Win95 и практически не читался; этот даёт ~8.7:1.
-    if (in_bank) ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 128, 255));
-    if (in_bank) {
-        // Добавляем в начало строки физическую клавишу-переключатель, чтобы
-        // биндинг был понятен прямо в интерфейсе (например "[E] Stutter").
-        char label[96];
-        std::snprintf(label, sizeof(label), "[%s] %s", kBankKeys[slot - b0], fx_label((FxId)i));
-        ImGui::Checkbox(label, &s.fx[i].enabled);
-    } else {
-        ImGui::Checkbox(fx_label((FxId)i), &s.fx[i].enabled);
-    }
-    if (in_bank) ImGui::PopStyleColor();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", fx_tip((FxId)i));
+static const char* fx_keys[10] = {"Q","W","E","R","T","Y","U","I","O","P"};
 
-    // Настройки показываются только пока эффект включен - так список легче
-    // просматривать. Strength масштабирует шейдер; Mode задаёт, как эффектом
-    // управляет аудио-огибающая; Chance ограничивает, как часто режимы
-    // Auto/Beat срабатывают на подходящем музыкальном событии.
+void RtGui::draw_effect_row(EngineSettings& s, int i) {
+    static const char* modes[] = {"Auto", "Beat", "Sustain", "Manual"};
+    ImGui::PushID(i);
+    int slot = -1;
+    for (int k = 0; k < 10; ++k) if (s.fx_slots[k] == i) slot = k;
+    char label[96];
+    if (slot >= 0) std::snprintf(label, sizeof(label), "[%s] %s", fx_keys[slot], fx_label((FxId)i));
+    else std::snprintf(label, sizeof(label), "%s", fx_label((FxId)i));
+    ImGui::Checkbox(label, &s.fx[i].enabled);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", fx_tip((FxId)i));
     if (s.fx[i].enabled) {
         ImGui::Indent(16.f);
+        if (i == (int)FxId::POSTERIZE) {
+            bool quantize = (s.fx[i].variant & 1) != 0;
+            bool dither = (s.fx[i].variant & 2) != 0;
+            ImGui::Checkbox("Quantize", &quantize);
+            ImGui::SameLine();
+            ImGui::Checkbox("Dither", &dither);
+            s.fx[i].variant = (quantize ? 1 : 0) | (dither ? 2 : 0);
+        }
+        if (i == (int)FxId::SPECTRUM) {
+            static const char* shapes[] = {"Bars", "Radial"};
+            static const char* palettes[] = {"Neutral", "Warm", "Cool"};
+            ImGui::Combo("Shape", &s.fx[i].variant, shapes, 2);
+            ImGui::Combo("Palette", &s.fx[i].palette, palettes, 3);
+        }
+        if (i == (int)FxId::MOTION_ECHO || i == (int)FxId::SLIT_SCAN)
+            ImGui::SliderFloat("Delay", &s.fx[i].delay, 0.1f, 0.8f, "%.2f s");
         ImGui::SetNextItemWidth(78.f);
         ImGui::SliderFloat("##str", &s.fx[i].intensity, 0.f, 1.f, "S %.2f");
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Strength");
@@ -485,13 +483,22 @@ void RtGui::draw_effect_row(EngineSettings& s, int i, int b0, int b1) {
 void RtGui::draw_effects_panel(EngineSettings& s) {
     ImGui::TextUnformatted("EFFECTS");
     ImGui::SameLine();
-    // Синие строки [Q]..[P] ниже - это те, что сейчас переключаются
-    // клавиатурой; \ переключает на следующий банк. Слоты идут в порядке
-    // сгруппированного списка, поэтому банк всегда непрерывный диапазон.
-    int b0 = fx_bank_ * 10;
-    int b1 = std::min(b0 + 9, (int)FxId::COUNT - 1);
-    ImGui::TextDisabled("(keys Q..P  \\ = bank %d/%d)",
-                        fx_bank_ + 1, ((int)FxId::COUNT + 9) / 10);
+    if (ImGui::CollapsingHeader("Key bindings")) {
+        for (int k = 0; k < 10; ++k) {
+            ImGui::PushID(k);
+            int id = s.fx_slots[k];
+            ImGui::SetNextItemWidth(145.f);
+            if (ImGui::BeginCombo(fx_keys[k], id >= 0 ? fx_label((FxId)id) : "Unassigned")) {
+                if (ImGui::Selectable("Unassigned", id < 0)) s.bind_fx(k, -1);
+                for (int i = 0; i < (int)FxId::COUNT; ++i)
+                    if (ImGui::Selectable(fx_label((FxId)i), id == i)) s.bind_fx(k, i);
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::Checkbox("Hold", &s.fx_hold[k]);
+            ImGui::PopID();
+        }
+    }
 
     // Гейт FX-региона: собственный chroma key, не зависит от overlay chroma.
     int gate = s.fx_gate.enabled ? (s.fx_gate.region == 1 ? 2 : 1) : 0;
@@ -538,7 +545,7 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
             for (int i = 0; i < (int)FxId::COUNT; ++i) {
                 if (std::strcmp(fx_group((FxId)i), grp) != 0) continue;
                 shown[i] = true;
-                draw_effect_row(s, i, b0, b1);
+                draw_effect_row(s, i);
             }
         } else {
             for (int i = 0; i < (int)FxId::COUNT; ++i)
@@ -552,7 +559,7 @@ void RtGui::draw_effects_panel(EngineSettings& s) {
     for (int i = 0; i < (int)FxId::COUNT; ++i) if (!shown[i]) { any_other = true; break; }
     if (any_other && ImGui::CollapsingHeader("OTHER###grp_other", ImGuiTreeNodeFlags_DefaultOpen)) {
         for (int i = 0; i < (int)FxId::COUNT; ++i)
-            if (!shown[i]) draw_effect_row(s, i, b0, b1);
+            if (!shown[i]) draw_effect_row(s, i);
     }
 }
 

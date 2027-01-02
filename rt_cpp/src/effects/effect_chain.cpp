@@ -27,17 +27,16 @@ static GLint uniform_location(GLuint program, const char* name) {
 #include "stutter_frag.h"
 #include "pixel_sort_frag.h"
 #include "ghost_trails_frag.h"
-#include "scanlines_frag.h"
-#include "bitcrush_frag.h"
+#include "posterize_frag.h"
+#include "motion_echo_frag.h"
+#include "slit_scan_frag.h"
+#include "viz_spectrum_frag.h"
 #include "block_glitch_frag.h"
 #include "negative_frag.h"
-#include "color_bleed_frag.h"
-#include "interlace_frag.h"
 #include "bad_signal_frag.h"
 #include "zoom_glitch_frag.h"
 #include "mosaic_frag.h"
 #include "phase_shift_frag.h"
-#include "dither_frag.h"
 #include "feedback_loop_frag.h"
 #include "temporal_rgb_frag.h"
 #include "chroma_key_frag.h"
@@ -46,7 +45,6 @@ static GLint uniform_location(GLuint program, const char* name) {
 #include "self_disp_frag.h"
 #include "ascii_frag.h"
 // Классика, которую наконец подключили (шейдеры лежали, но не собирались)
-#include "rgb_shift_frag.h"
 #include "kali_mirror_frag.h"
 #include "fisheye_frag.h"
 #include "vhs_tracking_frag.h"
@@ -58,11 +56,7 @@ static GLint uniform_location(GLuint program, const char* name) {
 // Портированные из Python-версии
 #include "fft_phase_corrupt_frag.h"
 #include "cursor_storm_frag.h"
-#include "echo_compound_frag.h"
 // Генеративные визуализаторы (написаны под фиксированный набор audio-uniform'ов)
-#include "viz_plasma_frag.h"
-#include "viz_radial_frag.h"
-#include "viz_bars_frag.h"
 #include "viz_alchemy_frag.h"
 
 // ── таблица fx_key ────────────────────────────────────────────────────────────
@@ -74,44 +68,38 @@ static GLint uniform_location(GLuint program, const char* name) {
 // а не как он устроен внутри.
 struct FxInfo { const char* key; const char* label; const char* group; const char* tip; };
 static const FxInfo kFxInfo[(int)FxId::COUNT] = {
-    { "fx_derivwarp",         "Deriv Warp",       "GEOMETRY FAULT",       "Picture flows and tears along its own motion, a liquid datamosh-style warp." },  // 0
-    { "fx_flash",             "Flash",            "SOURCE FEED",          "A hard white or black frame blinks over the video, like a camera flash." },  // 1
-    { "fx_stutter",           "Stutter",          "SOURCE FEED",          "The image judders in place, machine-gunning a frozen slice." },  // 2
-    { "fx_pixel_sort",        "Pixel Sort",       "RASTER FAULT",         "Bright pixels melt into long smooth colour streaks." },  // 3
-    { "fx_ghost",             "Ghost Trails",     "SOURCE FEED",          "Motion leaves a soft translucent echo trailing behind it." },  // 4
-    { "fx_scanlines",         "Scanlines",        "TAPE ROT",             "Thin dark horizontal lines lie over the picture, an old CRT look." },  // 5
-    { "fx_bitcrush",          "Bitcrush",         "TAPE ROT",             "Colour collapses into a few flat posterised bands." },  // 6
-    { "fx_blockglitch",       "Block Glitch",     "RASTER FAULT",         "Rectangular chunks jump to the wrong place, like a corrupted stream." },  // 7
-    { "fx_negative",          "Negative",         "DSP KERNEL",           "Colours flip to photographic negative, a jarring inverted blink." },  // 8
-    { "fx_colorbleed",        "Color Bleed",      "DSP KERNEL",           "One colour channel smears sideways and bleeds off the picture (VHS)." },  // 9
-    { "fx_interlace",         "Interlace",        "TAPE ROT",             "Fast motion tears into a fine horizontal comb of interlaced teeth." },  // 10
-    { "fx_badsignal",         "Bad Signal",       "RASTER FAULT",         "Coloured noise bars flicker and rows jump, a dying broadcast." },  // 11
-    { "fx_zoomglitch",        "Zoom Glitch",      "RASTER FAULT",         "The frame gets yanked bigger on a hit, then springs elastically back." },  // 12
-    { "fx_mosaic",            "Mosaic",           "RASTER FAULT",         "The picture pixelates into chunky blocks that pump with the bass." },  // 13
-    { "fx_phaseshift",        "Phase Shift",      "RASTER FAULT",         "Horizontal bands slide opposite ways, shearing into offset ribbons." },  // 14
-    { "fx_dither",            "Dither",           "TAPE ROT",             "Smooth shading breaks into a fine stipple of dots, a 1-bit look." },  // 15
-    { "fx_feedback",          "Feedback",         "GEOMETRY FAULT",       "Long glowing wash-trails smear the image into itself (video feedback)." },  // 16
-    { "fx_temporalrgb",       "Temporal RGB",     "DSP KERNEL",           "Colours lag behind motion, trailing red, green and blue ghosts." },  // 17
-    { "fx_overlays",          "Overlays",         "OVERLAYS",             "Composites overlay images from your folder on top of the canvas." },  // 18
-    { "fx_vortex",            "Vortex",           "GEOMETRY FAULT",       "Pixels swirl around the centre into a spiral whirlpool." },  // 19
-    { "fx_fractalnoise",      "Fractal Noise",    "GEOMETRY FAULT",       "The image ripples through an organic, ever-shifting noise field." },  // 20
-    { "fx_selfdisp",          "Self Displace",    "GEOMETRY FAULT",       "The image warps by its own colours, a flowing self-eating distortion." },  // 21
-    { "fx_ascii",             "ASCII",            "TAPE ROT",             "The frame is rebuilt out of text characters, a terminal render." },  // 22
-    { "fx_rgbshift",          "RGB Shift",        "DSP KERNEL",           "Colours split into red and blue fringes, a 3D-glasses glitch." },  // 23
-    { "fx_kali",              "Kaleidoscope",     "GEOMETRY FAULT",       "The frame folds into a mirror-symmetric kaleidoscope mandala." },  // 24
-    { "fx_fisheye",           "Fisheye",          "GEOMETRY FAULT",       "The image bulges outward through a rounded fisheye lens." },  // 25
-    { "fx_vhstrack",          "VHS Tracking",     "TAPE ROT",             "The picture tears into shifted bands with a rolling strip of hiss." },  // 26
-    { "fx_pixeldrift",        "Pixel Drift",      "RASTER FAULT",         "Rows slide sideways so the image ripples like water." },  // 27
-    { "fx_pframe_lag",        "P-Frame Lag",      "CODEC ROT",            "Static blocks freeze, so movement smears the background into a stuck mosaic." },  // 28
-    { "fx_mvec_bloom",        "MVec Bloom",       "CODEC ROT",            "Blocks drag along fake motion vectors into swimming, blooming streaks." },  // 29
-    { "fx_self_cannibalize",  "Self Cannibalize", "CODEC ROT",            "The image warps by its own content, flowing and eating itself." }, // 30
-    { "fx_fft_phase",         "FFT Phase Corrupt","RASTER FAULT",         "Frequency-domain corruption: the image shimmers and melts like a broken signal." }, // 31
-    { "fx_cursor_storm",      "Cursor Storm",     "MALWARE",              "A swarm of Win95 cursors crawls over the picture with random trails." },  // 32
-    { "fx_echo_compound",     "Echo Compound",    "DSP KERNEL",           "Multi-layer temporal echo with hue-shifted ghosts trailing motion." },  // 33
-    { "fx_viz_plasma",        "Plasma",           "WINDOWS MEDIA PLAYER", "Liquid demoscene plasma colour field driven by the audio." },  // 34
-    { "fx_viz_radial",        "Radial Spectrum",  "WINDOWS MEDIA PLAYER", "A polar audio-sun: spectrum petals radiating from a pulsing core." },  // 35
-    { "fx_viz_bars",          "Spectrum Bars",    "WINDOWS MEDIA PLAYER", "Glowing 16-band spectrum bars with a mirrored reflection." },  // 36
-    { "fx_viz_alchemy",       "Alchemy",          "WINDOWS MEDIA PLAYER", "A kaleidoscopic glowing mandala that pulses with the music." },  // 37
+    { "fx_derivwarp",         "Deriv Warp",       "GEOMETRY FAULT",       "Picture flows and tears along its own motion, a liquid datamosh-style warp." },
+    { "fx_flash",             "Flash",            "SOURCE FEED",          "A hard white or black frame blinks over the video, like a camera flash." },
+    { "fx_stutter",           "Stutter",          "SOURCE FEED",          "The image judders in place, machine-gunning a frozen slice." },
+    { "fx_pixel_sort",        "Pixel Sort",       "RASTER FAULT",         "Bright pixels melt into long smooth colour streaks." },
+    { "fx_ghost",             "Ghost Trails",     "SOURCE FEED",          "Motion leaves a soft translucent echo trailing behind it." },
+    { "fx_motion_echo", "Motion Echo", "SOURCE FEED", "Blends delayed silhouettes into the image." },
+    { "fx_slit_scan", "Slit Scan", "SOURCE FEED", "Shows successive moments in horizontal bands." },
+    { "fx_posterize", "Posterize", "TAPE ROT", "Quantizes colors and optionally adds ordered dithering." },
+    { "fx_blockglitch",       "Block Glitch",     "RASTER FAULT",         "Rectangular chunks jump to the wrong place, like a corrupted stream." },
+    { "fx_negative",          "Negative",         "DSP KERNEL",           "Colours flip to photographic negative, a jarring inverted blink." },
+    { "fx_badsignal",         "Bad Signal",       "RASTER FAULT",         "Coloured noise bars flicker and rows jump, a dying broadcast." },
+    { "fx_zoomglitch",        "Zoom Glitch",      "RASTER FAULT",         "The frame gets yanked bigger on a hit, then springs elastically back." },
+    { "fx_mosaic",            "Mosaic",           "RASTER FAULT",         "The picture pixelates into chunky blocks that pump with the bass." },
+    { "fx_phaseshift",        "Phase Shift",      "RASTER FAULT",         "Horizontal bands slide opposite ways, shearing into offset ribbons." },
+    { "fx_feedback",          "Feedback",         "GEOMETRY FAULT",       "Long glowing wash-trails smear the image into itself (video feedback)." },
+    { "fx_temporalrgb",       "Temporal RGB",     "DSP KERNEL",           "Colours lag behind motion, trailing red, green and blue ghosts." },
+    { "fx_overlays",          "Overlays",         "OVERLAYS",             "Composites overlay images from your folder on top of the canvas." },
+    { "fx_vortex",            "Vortex",           "GEOMETRY FAULT",       "Pixels swirl around the centre into a spiral whirlpool." },
+    { "fx_fractalnoise",      "Fractal Noise",    "GEOMETRY FAULT",       "The image ripples through an organic, ever-shifting noise field." },
+    { "fx_selfdisp",          "Self Displace",    "GEOMETRY FAULT",       "The image warps by its own colours, a flowing self-eating distortion." },
+    { "fx_ascii",             "ASCII",            "TAPE ROT",             "The frame is rebuilt out of text characters, a terminal render." },
+    { "fx_kali",              "Kaleidoscope",     "GEOMETRY FAULT",       "The frame folds into a mirror-symmetric kaleidoscope mandala." },
+    { "fx_fisheye",           "Fisheye",          "GEOMETRY FAULT",       "The image bulges outward through a rounded fisheye lens." },
+    { "fx_vhstrack",          "VHS Tracking",     "TAPE ROT",             "The picture tears into shifted bands with a rolling strip of hiss." },
+    { "fx_pixeldrift",        "Pixel Drift",      "RASTER FAULT",         "Rows slide sideways so the image ripples like water." },
+    { "fx_pframe_lag",        "P-Frame Lag",      "CODEC ROT",            "Static blocks freeze, so movement smears the background into a stuck mosaic." },
+    { "fx_mvec_bloom",        "MVec Bloom",       "CODEC ROT",            "Blocks drag along fake motion vectors into swimming, blooming streaks." },
+    { "fx_self_cannibalize",  "Self Cannibalize", "CODEC ROT",            "The image warps by its own content, flowing and eating itself." },
+    { "fx_fft_phase",         "FFT Phase Corrupt","RASTER FAULT",         "Frequency-domain corruption: the image shimmers and melts like a broken signal." },
+    { "fx_cursor_storm",      "Cursor Storm",     "MALWARE",              "A swarm of Win95 cursors crawls over the picture with random trails." },
+    { "fx_spectrum", "Spectrum", "WINDOWS MEDIA PLAYER", "Audio spectrum with selectable shape and palette." },
+    { "fx_viz_alchemy",       "Alchemy",          "WINDOWS MEDIA PLAYER", "A kaleidoscopic glowing mandala that pulses with the music." },
 };
 
 const char* fx_key  (FxId id) { return kFxInfo[(int)id].key;   }
@@ -122,51 +110,11 @@ const char* fx_tip  (FxId id) { return kFxInfo[(int)id].tip;   }
 // Названия групп совпадают с Python-версией (GROUP_DISPLAY_NAMES в registry.py),
 // чтобы один и тот же эффект назывался одинаково в обеих программах. Общий
 // словарь: FAULT = внезапный глитч, ROT = постепенный распад.
-// ПОРЯДОК менять нельзя без веской причины: из него строится раскладка клавиш
-// Q..P (см. комментарий у kFxKeyOrder), поэтому перестановка групп молча
-// переназначит все горячие клавиши.
 const char* const kFxGroupOrder[] = {
     "SOURCE FEED", "RASTER FAULT", "GEOMETRY FAULT", "CODEC ROT", "DSP KERNEL",
     "TAPE ROT", "MALWARE", "WINDOWS MEDIA PLAYER", "OVERLAYS",
 };
 const int kFxGroupOrderCount = (int)(sizeof(kFxGroupOrder) / sizeof(kFxGroupOrder[0]));
-
-// ── Порядок клавиш / отображения ────────────────────────────────────────────
-// Строится один раз из kFxGroupOrder: для каждой группы по порядку добавляются
-// все её эффекты (в порядке enum); эффект без известной группы уходит в конец,
-// чтобы не стать недостижимым. Это тот же порядок, в котором GUI рисует список
-// эффектов, поэтому индекс слота == позиция на экране, и каждая банка клавиш
-// Q..P подсвечивает непрерывный диапазон.
-struct FxKeyOrder {
-    int slot_to_id[(int)FxId::COUNT];
-    int id_to_slot[(int)FxId::COUNT];
-    FxKeyOrder() {
-        int n = 0;
-        for (int g = 0; g < kFxGroupOrderCount; ++g)
-            for (int i = 0; i < (int)FxId::COUNT; ++i)
-                if (std::strcmp(fx_group((FxId)i), kFxGroupOrder[g]) == 0)
-                    slot_to_id[n++] = i;
-        // Подстраховка: любой эффект без группы добавляется в конец.
-        for (int i = 0; i < (int)FxId::COUNT; ++i) {
-            bool seen = false;
-            for (int k = 0; k < n; ++k) if (slot_to_id[k] == i) { seen = true; break; }
-            if (!seen) slot_to_id[n++] = i;
-        }
-        for (int k = 0; k < (int)FxId::COUNT; ++k) id_to_slot[slot_to_id[k]] = k;
-    }
-};
-static const FxKeyOrder kKeyOrder;
-
-int fx_slot_to_id(int slot) {
-    if (slot < 0 || slot >= (int)FxId::COUNT) return -1;
-    return kKeyOrder.slot_to_id[slot];
-}
-int fx_id_to_slot(int id) {
-    if (id < 0 || id >= (int)FxId::COUNT) return -1;
-    return kKeyOrder.id_to_slot[id];
-}
-
-// ── FboPair ──────────────────────────────────────────────────────────────────
 
 void FboPair::create(int w, int h) {
     width = w; height = h;
@@ -465,17 +413,16 @@ bool EffectChain::init(int w, int h) {
     prog_stutter_     = compile_program(k_vert, k_stutter_frag);
     prog_pixsort_     = compile_program(k_vert, k_pixel_sort_frag);
     prog_ghost_       = compile_program(k_vert, k_ghost_trails_frag);
-    prog_scanlines_   = compile_program(k_vert, k_scanlines_frag);
-    prog_bitcrush_    = compile_program(k_vert, k_bitcrush_frag);
+    prog_posterize_   = compile_program(k_vert, k_posterize_frag);
+    prog_motion_echo_ = compile_program(k_vert, k_motion_echo_frag);
+    prog_slit_scan_   = compile_program(k_vert, k_slit_scan_frag);
+    prog_spectrum_    = compile_program(k_vert, k_viz_spectrum_frag);
     prog_blockglitch_ = compile_program(k_vert, k_block_glitch_frag);
     prog_negative_    = compile_program(k_vert, k_negative_frag);
-    prog_colorbleed_  = compile_program(k_vert, k_color_bleed_frag);
-    prog_interlace_   = compile_program(k_vert, k_interlace_frag);
     prog_badsignal_   = compile_program(k_vert, k_bad_signal_frag);
     prog_zoomglitch_  = compile_program(k_vert, k_zoom_glitch_frag);
     prog_mosaic_      = compile_program(k_vert, k_mosaic_frag);
     prog_phaseshift_  = compile_program(k_vert, k_phase_shift_frag);
-    prog_dither_      = compile_program(k_vert, k_dither_frag);
     prog_feedback_    = compile_program(k_vert, k_feedback_loop_frag);
     prog_temporalrgb_ = compile_program(k_vert, k_temporal_rgb_frag);
     prog_overlay_     = compile_program(k_vert, k_chroma_key_frag);
@@ -483,7 +430,6 @@ bool EffectChain::init(int w, int h) {
     prog_fractalnoise_= compile_program(k_vert, k_fractal_noise_frag);
     prog_selfdisp_    = compile_program(k_vert, k_self_disp_frag);
     prog_ascii_       = compile_program(k_vert, k_ascii_frag);
-    prog_rgbshift_    = compile_program(k_vert, k_rgb_shift_frag);
     prog_kali_        = compile_program(k_vert, k_kali_mirror_frag);
     prog_fisheye_     = compile_program(k_vert, k_fisheye_frag);
     prog_vhstrack_    = compile_program(k_vert, k_vhs_tracking_frag);
@@ -493,16 +439,13 @@ bool EffectChain::init(int w, int h) {
     prog_self_cannib_ = compile_program(k_vert, k_self_cannibalize_frag);
     prog_fft_phase_   = compile_program(k_vert, k_fft_phase_corrupt_frag);
     prog_cursor_storm_= compile_program(k_cursor_vert, k_cursor_storm_frag);
-    prog_echo_compound_= compile_program(k_vert, k_echo_compound_frag);
-    prog_viz_plasma_  = compile_program(k_vert, k_viz_plasma_frag);
-    prog_viz_radial_  = compile_program(k_vert, k_viz_radial_frag);
-    prog_viz_bars_    = compile_program(k_vert, k_viz_bars_frag);
     prog_viz_alchemy_ = compile_program(k_vert, k_viz_alchemy_frag);
 
     return true;
 }
 
 void EffectChain::resize(int w, int h) {
+    clear_time();
     main_fbo_.destroy();  main_fbo_.create(w, h);
     accum_fbo_.destroy(); accum_fbo_.create(w, h);
     // Меняем размер текстур истории
@@ -520,6 +463,7 @@ void EffectChain::resize(int w, int h) {
 }
 
 void EffectChain::destroy() {
+    clear_time();
     uniform_locations.clear();
     main_fbo_.destroy();
     accum_fbo_.destroy();
@@ -535,25 +479,71 @@ void EffectChain::destroy() {
     auto del = [](GLuint& p){ if(p){ glDeleteProgram(p); p=0; } };
     del(prog_pass_); del(prog_place_); del(prog_mix_); del(prog_derivwarp_); del(prog_flash_);
     del(prog_stutter_); del(prog_pixsort_); del(prog_ghost_);
-    del(prog_scanlines_); del(prog_bitcrush_); del(prog_blockglitch_);
-    del(prog_negative_); del(prog_colorbleed_); del(prog_interlace_);
+    del(prog_posterize_); del(prog_motion_echo_); del(prog_slit_scan_); del(prog_spectrum_);
+    del(prog_blockglitch_);
+    del(prog_negative_);
     del(prog_badsignal_); del(prog_zoomglitch_); del(prog_mosaic_);
-    del(prog_phaseshift_); del(prog_dither_); del(prog_feedback_);
+    del(prog_phaseshift_); del(prog_feedback_);
     del(prog_temporalrgb_); del(prog_overlay_);
     del(prog_vortex_); del(prog_fractalnoise_); del(prog_selfdisp_);
     del(prog_ascii_);
-    del(prog_rgbshift_); del(prog_kali_); del(prog_fisheye_);
+    del(prog_kali_); del(prog_fisheye_);
     del(prog_vhstrack_); del(prog_pixeldrift_);
     del(prog_pframe_lag_); del(prog_mvec_bloom_); del(prog_self_cannib_);
-    del(prog_fft_phase_); del(prog_cursor_storm_); del(prog_echo_compound_);
-    del(prog_viz_plasma_); del(prog_viz_radial_);
-    del(prog_viz_bars_); del(prog_viz_alchemy_);
+    del(prog_fft_phase_); del(prog_cursor_storm_);
+
+    del(prog_viz_alchemy_);
 
     if (quad_vao_) { glDeleteVertexArrays(1, &quad_vao_); quad_vao_ = 0; }
     if (quad_vbo_) { glDeleteBuffers(1, &quad_vbo_);      quad_vbo_ = 0; }
 }
 
 // ── Управление историей кадров ─────────────────────────────────────────────
+
+void EffectChain::clear_time() {
+    if (time_tex_[0]) glDeleteTextures(kTimeLen, time_tex_);
+    if (time_fbo_[0]) glDeleteFramebuffers(kTimeLen, time_fbo_);
+    std::memset(time_tex_, 0, sizeof(time_tex_));
+    std::memset(time_fbo_, 0, sizeof(time_fbo_));
+    time_idx_ = time_count_ = 0;
+    time_accum_ = 0.f;
+}
+
+void EffectChain::sample_time(float dt) {
+    constexpr float interval = 1.f / 8.f;
+    if (!time_tex_[0]) {
+        glGenTextures(kTimeLen, time_tex_);
+        glGenFramebuffers(kTimeLen, time_fbo_);
+        for (int i = 0; i < kTimeLen; ++i) {
+            glBindTexture(GL_TEXTURE_2D, time_tex_[i]);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, main_fbo_.width, main_fbo_.height,
+                         0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindFramebuffer(GL_FRAMEBUFFER, time_fbo_[i]);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, time_tex_[i], 0);
+        }
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    time_accum_ += std::max(dt, 0.f);
+    if (time_count_ && time_accum_ < interval) return;
+    time_accum_ = std::fmod(time_accum_, interval);
+    int w = main_fbo_.width, h = main_fbo_.height;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, main_fbo_.read_fbo());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, time_fbo_[time_idx_]);
+    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    time_idx_ = (time_idx_ + 1) % kTimeLen;
+    time_count_ = std::min(time_count_ + 1, kTimeLen);
+}
+
+GLuint EffectChain::time_tex(int age) const {
+    if (!time_count_) return main_fbo_.read_tex();
+    int slot = (time_idx_ - 1 - std::clamp(age, 0, time_count_ - 1) + kTimeLen) % kTimeLen;
+    return time_tex_[slot];
+}
 
 void EffectChain::push_history() {
     // Копия на GPU: блитим main_fbo_.read_tex() в hist_fbo_[hist_idx_] через
@@ -762,10 +752,10 @@ void EffectChain::update_envelopes(const Segment& seg, const AudioStats& stats,
 // каждый кадр впустую).
 bool EffectChain::needs_history(EffectParams params[]) const {
     static const FxId consumers[] = {
-        FxId::GHOST, FxId::STUTTER, FxId::INTERLACE,
+        FxId::GHOST, FxId::STUTTER,
         FxId::TEMPORALRGB, FxId::DERIVWARP, FxId::SELFDISP,
         FxId::PFRAME_LAG, FxId::MVEC_BLOOM, FxId::SELF_CANNIBALIZE,
-        FxId::ECHO_COMPOUND,
+
     };
     for (FxId id : consumers) if (params[(int)id].enabled) return true;
     return false;
@@ -870,6 +860,10 @@ GLuint EffectChain::apply(
             u1f(p,"uLevel",     stats.level);
             u1f(p,"uBeat",      vbeat);
             glUniform1fv(uniform_location(p,"uBins"), kVizBins, stats.bins);
+            if (prog == prog_spectrum_) {
+                u1i(p, "uShape", std::clamp(params[(int)FxId::SPECTRUM].variant, 0, 1));
+                u1i(p, "uPalette", std::clamp(params[(int)FxId::SPECTRUM].palette, 0, 2));
+            }
         });
     };
 
@@ -919,13 +913,6 @@ GLuint EffectChain::apply(
         });
     }
 
-    if (float fi = strength(FxId::INTERLACE); fi > kEps) {
-        pass(prog_interlace_, main_fbo_.read_tex(), [&](GLuint p){
-            bind_tex(p, 1, h0, "uPrev");
-            u1f(p,"uIntensity", fi);
-            u2f(p,"uResolution",(float)W,(float)H);
-        });
-    }
 
     if (float fi = strength(FxId::TEMPORALRGB); fi > kEps) {
         // Огибающая пикует на бите и затем спадает - пока она сильная, берём
@@ -1004,12 +991,6 @@ GLuint EffectChain::apply(
 
     // ── Канальные / цветовые эффекты ──────────────────────────────────────────
 
-    if (float fi = strength(FxId::COLORBLEED); fi > kEps) {
-        pass(prog_colorbleed_, main_fbo_.read_tex(), [&](GLuint p){
-            u1f(p,"uIntensity", fi);
-            u2f(p,"uResolution",(float)W,(float)H);
-        });
-    }
 
     if (float fi = strength(FxId::BLOCKGLITCH); fi > kEps) {
         pass(prog_blockglitch_, main_fbo_.read_tex(), [&](GLuint p){
@@ -1065,33 +1046,11 @@ GLuint EffectChain::apply(
         });
     }
 
-    if (float fi = strength(FxId::SCANLINES); fi > kEps) {
-        pass(prog_scanlines_, main_fbo_.read_tex(), [&](GLuint p){
-            u1f(p,"uIntensity", fi);
-            u2f(p,"uResolution",(float)W,(float)H);
-        });
-    }
 
-    if (float fi = strength(FxId::BITCRUSH); fi > kEps) {
-        pass(prog_bitcrush_, main_fbo_.read_tex(), [&](GLuint p){
-            u1f(p,"uIntensity", fi);
-        });
-    }
 
-    if (float fi = strength(FxId::DITHER); fi > kEps) {
-        pass(prog_dither_, main_fbo_.read_tex(), [&](GLuint p){
-            u1f(p,"uIntensity", fi);
-            u2f(p,"uResolution",(float)W,(float)H);
-        });
-    }
 
     // ── Штатная классика (калейдоскоп / rgb split / fisheye / vhs / drift) ────
 
-    if (float fi = strength(FxId::RGBSHIFT); fi > kEps) {
-        pass(prog_rgbshift_, main_fbo_.read_tex(), [&](GLuint p){
-            u1f(p,"uIntensity", fi);
-        });
-    }
 
     if (float fi = strength(FxId::KALI); fi > kEps) {
         pass(prog_kali_, main_fbo_.read_tex(), [&](GLuint p){
@@ -1159,12 +1118,39 @@ GLuint EffectChain::apply(
         });
     }
 
-    if (float fi = strength(FxId::ECHO_COMPOUND); fi > kEps) {
-        pass(prog_echo_compound_, main_fbo_.read_tex(), [&](GLuint p){
-            bind_tex(p, 1, h0, "uPrev");
-            bind_tex(p, 2, h3, "uPrev2");
-            u1f(p,"uIntensity", fi);
+
+    if (float fi = strength(FxId::POSTERIZE); fi > kEps) {
+        int variant = std::clamp(params[(int)FxId::POSTERIZE].variant, 0, 3);
+        if (variant) pass(prog_posterize_, main_fbo_.read_tex(), [&](GLuint p){
+            u1f(p, "uIntensity", fi);
+            u1i(p, "uVariant", variant);
+            u2f(p, "uResolution", (float)W, (float)H);
         });
+    }
+
+    if (params[(int)FxId::MOTION_ECHO].enabled || params[(int)FxId::SLIT_SCAN].enabled) {
+        sample_time(dt);
+        if (float fi = strength(FxId::MOTION_ECHO); fi > kEps) {
+            int age = std::clamp((int)std::round(params[(int)FxId::MOTION_ECHO].delay * 8.f), 1, kTimeLen - 1);
+            pass(prog_motion_echo_, main_fbo_.read_tex(), [&](GLuint p){
+                bind_tex(p, 1, time_tex(age), "uPast");
+                bind_tex(p, 2, time_tex(std::min(age + 2, kTimeLen - 1)), "uOlder");
+                u1f(p, "uIntensity", fi);
+            });
+        }
+        if (float fi = strength(FxId::SLIT_SCAN); fi > kEps) {
+            int age = std::clamp((int)std::round(params[(int)FxId::SLIT_SCAN].delay * 8.f), 1, kTimeLen - 1);
+            pass(prog_slit_scan_, main_fbo_.read_tex(), [&](GLuint p){
+                for (int i = 0; i < 4; ++i) {
+                    const char* names[] = {"uAge0", "uAge1", "uAge2", "uAge3"};
+                    bind_tex(p, i + 1, time_tex((i + 1) * age / 4), names[i]);
+                }
+                u1f(p, "uIntensity", fi);
+            });
+        }
+    } else {
+        time_idx_ = time_count_ = 0;
+        time_accum_ = 0.f;
     }
 
     if (float fi = strength(FxId::CURSOR_STORM); fi > kEps) {
@@ -1195,9 +1181,7 @@ GLuint EffectChain::apply(
 
     // ── Генеративные визуализаторы (рисуют картинку ИЗ звука поверх канваса) ──
 
-    if (float fi = strength(FxId::VIZ_PLASMA);  fi > kEps) viz_pass(prog_viz_plasma_,  fi);
-    if (float fi = strength(FxId::VIZ_RADIAL);  fi > kEps) viz_pass(prog_viz_radial_,  fi);
-    if (float fi = strength(FxId::VIZ_BARS);    fi > kEps) viz_pass(prog_viz_bars_,    fi);
+    if (float fi = strength(FxId::SPECTRUM); fi > kEps) viz_pass(prog_spectrum_, fi);
     if (float fi = strength(FxId::VIZ_ALCHEMY); fi > kEps) viz_pass(prog_viz_alchemy_, fi);
 
     // ── Композитинг оверлея ────────────────────────────────────────────────────

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #include <cstdio>
 
@@ -122,6 +123,22 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("gate_ck_g"))         out.fx_gate.key.g = j["gate_ck_g"].get<float>();
     if (j.contains("gate_ck_b"))         out.fx_gate.key.b = j["gate_ck_b"].get<float>();
 
+    if (j.contains("fx_slots") && j["fx_slots"].is_array() && j["fx_slots"].size() == 10) {
+        bool seen[(int)FxId::COUNT] = {};
+        int slots[10];
+        bool valid = true;
+        for (int i = 0; i < 10; ++i) {
+            if (!j["fx_slots"][i].is_number_integer()) { valid = false; break; }
+            int id = j["fx_slots"][i].get<int>();
+            if (id < -1 || id >= (int)FxId::COUNT || (id >= 0 && seen[id])) { valid = false; break; }
+            if (id >= 0) seen[id] = true;
+            slots[i] = id;
+        }
+        if (valid) std::copy(std::begin(slots), std::end(slots), std::begin(out.fx_slots));
+    }
+    if (j.contains("fx_hold") && j["fx_hold"].is_array() && j["fx_hold"].size() == 10)
+        for (int i = 0; i < 10; ++i)
+            if (j["fx_hold"][i].is_boolean()) out.fx_hold[i] = j["fx_hold"][i].get<bool>();
     if (j.contains("fx_state")) {
         auto& fx = j["fx_state"];
         for (int i = 0; i < (int)FxId::COUNT; ++i) {
@@ -138,6 +155,9 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
                 if (e.contains("intensity")) out.fx[i].intensity = e["intensity"].get<float>();
                 if (e.contains("chance"))    out.fx[i].chance    = e["chance"].get<float>();
                 if (e.contains("mode"))      out.fx[i].mode      = e["mode"].get<int>();
+                if (e.contains("variant"))   out.fx[i].variant   = e["variant"].get<int>();
+                if (e.contains("palette"))   out.fx[i].palette   = e["palette"].get<int>();
+                if (e.contains("delay"))     out.fx[i].delay     = std::clamp(e["delay"].get<float>(), 0.1f, 0.8f);
             }
         }
         // Обратная совместимость: старые пресеты использовали "fx_rgb" → мапим на fx_derivwarp
@@ -192,9 +212,14 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
         e["intensity"] = s.fx[i].intensity;
         e["chance"]    = s.fx[i].chance;
         e["mode"]      = s.fx[i].mode;
+        e["variant"]   = s.fx[i].variant;
+        e["palette"]   = s.fx[i].palette;
+        e["delay"]     = s.fx[i].delay;
         fx[fx_key((FxId)i)] = e;
     }
     j["fx_state"] = fx;
+    j["fx_slots"] = s.fx_slots;
+    j["fx_hold"] = s.fx_hold;
 
     // Папка может отсутствовать (свежая распаковка) или быть удалённой уже
     // после старта - создаём её здесь, иначе ofstream просто не откроется.

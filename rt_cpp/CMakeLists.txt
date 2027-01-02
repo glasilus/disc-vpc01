@@ -80,14 +80,14 @@ configure_file(cmake/tablet_assets.h.in "${SHADER_OUT}/tablet_assets.h" @ONLY)
 
 set(SHADER_FILES
     passthrough canvas_place
-    rgb_shift flash zoom_glitch mosaic scanlines negative interlace
-    ghost_trails feedback_loop vhs_tracking color_bleed dither fisheye
-    kali_mirror phase_shift pixel_drift block_glitch bitcrush bad_signal
+    flash zoom_glitch mosaic negative posterize motion_echo slit_scan
+    ghost_trails feedback_loop vhs_tracking fisheye
+    kali_mirror phase_shift pixel_drift block_glitch bad_signal
     pixel_sort stutter temporal_rgb chroma_key
     deriv_warp vortex fractal_noise self_disp ascii
     pframe_lag mvec_bloom self_cannibalize
-    fft_phase_corrupt cursor_storm echo_compound
-    viz_plasma viz_radial viz_bars viz_alchemy
+    fft_phase_corrupt cursor_storm
+    viz_spectrum viz_alchemy
 )
 
 set(GENERATED_HEADERS "")

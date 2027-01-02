@@ -37,6 +37,21 @@ struct EngineSettings {
     bool  out_fade          = false;
     float out_fade_sec      = 0.5f;  // 0.1..5.0
     EffectParams fx[(int)FxId::COUNT];
+    int fx_slots[10] = {
+        (int)FxId::FLASH, (int)FxId::STUTTER, (int)FxId::GHOST,
+        (int)FxId::BLOCKGLITCH, (int)FxId::PIXEL_SORT, (int)FxId::ZOOMGLITCH,
+        (int)FxId::PHASESHIFT, (int)FxId::PFRAME_LAG, (int)FxId::MVEC_BLOOM,
+        (int)FxId::CURSOR_STORM
+    };
+    bool fx_hold[10] = {};
+
+    void bind_fx(int slot, int id) {
+        if (slot < 0 || slot >= 10 || id < -1 || id >= (int)FxId::COUNT) return;
+        if (id >= 0)
+            for (int i = 0; i < 10; ++i)
+                if (i != slot && fx_slots[i] == id) fx_slots[i] = fx_slots[slot];
+        fx_slots[slot] = id;
+    }
 
     // Разумные дефолты trigger-mode для каждого эффекта, чтобы цепочка выглядела
     // адекватно сразу после старта (и после сброса пресета). "Смотрящие" фильтры
@@ -44,14 +59,15 @@ struct EngineSettings {
     // (Manual); резкие глитчи остаются на дефолтном Auto (атака на акцент, спад).
     // Это только дефолты - GUI и пресеты могут переопределить любой из них.
     EngineSettings() {
+        fx[(int)FxId::SPECTRUM].variant = 0;
         auto set_mode = [&](FxId id, TriggerMode m){ fx[(int)id].mode = (int)m; };
-        for (FxId id : { FxId::SCANLINES, FxId::NEGATIVE, FxId::DITHER, FxId::BITCRUSH,
-                         FxId::FISHEYE, FxId::KALI, FxId::RGBSHIFT, FxId::VHSTRACK,
-                         FxId::INTERLACE, FxId::MOSAIC, FxId::ASCII, FxId::COLORBLEED,
+        for (FxId id : { FxId::NEGATIVE, FxId::POSTERIZE,
+                         FxId::FISHEYE, FxId::KALI, FxId::VHSTRACK,
+                         FxId::MOSAIC, FxId::ASCII,
                          FxId::PFRAME_LAG, FxId::MVEC_BLOOM, FxId::SELF_CANNIBALIZE })
             set_mode(id, TriggerMode::Sustained);
-        for (FxId id : { FxId::VIZ_PLASMA, FxId::VIZ_RADIAL, FxId::VIZ_BARS, FxId::VIZ_ALCHEMY,
-                         FxId::FFT_PHASE_CORRUPT, FxId::CURSOR_STORM, FxId::ECHO_COMPOUND })
+        for (FxId id : { FxId::SPECTRUM, FxId::VIZ_ALCHEMY,
+                         FxId::FFT_PHASE_CORRUPT, FxId::CURSOR_STORM, FxId::MOTION_ECHO, FxId::SLIT_SCAN })
             set_mode(id, TriggerMode::Manual);
     }
 };

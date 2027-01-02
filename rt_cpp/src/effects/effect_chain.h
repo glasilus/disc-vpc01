@@ -19,17 +19,15 @@ enum class FxId {
     STUTTER,
     PIXEL_SORT,
     GHOST,
-    SCANLINES,
-    BITCRUSH,
+    MOTION_ECHO,
+    SLIT_SCAN,
+    POSTERIZE,
     BLOCKGLITCH,
     NEGATIVE,
-    COLORBLEED,
-    INTERLACE,
     BADSIGNAL,
     ZOOMGLITCH,
     MOSAIC,
     PHASESHIFT,
-    DITHER,
     FEEDBACK,
     TEMPORALRGB,
     OVERLAYS,
@@ -38,7 +36,6 @@ enum class FxId {
     SELFDISP,        // предыдущий кадр как карта смещений (ближе всего к настоящему datamosh)
     ASCII,           // ASCII-фильтр на GPU
     // ── Классика ────────────────────────────────────────────────────────────
-    RGBSHIFT,        // хроматическое разделение RGB-каналов
     KALI,            // калейдоскоп / зеркальная симметрия
     FISHEYE,         // бочкообразная линза "рыбий глаз"
     VHSTRACK,        // проезд VHS-трекинга
@@ -50,11 +47,8 @@ enum class FxId {
     // ── Портированные из Python-версии ────────────────────────────────────
     FFT_PHASE_CORRUPT,  // фазовая коррупция (domain warp, имитация FFT phase noise)
     CURSOR_STORM,       // рой Win95-курсоров с Brownian motion
-    ECHO_COMPOUND,      // многослойное эхо с hue-shift на старых слоях
     // ── Генеративные визуализаторы (рисуют картинку ИЗ звука поверх канвы) ────
-    VIZ_PLASMA,
-    VIZ_RADIAL,
-    VIZ_BARS,
+    SPECTRUM,
     VIZ_ALCHEMY,
     COUNT
 };
@@ -75,15 +69,6 @@ const char* fx_tip(FxId id);    // всплывающая подсказка в 
 extern const char* const kFxGroupOrder[];
 extern const int         kFxGroupOrderCount;
 
-// Порядок для клавиатуры / отображения. Эффекты раскладываются сгруппированными
-// по категориям (в kFxGroupOrder), а НЕ в порядке enum, чтобы клавиши Q..P
-// совпадали со сгруппированным списком в GUI, а не прыгали вразнобой. И обработчик
-// клавиатуры, и подсветка в GUI читают эти функции, чтобы оставаться в синхроне.
-//   fx_slot_to_id(slot) : слот 0..COUNT-1  -> индекс FxId, или -1, если вне диапазона
-//   fx_id_to_slot(id)   : индекс FxId       -> слот 0..COUNT-1
-int fx_slot_to_id(int slot);
-int fx_id_to_slot(int id);
-
 // Как управляется аудио-реактивная огибающая эффекта.
 //   Auto      - атака на музыкальных акцентах (бит ИЛИ смена сегмента), потом спад.
 //   Beat      - атака строго на детектированных битах, потом спад.
@@ -96,6 +81,9 @@ struct EffectParams {
     float intensity = 1.0f;   // сила от пользователя 0..1 (масштабирует эффект шейдера)
     float chance    = 0.6f;   // вероятность сработать на подходящем событии (Auto/Beat)
     int   mode      = (int)TriggerMode::Auto;
+    int   variant   = 3;
+    int   palette   = 0;
+    float delay     = 0.35f;
 };
 
 enum class AspectMode { Contain = 0, Cover = 1, Stretch = 2, Native = 3 };
@@ -175,6 +163,14 @@ private:
     GLuint hist_tex_[kHistoryLen] = {};
     int    hist_idx_ = 0;  // слот, который будет записан следующим
     bool   hist_full_ = false;
+    static constexpr int kTimeLen = 8;
+    GLuint time_tex_[kTimeLen] = {};
+    GLuint time_fbo_[kTimeLen] = {};
+    int time_idx_ = 0, time_count_ = 0;
+    float time_accum_ = 0.f;
+    void sample_time(float dt);
+    GLuint time_tex(int age) const;
+    void clear_time();
 
     // ── Шейдерные программы ──────────────────────────────────────────────────
     GLuint prog_pass_   = 0;
@@ -193,17 +189,15 @@ private:
     GLuint prog_stutter_     = 0;
     GLuint prog_pixsort_     = 0;
     GLuint prog_ghost_       = 0;
-    GLuint prog_scanlines_   = 0;
-    GLuint prog_bitcrush_    = 0;
+    GLuint prog_posterize_   = 0;
+    GLuint prog_motion_echo_ = 0;
+    GLuint prog_slit_scan_   = 0;
     GLuint prog_blockglitch_ = 0;
     GLuint prog_negative_    = 0;
-    GLuint prog_colorbleed_  = 0;
-    GLuint prog_interlace_   = 0;
     GLuint prog_badsignal_   = 0;
     GLuint prog_zoomglitch_  = 0;
     GLuint prog_mosaic_      = 0;
     GLuint prog_phaseshift_  = 0;
-    GLuint prog_dither_      = 0;
     GLuint prog_feedback_    = 0;
     GLuint prog_temporalrgb_ = 0;
     GLuint prog_overlay_     = 0;
@@ -212,7 +206,6 @@ private:
     GLuint prog_selfdisp_    = 0;
     GLuint prog_ascii_       = 0;
     // Классика
-    GLuint prog_rgbshift_    = 0;
     GLuint prog_kali_        = 0;
     GLuint prog_fisheye_     = 0;
     GLuint prog_vhstrack_    = 0;
@@ -224,11 +217,8 @@ private:
     // Портированные из Python-версии
     GLuint prog_fft_phase_   = 0;
     GLuint prog_cursor_storm_= 0;
-    GLuint prog_echo_compound_= 0;
     // Генеративные визуализаторы
-    GLuint prog_viz_plasma_  = 0;
-    GLuint prog_viz_radial_  = 0;
-    GLuint prog_viz_bars_    = 0;
+    GLuint prog_spectrum_    = 0;
     GLuint prog_viz_alchemy_ = 0;
 
     // ── Состояние огибающей на эффект (runtime, не сохраняется) ───────────────
