@@ -9,12 +9,23 @@ header {
   color: white;
 }
 main {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  gap: 12px;
+  max-width: 1100px;
+  margin: 0 auto;
   padding: 12px;
 }
+nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  background: #c0c0c0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 2px solid #888;
+}
+nav button { flex: 1 0 auto; min-width: 72px; }
+[hidden] { display: none !important; }
 section { min-width: 0; padding: 12px; border: 2px outset #eee; }
 h2 { margin: 16px 0 12px; padding: 6px 9px; background: #000080; color: white; font-size: 18px; }
 h2:first-child { margin-top: 0; }
@@ -34,6 +45,7 @@ select, #search { width: 100%; }
 #search { min-height: 42px; }
 #status { font-size: 13px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 7px; }
+#modes { margin-bottom: 12px; }
 .control { margin: 10px 0; }
 .row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .row label { flex: 1; }
@@ -43,7 +55,15 @@ input[type=range] { width: 100%; min-height: 42px; accent-color: #000080; touch-
 .effect button { width: 100%; text-align: left; }
 .effect input { margin: 0; }
 #sourceAuto { width: 100%; }
-.source-panel { grid-column: 1 / -1; }
+#master, #camera, #effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 16px;
+}
+.effect { min-width: 0; }
+.color-control { display: flex; align-items: center; gap: 12px; }
+.color-control input { min-width: 48px; min-height: 44px; }
+.source-panel { width: 100%; }
 .source { display: flex; gap: 5px; margin-top: 6px; }
 .source button { min-width: 44px; padding: 6px; }
 .source-name { flex: 1; align-self: center; text-align: left; overflow-wrap: anywhere; }

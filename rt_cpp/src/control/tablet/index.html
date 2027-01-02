@@ -8,13 +8,28 @@
 </head>
 <body>
   <header><strong>Disc VPC 01 · RT</strong><small id="status" role="status">Connecting…</small></header>
+  <nav aria-label="Control panels">
+    <button data-tab="live" class="active" aria-pressed="true">Live</button>
+    <button data-tab="sources" aria-pressed="false">Sources</button>
+    <button data-tab="io" aria-pressed="false">I/O</button>
+    <button data-tab="camera" aria-pressed="false">Camera</button>
+    <button data-tab="fx" aria-pressed="false">Effects</button>
+  </nav>
   <main>
-    <section>
+    <section data-panel="live">
       <h2>Live</h2>
+      <div class="grid" id="modes" aria-label="Playback mode"></div>
       <div class="grid" id="live"></div>
       <div id="master"></div>
     </section>
-    <section>
+    <section class="source-panel" data-panel="sources" hidden>
+      <h2>Sources</h2>
+      <button id="sourceAuto">Automatic</button>
+      <div id="sources"></div>
+      <h2>Scenes</h2><div class="grid" id="scenes"></div>
+      <h2>Presets</h2><select id="presets" aria-label="Preset"></select>
+    </section>
+    <section data-panel="io" hidden>
       <h2>Audio input</h2><select id="audioDevice" aria-label="Audio input"></select>
       <div class="grid"><button id="audioStart">Start</button><button id="audioStop">Stop</button><button id="audioRefresh">Refresh</button></div>
       <p id="audioError" role="status"></p>
@@ -22,16 +37,12 @@
       <div class="grid"><button id="outputOpen">Open</button><button id="outputClose">Close</button></div>
       <div class="grid"><button id="mirrorH">Mirror H</button><button id="mirrorV">Mirror V</button></div>
     </section>
-    <section class="source-panel">
-      <h2>Sources</h2>
-      <button id="sourceAuto">Automatic</button>
-      <div id="sources"></div>
-      <h2>Scenes</h2><div class="grid" id="scenes"></div>
-      <h2>Presets</h2><select id="presets" aria-label="Preset"></select>
-    </section>
-    <section>
+    <section data-panel="camera" hidden>
       <h2>Camera overlay</h2><select id="cameraDevice" aria-label="Camera"></select>
+      <h2>Camera chroma key</h2><select id="cameraMode" aria-label="Camera key mode"></select>
       <div id="camera"></div>
+    </section>
+    <section data-panel="fx" hidden>
       <h2>Effects</h2>
       <input id="search" placeholder="Find effect" aria-label="Find effect">
       <div id="effects"></div>

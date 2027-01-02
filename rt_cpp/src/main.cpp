@@ -349,6 +349,10 @@ static void tablet_command(const nlohmann::json& cmd, App& app) {
         if (op == "freeze") engine.freeze = !engine.freeze;
         else if (op == "blackout") engine.blackout = !engine.blackout;
         else if (op == "tap") register_tap(&app);
+        else if (op == "mode") {
+            int mode = cmd.at("id").get<int>();
+            if (mode >= 0 && mode <= 2) s.cut_mode = mode;
+        }
         else if (op == "source_auto") engine.video().set_active(-1);
         else if (op == "source_mute" || op == "source_solo" || op == "source_move" || op == "source_remove") {
             auto& pool = engine.video();
@@ -385,8 +389,9 @@ static void tablet_command(const nlohmann::json& cmd, App& app) {
             if (i < 0 || i >= (int)FxId::COUNT) return;
             if (op == "fx") s.fx[i].enabled = cmd.at("value").get<bool>();
             else s.fx[i].intensity = std::clamp(cmd.at("value").get<float>(), 0.f, 1.f);
-        } else if (op == "camera_key") {
-            s.camera_chroma.mode = cmd.at("value").get<bool>() ? ChromaMode::Manual : ChromaMode::None;
+        } else if (op == "camera_mode") {
+            int mode = cmd.at("id").get<int>();
+            if (mode >= 0 && mode <= 3) s.camera_chroma.mode = (ChromaMode)mode;
         } else if (op == "camera_device") {
             int i = cmd.at("id").get<int>();
             if (i >= -1) s.camera_device = i;
@@ -420,6 +425,7 @@ static nlohmann::json tablet_state(const App& app, const std::vector<CameraInfo>
     nlohmann::json state;
     state["freeze"] = app.engine->freeze;
     state["blackout"] = app.engine->blackout;
+    state["cut_mode"] = s.cut_mode;
     state["params"] = {s.chaos, s.master_intensity, s.cut_interval, s.sensitivity};
     state["active"] = pool.active();
     state["sources"] = nlohmann::json::array();
@@ -457,7 +463,7 @@ static nlohmann::json tablet_state(const App& app, const std::vector<CameraInfo>
     state["effects"] = nlohmann::json::array();
     for (int i = 0; i < (int)FxId::COUNT; ++i)
         state["effects"].push_back({{"name", fx_label((FxId)i)}, {"enabled", s.fx[i].enabled}, {"intensity", s.fx[i].intensity}});
-    state["camera_key"] = s.camera_chroma.mode != ChromaMode::None;
+    state["camera_mode"] = (int)s.camera_chroma.mode;
     state["camera_device"] = s.camera_device;
     state["cameras"] = nlohmann::json::array();
     for (const auto& camera : cameras) state["cameras"].push_back({camera.index, camera.name});

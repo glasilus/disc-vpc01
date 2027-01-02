@@ -2,6 +2,17 @@ import { command, pollState } from './state.js';
 import { button, slider, selectOptions } from './controls.js';
 
 const $ = id => document.getElementById(id);
+for (const tab of document.querySelectorAll('[data-tab]')) {
+  tab.onclick = () => {
+    for (const item of document.querySelectorAll('[data-tab]')) {
+      const active = item === tab;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', active);
+    }
+    for (const panel of document.querySelectorAll('[data-panel]'))
+      panel.hidden = panel.dataset.panel !== tab.dataset.tab;
+  };
+}
 let state = {};
 let effects = [];
 
@@ -23,6 +34,11 @@ const master = [
 );
 
 const live = {};
+const modes = ['Continuous', 'Cut on beat', 'Scrub'].map((label, id) => {
+  const item = button(label, () => send('mode', id));
+  $('modes').append(item);
+  return item;
+});
 for (const [id, action] of [
   ['audioStart', () => send('audio_run', 0, true)],
   ['audioStop', () => send('audio_run', 0, false)],
@@ -37,8 +53,6 @@ for (const [label, op] of [['Freeze', 'freeze'], ['Blackout', 'blackout'], ['Tap
   $('live').append(live[op]);
 }
 
-const keyButton = button('Chroma key', () => send('camera_key', 0, !state.camera_key));
-$('camera').append(keyButton);
 const camera = [
   ['Tolerance', 'camera_tolerance', 90],
   ['Softness', 'camera_softness', 30]
@@ -49,12 +63,15 @@ const camera = [
 const color = document.createElement('input');
 color.type = 'color';
 color.setAttribute('aria-label', 'Camera key color');
+const colorLabel = document.createElement('label');
+colorLabel.className = 'color-control';
+colorLabel.append('Key color', color);
 let colorChanged = -Infinity;
 color.onchange = () => {
   colorChanged = performance.now();
   send('camera_color', 0, color.value);
 };
-$('camera').append(color);
+$('camera').append(colorLabel);
 
 function updateScenes(s) {
   const signature = JSON.stringify(s.scenes);
@@ -151,12 +168,19 @@ function updateSources(s) {
 function render(s) {
   if (!s.params) return;
   state = s;
+  modes.forEach((item, id) => {
+    item.classList.toggle('active', s.cut_mode === id);
+    item.setAttribute('aria-pressed', s.cut_mode === id);
+  });
   live.freeze.classList.toggle('active', s.freeze);
   live.blackout.classList.toggle('active', s.blackout);
   master.forEach((update, i) => update(s.params[i]));
   camera[0](s.camera_tolerance);
   camera[1](s.camera_softness);
-  keyButton.classList.toggle('active', s.camera_key);
+  selectOptions($('cameraMode'), [[0, 'None'], [1, 'Dominant'], [2, 'Secondary'], [3, 'Manual']],
+    s.camera_mode, id => send('camera_mode', id));
+  $('camera').hidden = s.camera_mode === 0;
+  colorLabel.hidden = s.camera_mode !== 3;
   if (performance.now() - colorChanged > 500) color.value = s.camera_color;
 
   updateSources(s);

@@ -809,14 +809,16 @@ void RtGui::draw_overlay_panel(EngineSettings& s) {
 // т.к. она про область применения эффектов, а не про сам ключ оверлея.
 void RtGui::draw_chroma_panel(EngineSettings& s) {
     ImGui::TextUnformatted("CAMERA CHROMA KEY");
+    static const char* ck_modes[] = {"None","Dominant","Secondary","Manual"};
     auto& key = s.camera_chroma;
-    bool camera_key = key.mode != ChromaMode::None;
-    if (ImGui::Checkbox("Key camera##cam", &camera_key))
-        key.mode = camera_key ? ChromaMode::Manual : ChromaMode::None;
-    if (camera_key) {
-        float color[] = {key.r / 255.f, key.g / 255.f, key.b / 255.f};
-        if (ImGui::ColorEdit3("Key color##cam", color)) {
-            key.r = color[0] * 255.f; key.g = color[1] * 255.f; key.b = color[2] * 255.f;
+    int camera_mode = (int)key.mode;
+    if (ImGui::Combo("Key##cam", &camera_mode, ck_modes, 4)) key.mode = (ChromaMode)camera_mode;
+    if (camera_mode != 0) {
+        if (camera_mode == 3) {
+            float color[] = {key.r / 255.f, key.g / 255.f, key.b / 255.f};
+            if (ImGui::ColorEdit3("Key color##cam", color)) {
+                key.r = color[0] * 255.f; key.g = color[1] * 255.f; key.b = color[2] * 255.f;
+            }
         }
         ImGui::SliderFloat("Tolerance##cam", &key.tolerance, 0.f, 90.f, "%.1f");
         ImGui::SliderFloat("Softness##cam", &key.softness, 0.f, 30.f, "%.1f");
@@ -824,7 +826,6 @@ void RtGui::draw_chroma_panel(EngineSettings& s) {
     ImGui::Separator();
     ImGui::TextUnformatted("OVERLAY CHROMA KEY");
     ImGui::Separator();
-    static const char* ck_modes[] = {"None","Dominant","Secondary","Manual"};
     auto& overlay = s.overlay_chroma;
     int mode = (int)overlay.mode;
     if (ImGui::Combo("Key##ck", &mode, ck_modes, 4)) overlay.mode = (ChromaMode)mode;

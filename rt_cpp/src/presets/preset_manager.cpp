@@ -82,6 +82,13 @@ bool PresetManager::load(const std::string& path, EngineSettings& out) {
     if (j.contains("overlay_scale"))      out.overlay_scale     = j["overlay_scale"].get<float>();
     out.camera_device = std::max(-1, j.value("camera_device", -1));
     out.camera_chroma.mode = j.value("camera_key", true) ? ChromaMode::Manual : ChromaMode::None;
+    if (j.contains("camera_mode") && j["camera_mode"].is_string()) {
+        const auto mode = j["camera_mode"].get<std::string>();
+        if (mode == "none") out.camera_chroma.mode = ChromaMode::None;
+        else if (mode == "dominant") out.camera_chroma.mode = ChromaMode::Dominant;
+        else if (mode == "secondary") out.camera_chroma.mode = ChromaMode::Secondary;
+        else if (mode == "manual") out.camera_chroma.mode = ChromaMode::Manual;
+    }
     if (j.contains("camera_tolerance")) out.camera_chroma.tolerance = std::clamp(j["camera_tolerance"].get<float>(), 0.f, 90.f);
     if (j.contains("camera_softness")) out.camera_chroma.softness = std::clamp(j["camera_softness"].get<float>(), 0.f, 30.f);
     if (j.contains("camera_color") && j["camera_color"].is_array() && j["camera_color"].size() == 3) {
@@ -159,6 +166,7 @@ bool PresetManager::save(const std::string& path, const EngineSettings& s) {
     j["overlay_scale"]    = s.overlay_scale;
     j["camera_device"] = s.camera_device;
     j["camera_key"] = s.camera_chroma.mode != ChromaMode::None;
+    j["camera_mode"] = ck_modes[(int)s.camera_chroma.mode];
     j["camera_tolerance"] = s.camera_chroma.tolerance;
     j["camera_softness"] = s.camera_chroma.softness;
     j["camera_color"] = {s.camera_chroma.r / 255.f, s.camera_chroma.g / 255.f, s.camera_chroma.b / 255.f};

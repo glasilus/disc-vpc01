@@ -285,6 +285,8 @@ void CameraSource::capture_thread_fn() {
     int last_decode_error = 0;
     int last_read_error = 0;
     int read_failures = 0;
+    unsigned color_frame = 0;
+    KeyColors colors{{{0.f, 255.f, 0.f}, {0.f, 255.f, 0.f}}};
 
     while (!stop_thread_.load()) {
         {
@@ -339,6 +341,19 @@ void CameraSource::capture_thread_fn() {
                     if (sws_scale(sws_ctx_, av_frame_->data, av_frame_->linesize,
                                   0, th, dst_data, dst_linesize) != th) continue;
 
+                    if (color_frame++ % 15 == 0) {
+                        constexpr size_t kSamples = 4096;
+                        std::array<uint8_t, kSamples * 3> samples{};
+                        size_t pixels = (size_t)tw * th;
+                        size_t count = std::min(pixels, kSamples);
+                        for (size_t i = 0; i < count; ++i) {
+                            size_t pos = (i * pixels / count) * 3;
+                            std::copy_n(frame.pixels.data() + pos, 3, samples.data() + i * 3);
+                        }
+                        colors = common_colors(samples.data(), count, 3);
+                    }
+                    frame.colors = colors;
+
                     if (!received_frame) {
                         fprintf(stderr, "[camera] first frame decoded: %dx%d\n", tw, th);
                         received_frame = true;
@@ -385,6 +400,7 @@ void CameraSource::pump_uploads() {
             tex_h_[tex_next_] = f.height;
         }
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        colors_ = f.colors;
         tex_next_ = (tex_next_ + 1) % kCamTexPool;
         if (tex_ready_count_ < kCamTexPool) tex_ready_count_++;
         ready_queue_.pop_front();

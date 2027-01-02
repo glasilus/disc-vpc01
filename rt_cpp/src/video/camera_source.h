@@ -1,5 +1,6 @@
 #pragma once
 #include "frame_source.h"
+#include "chroma_key.h"
 #include <string>
 #include <vector>
 #include <thread>
@@ -29,6 +30,7 @@ public:
 
     bool               is_open()       const override { return open_; }
     bool               is_ready()      const { return ready_.load() && open_.load(); }
+    const KeyColors& colors() const { return colors_; }
     const std::string& label()         const override { return label_; }
     SourceKind         kind()          const override { return SourceKind::Camera; }
     int                native_width()  const override { return src_w_; }
@@ -43,6 +45,7 @@ private:
         std::vector<uint8_t> pixels;
         int width  = 0;
         int height = 0;
+        KeyColors colors{};
     };
 
     void capture_thread_fn();
@@ -65,6 +68,7 @@ private:
     int    tex_h_[kCamTexPool]    = {};
     int    tex_next_       = 0;
     int    tex_ready_count_ = 0;
+    KeyColors colors_{{{0.f, 255.f, 0.f}, {0.f, 255.f, 0.f}}};
 
     std::thread              capture_thread_;
     std::atomic<bool>        stop_thread_{false};

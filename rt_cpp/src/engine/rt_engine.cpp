@@ -262,6 +262,8 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
     // ── Применение эффектов ───────────────────────────────────────────────────
     int camera_w = 0, camera_h = 0;
     GLuint camera_tex = camera_overlay_ ? camera_overlay_->get_sequential_frame(0, 0, &camera_w, &camera_h) : 0;
+    auto camera_key = camera_overlay_ ? resolve_key(settings.camera_chroma, camera_overlay_->colors())
+                                      : settings.camera_chroma;
     AspectMode am = (AspectMode)settings.aspect_mode;
     return fx_.apply(
         frame_tex, frame_w, frame_h, am,
@@ -274,6 +276,6 @@ GLuint RtEngine::process_frame(float dt, EngineSettings& settings) {
         settings.master_intensity,
         elapsed_time_,
         dt,
-        settings.fx, camera_tex, camera_w, camera_h, settings.camera_chroma
+        settings.fx, camera_tex, camera_w, camera_h, camera_key
     );
 }
